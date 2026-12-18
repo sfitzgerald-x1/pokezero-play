@@ -1,0 +1,15 @@
+{
+  "about": "The licences of other people's work that the page serves: each text is the project's own file, taken from the project's repository at the commit behind the version the page uses, by tools/make-licenses.mjs. The page's build copies them into one file, licenses.txt, and refuses a text that is missing, is not the bytes named here, or is of another version than the build uses.",
+  "texts": [
+    { "id": "pokemon-showdown", "name": "Pokémon Showdown", "used": "its battle simulator and its data, at this commit", "license": "MIT License", "version": null,
+      "repository": "https://github.com/smogon/pokemon-showdown", "commit": "f76228a1354b5d0f307ca2d16101294ad3a2308b", "path": "LICENSE", "file": "pokemon-showdown.txt", "sha256": "b2002a9fd52ba8db3783a05fbdebfb09c34fd09513b90f6b390a2c0dfbc93ed0", "bytes": 1136 },
+    { "id": "pyodide", "name": "Pyodide", "used": "Python in the browser", "license": "Mozilla Public License 2.0", "version": "0.28.2",
+      "repository": "https://github.com/pyodide/pyodide", "commit": "bcd0235bff5351d1dc383e4f3e34b9917fdf3281", "path": "LICENSE", "file": "pyodide.txt", "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5", "bytes": 16725 },
+    { "id": "cpython", "name": "CPython", "used": "the Python that Pyodide brings, and its standard library", "license": "Python Software Foundation License", "version": "3.13.2",
+      "repository": "https://github.com/python/cpython", "commit": "4f8bb3947cfbc20f970ff9d9531e1132a9e95396", "path": "LICENSE", "file": "cpython.txt", "sha256": "78b12c3a81360b357002334f0e70ea0e92eebf7a9b358805c03c48484945f3bb", "bytes": 13809 },
+    { "id": "numpy", "name": "NumPy", "used": "the wheel Pyodide's lock file names", "license": "BSD 3-Clause License", "version": "2.2.5",
+      "repository": "https://github.com/numpy/numpy", "commit": "7be8c1f9133516fe20fd076f9bdfe23d9f537874", "path": "LICENSE.txt", "file": "numpy.txt", "sha256": "01fb016849aa427edb1bbbbd55f91c26ca6cadb32a5b20e7f000655dd05b0760", "bytes": 1543 },
+    { "id": "onnxruntime", "name": "ONNX Runtime Web", "used": "the runtime the network runs on", "license": "MIT License", "version": "1.31.1",
+      "repository": "https://github.com/microsoft/onnxruntime", "commit": "6af1a932e2286d5c58166085d24c68783033edee", "path": "LICENSE", "file": "onnxruntime.txt", "sha256": "2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c", "bytes": 1073 }
+  ]
+}

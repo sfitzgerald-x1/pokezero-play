@@ -1,0 +1,15 @@
+{
+	"manifest": {
+		"name": "model-name",
+		"source": { "kind": "huggingface", "repository": "owner/repository", "revision": "0000000000000000000000000000000000000000", "file": "model.onnx" },
+		"sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+		"bytes": 1
+	},
+	"pieces": { "pyodide": "py/", "ort": "ort/", "sim": "sim/ps-sim.js", "bot": "bot/" },
+	"simulator": "the simulator's commit",
+	"screen": "",
+	"sprites": "",
+	"threads": 1,
+	"results": "../api/local-result",
+	"testing": false
+}

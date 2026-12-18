@@ -1,0 +1,12 @@
+{
+  "sprites": { "repository": "https://github.com/smogon/sprites", "commit": "9519e66d5cf998fe4453144cf5119c28113234a2" },
+  "cries": { "repository": "https://github.com/PokeAPI/cries", "commit": "b3a9044bb839b5e3152aaa536c7b463a0fcf0140" },
+  "showdown": { "repository": "https://github.com/smogon/pokemon-showdown", "commit": "f76228a1354b5d0f307ca2d16101294ad3a2308b" },
+  "tools": {
+    "pillow": "13.0.0",
+    "zlib": "1.3",
+    "ffmpeg": "ffmpeg version 7.0.2-static https://johnvansickle.com/ffmpeg/  Copyright (c) 2000-2024 the FFmpeg developers",
+    "ffmpegSha256": "e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99",
+    "ffmpegFrom": "npm ffmpeg-static 5.3.0, linux x64"
+  }
+}

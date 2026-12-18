@@ -1,0 +1,765 @@
+// model.test.mjs : every fixture through the model, with no page.  node --test screen/dev/
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { boardFigures, boardChart, boardHtml, playerOf, when, against } from '../board.js';
+import { runsOn, megabytes, trained, count, setsDate, facts, factsLine, needsFetch, playing, offerHtml, modelsHtml, titleOf, titlesOf } from '../first.js';
+import { createBattle, called, percentOf, hpLeft, moveInfo, speciesInfo, workedOut, statNow, standing, before, faster, soleAbility, typesOf, typesChanged, abilityOf, STATS, nextToxic, turnsAsleep, heldBy } from '../model.js';
+import { MOVES, SPECIES, HPIVS } from '../data.js';
+import { chart, versus, timesText } from '../model.js';
+import { rollScene, isScene, drawTerrain, PLACE_NAMES, HOUR_NAMES } from '../terrain.js';
+import { footing, AIR } from '../ground.js';
+import { FEET } from '../feet.js';
+
+const here = new URL('.', import.meta.url);
+const index = JSON.parse(fs.readFileSync(new URL('../../engine/fixtures/index.json', here)));
+const files = [...index.fixtures.map((f) => new URL('../../engine/fixtures/' + f.file, here)), ...['sim-win', 'sim-weather', 'sim-mirror', 'sim-substitute', 'sim-kit', 'sim-versus', 'sim-skies', 'sim-spikes', 'sim-toxic', 'sim-spikesfar', 'sim-seed', 'sim-trap', 'sim-screens', 'sim-sleep', 'sim-place', 'sim-types', 'sim-ditto', 'sim-castform'].map((id) => new URL(`fixtures/${id}.json`, here))];
+
+test('a battle stands in one place at one hour, rolled from its own id', () => {
+	const ids = Array.from({ length: 300 }, (_, i) => 'battle-gen3randombattle-' + (100 + i)), seen = new Map();
+	for (const id of ids) { const a = rollScene(id), b = rollScene(id); assert.deepEqual(a, b, 'the same id, the same scene'); assert.ok(isScene(a)); seen.set(a.place + ' ' + a.hour, (seen.get(a.place + ' ' + a.hour) || 0) + 1); }
+	assert.equal(seen.size, PLACE_NAMES.length * HOUR_NAMES.length, 'every place at every hour comes up among 300 neighbouring ids');
+	assert.ok(Math.max(...seen.values()) <= 40, 'and none comes up far more than its share (20 of 300)');
+	let same = 0; for (let i = 1; i < ids.length; i++) { const a = rollScene(ids[i - 1]), b = rollScene(ids[i]); if (a.place === b.place && a.hour === b.hour) same++; }
+	assert.ok(same <= 45, 'neighbouring ids do not roll alike more than chance would have it: ' + same);
+	assert.ok(isScene(rollScene('local-0a1b2c3d')) && isScene(rollScene('')) && !isScene({ place: 'moon', hour: 'day' }));
+});
+
+test('the moon and the sun keep out from behind words', () => {
+	// the terrain is drawn into a plain array here: no page is needed
+	const paper = () => { const c = { width: 0, height: 0, style: {}, getContext: () => ({ createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData: (img) => { c.px = img.data; } }) }; return c; };
+	const moonAt = (o) => { const c = paper(), r = drawTerrain(c, { net: [o.W * 0.7, o.H * 0.57], you: [o.W * 0.24, o.H * 0.9], un: 4, uy: 5, place: 'meadow', hour: 'night', weather: '', top: 36, ...o }); let sum = 0, n = 0, lo = 1e9, hi = -1;
+		for (let y = 0; y < r.h * 0.45; y++) for (let x = 0; x < r.w; x++) { const k = (y * r.w + x) * 4; if (c.px[k] === 226 && c.px[k + 1] === 232 && c.px[k + 2] === 240) { sum += x; n++; lo = Math.min(lo, x); hi = Math.max(hi, x); } } return { x: n ? sum / n : null, lo: lo * r.p, hi: hi * r.p }; };
+	const desk = { W: 1440, H: 860, p: 4, horizon: 404 }, open = moonAt({ ...desk, quiet: [] }), withPlate = moonAt({ ...desk, quiet: [[432, 138, 835, 327]] });
+	assert.ok(open.x !== null, 'a moon is drawn at night'); assert.equal(withPlate.x, open.x, 'on the desktop the far plate is clear of it and nothing moves');
+	const tall = moonAt({ W: 390, H: 420, p: 2, horizon: 200, quiet: [[0, 0, 170, 230]] });
+	assert.ok(tall.lo > 170, 'behind a plate that covers the upper left it moves right, clear of the plate: its left edge at ' + tall.lo);
+	assert.ok(tall.hi < 390, 'and stays in the picture');
+});
+
+test('every Pokemon the format deals has its feet measured, and who is in the air is a short list', () => {
+	const format = JSON.parse(fs.readFileSync(new URL('./format-species.json', here))).sprites; assert.equal(format.length, 220);
+	for (const name of format) { assert.ok(FEET[name], 'feet for ' + name); for (const back of [false, true]) { const f = footing(name, back); assert.ok(f.b >= f.t && f.r >= f.l && f.c >= f.l && f.c <= f.r && f.b <= 95, name + ' has a box'); } }
+	for (const name of Object.keys(AIR)) { assert.ok(FEET[name], name + ' in the air list is a picture we have'); assert.ok(Number.isInteger(AIR[name]) && AIR[name] >= 4 && AIR[name] <= 12, name + ' is 4 to 12 up'); }
+	// the rule with no exceptions: whatever levitates in this format is in the air, clearly (5 of its pixels or more), however it is drawn
+	const levitates = Object.values(SPECIES).filter((sp) => (sp[4] || []).includes('Levitate')).map((sp) => sp[1]).filter((id) => format.includes(id));
+	assert.deepEqual(levitates.sort(), ['chimecho', 'claydol', 'flygon', 'gengar', 'latias', 'latios', 'lunatone', 'misdreavus', 'solrock', 'unown', 'weezing'], 'the species of the 220 whose ability is Levitate');
+	for (const id of levitates) assert.ok(AIR[id] >= 5, id + ' levitates, so it is in the air: ' + AIR[id]);
+	assert.equal(footing('dusclops', false).air, 0, 'Dusclops has Pressure in this generation and stands');
+	assert.equal(format.filter((n) => AIR[n]).length, 56, 'of the 220');
+	assert.equal(footing('slaking', false).air, 0, 'Slaking lies on the ground'); assert.equal(footing('claydol', false).air, 8, 'Claydol floats');
+	assert.equal(footing('skarmory', false).air, 0, 'a bird drawn perched stands'); assert.ok(footing('pidgeot', false).air > 0, 'one drawn in flight flies'); assert.equal(footing('dugtrio', false).air, 0);
+	assert.deepEqual(footing('no-such-name', false), { l: 16, t: 16, r: 79, b: 79, c: 48, air: 0 }, 'a picture not in the table is placed as a full drawing');
+});
+
+test('a move is physical, special or status, and never two of them', () => {
+	const cat = (name) => moveInfo(name).cat;
+	for (const name of ['Substitute', 'Protect', 'Toxic', 'Rain Dance', 'Taunt', 'Swords Dance', 'Spikes', 'Thunder Wave']) assert.equal(cat(name), 'Z', name + ' is a status move');
+	for (const name of ['Surf', 'Ice Beam', 'Razor Leaf', 'Thunderbolt', 'Crunch', 'Hidden Power Ice 70', 'hiddenpowerfire']) assert.equal(cat(name), 'S', name + ' is special');
+	for (const name of ['Earthquake', 'Shadow Ball', 'Sludge Bomb', 'Return 102', 'Hidden Power Bug 70', 'hiddenpowerghost']) assert.equal(cat(name), 'P', name + ' is physical'); // Gen 3: the type decides
+	for (const id of Object.keys(MOVES)) { const m = MOVES[id]; assert.ok(['P', 'S', 'Z'].includes(m[2]), id); if (m[2] === 'Z') assert.equal(m[3], 0, id + ': a status move has no power'); }
+	assert.equal(moveInfo('Toxic').acc, 85); assert.equal(moveInfo('Substitute').acc, 0); assert.equal(moveInfo('Substitute').target, 's'); assert.equal(moveInfo('Hidden Power').name, 'Hidden Power');
+});
+
+// a battle of lines written by hand, for what no recording holds in one place
+const script = (lines, me = 'p1') => { const b = createBattle(); b.state.me = me; const out = []; for (const l of ['|player|p1|Visitor|1|', '|player|p2|PokeZero|2|', '|teamsize|p1|6', '|teamsize|p2|6', '|gen|3', '|start', ...lines]) { const e = b.apply(l); if (e) out.push(e); } return { b, S: b.state, out }; };
+const flat = (out) => out.flat().filter(Boolean);
+
+test('a substitute: put up, hit, broken, passed on, and gone with its Pokemon', () => {
+	const { b, S } = script(['|switch|p1a: Ninjask|Ninjask, L80, M|211/211', '|switch|p2a: Blissey|Blissey, L76, F|100/100', '|turn|1',
+		'|move|p1a: Ninjask|Substitute|p1a: Ninjask', '|-start|p1a: Ninjask|Substitute', '|-damage|p1a: Ninjask|159/211']);
+	const mine = () => S.sides.p1.active, has = (m) => m.vols.includes('Substitute');
+	assert.ok(has(mine()), 'the substitute is up'); assert.equal(mine().cur, 159);
+	const hit = flat([b.apply('|move|p2a: Blissey|Seismic Toss|p1a: Ninjask'), b.apply('|-activate|p1a: Ninjask|Substitute|[damage]')]);
+	assert.ok(hit.some((e) => e.kind === 'note' && e.tag === 'sub' && /substitute took damage/.test(e.text)), 'the doll takes the hit, in words'); assert.equal(mine().cur, 159, 'and its Pokemon loses nothing');
+	b.apply('|-boost|p1a: Ninjask|spe|1'); b.apply('|move|p1a: Ninjask|Baton Pass|p1a: Ninjask'); b.apply('|switch|p1a: Marowak|Marowak, L79, M|230/230|[from] Baton Pass');
+	assert.equal(mine().name, 'Marowak'); assert.ok(has(mine()), 'Baton Pass hands the substitute on'); assert.equal(mine().boosts.spe, 1, 'and the stat changes');
+	assert.ok(!has(S.sides.p1.mons.find((m) => m.name === 'Ninjask')), 'the one that left keeps nothing');
+	b.apply('|move|p2a: Blissey|Seismic Toss|p1a: Marowak'); const end = flat([b.apply('|-end|p1a: Marowak|Substitute')]);
+	assert.ok(!has(mine()), 'broken'); assert.ok(end.some((e) => e.kind === 'vol' && e.what === 'Substitute' && e.on === false));
+	b.apply('|move|p1a: Marowak|Substitute|p1a: Marowak'); b.apply('|-start|p1a: Marowak|Substitute'); b.apply('|-damage|p1a: Marowak|173/230'); assert.ok(has(mine()));
+	b.apply('|switch|p1a: Ninjask|Ninjask, L80, M|159/211'); assert.ok(!has(mine()) && !has(S.sides.p1.mons.find((m) => m.name === 'Marowak')), 'an ordinary switch leaves it behind');
+});
+
+test('what it holds: an item shown, eaten, knocked off, tricked away', () => {
+	const { b, S } = script(['|switch|p1a: Snorlax|Snorlax, L71, F|345/345', '|switch|p2a: Hariyama|Hariyama, L81, F|100/100', '|turn|1']);
+	const mine = S.sides.p1.active, theirs = S.sides.p2.active;
+	assert.equal(theirs.item, '', 'the other side\'s item is not known until the battle shows it');
+	b.apply('|-damage|p2a: Hariyama|80/100'); b.apply('|-heal|p2a: Hariyama|86/100|[from] item: Leftovers'); assert.equal(theirs.item, 'Leftovers', 'shown by its healing');
+	b.apply('|-item|p1a: Snorlax|Leftovers'); b.apply('|-enditem|p1a: Snorlax|Leftovers|[from] move: Knock Off|[of] p2a: Hariyama');
+	assert.equal(mine.item, ''); assert.equal(mine.lostItem, 'Leftovers'); assert.equal(mine.lostHow, 'knocked off');
+	b.apply('|-item|p2a: Hariyama|Salac Berry'); b.apply('|-enditem|p2a: Hariyama|Salac Berry|[eat]'); assert.equal(theirs.item, ''); assert.equal(theirs.lostItem, 'Salac Berry'); assert.equal(theirs.lostHow, 'eaten');
+	b.apply('|-item|p2a: Hariyama|Choice Band|[from] move: Trick'); assert.equal(theirs.item, 'Choice Band', 'tricked onto it'); assert.equal(theirs.lostItem, '', 'and what it lost before is no longer the news');
+	b.apply('|-item|p1a: Snorlax|Leftovers|[from] move: Trick'); assert.equal(mine.item, 'Leftovers'); assert.equal(mine.lostItem, '');
+	b.apply('|-enditem|p1a: Snorlax|Leftovers|[silent]|[from] move: Thief|[of] p2a: Hariyama'); assert.equal(mine.lostHow, 'taken');
+});
+
+test('stats: his own as they stand, the other side\'s worked out and no more certain than they are', () => {
+	// the other side's Speed is the second of the two figures Showdown's own client gives in a random battle: EV 85, IV 31, no nature
+	const base = (name) => SPECIES[name][2], foe = (species, level, seen = {}) => ({ species, look: species, level, seen, boosts: {}, status: '', ability: '' });
+	for (const [name, level] of [['Blissey', 76], ['Zapdos', 76], ['Snorlax', 71], ['Ninjask', 80], ['Shuckle', 98]]) assert.equal(workedOut(foe(name, level)).spe.hi, Math.floor((2 * base(name)[5] + 52) * level / 100 + 5), name);
+	assert.equal(workedOut(foe('Blissey', 76)).spe.hi, 128); assert.equal(workedOut(foe('Zapdos', 76)).spe.hi, 196);
+	// a species whose sets can hold a Hidden Power that needs a Speed IV of 30: a pair one apart, until four moves are seen with no Hidden Power among them
+	const slow = Object.keys(SPECIES).find((n) => (SPECIES[n][3] || []).some((t) => HPIVS[t] && HPIVS[t].spe !== undefined) && Math.floor((2 * SPECIES[n][2][5] + 51) * 80 / 100 + 5) < Math.floor((2 * SPECIES[n][2][5] + 52) * 80 / 100 + 5));
+	assert.ok(slow, 'there is such a species'); const pair = workedOut(foe(slow, 80)).spe; assert.equal(pair.hi - pair.lo, 1, slow + ': one apart');
+	const four = workedOut(foe(slow, 80, { surf: 1, icebeam: 1, toxic: 1, rest: 1 })).spe; assert.equal(four.lo, four.hi, slow + ': exact once four moves are seen and none is a Hidden Power');
+	// a species with no Hidden Power in any set is exact from the start
+	const plain = Object.keys(SPECIES).find((n) => SPECIES[n][3] && !SPECIES[n][3].length && SPECIES[n][4] && SPECIES[n][4].length); const ex = workedOut(foe(plain, 80)); for (const k of ['def', 'spa', 'spd', 'spe']) assert.equal(ex[k].lo, ex[k].hi, `${plain} ${k}`);
+	// Attack is not claimed until a physical move is seen (a set with none is given no Attack at all)
+	assert.equal(workedOut(foe('Blissey', 76)).atk, null); assert.equal(workedOut(foe('Blissey', 76, { icebeam: 1, softboiled: 1 })).atk, null); assert.equal(workedOut(foe('Blissey', 76, { seismictoss: 1, counter: 1 })).atk, null, 'a move that does a set amount of damage is no sign of Attack'); assert.ok(workedOut(foe('Blissey', 76, { bodyslam: 1 })).atk);
+	// as they stand: a stage up or down (rounded down), paralysis a quarter, Swift Swim doubled in rain, and the simulator's rounding of the two together
+	const mon = (boosts, status = '') => ({ boosts, status });
+	assert.equal(statNow(200, mon({ spe: 1 }), 'spe'), 300); assert.equal(statNow(200, mon({ spe: -1 }), 'spe'), 133); assert.equal(statNow(200, mon({ spe: 6 }), 'spe'), 800); assert.equal(statNow(200, mon({ spe: -6 }), 'spe'), 50);
+	assert.equal(statNow(196, mon({}, 'par'), 'spe'), 49); assert.equal(statNow(202, mon({}, 'par'), 'spe'), 50, 'a half rounds down'); assert.equal(statNow(203, mon({}, 'par'), 'spe'), 51);
+	assert.equal(statNow(182, mon({}), 'spe', 'RainDance', 'Swift Swim'), 364); assert.equal(statNow(182, mon({}), 'spe', 'SunnyDay', 'Swift Swim'), 182); assert.equal(statNow(182, mon({}, 'par'), 'spe', 'RainDance', 'Swift Swim'), 91);
+	assert.equal(statNow(249, mon({ atk: 1 }, 'par'), 'atk'), 373, 'paralysis touches Speed alone');
+	// his own: the request's figures, exact; who is faster only when the two cannot overlap
+	const own = { species: 'Snorlax', look: 'Snorlax', level: 71, seen: {}, boosts: { spe: -1 }, status: '', ability: 'Thick Fat', stats: { atk: 198, def: 134, spa: 134, spd: 198, spe: 84 } };
+	const mine = standing(own, true, null); assert.deepEqual([mine.spe.lo, mine.spe.hi, mine.spe.was.hi], [56, 56, 84]); assert.equal(mine.atk.hi, 198);
+	assert.equal(faster(mine, standing(foe('Blissey', 76), false, null)), 'net'); assert.equal(faster(standing({ ...own, boosts: { spe: 2 } }, true, null), standing(foe('Blissey', 76), false, null)), 'you');
+	assert.equal(faster(standing({ ...own, boosts: {}, stats: { ...own.stats, spe: 128 } }, true, null), standing(foe('Blissey', 76), false, null)), 'tie');
+	assert.equal(faster(standing({ ...own, boosts: {}, stats: { ...own.stats, spe: pair.lo } }, true, null), standing(foe(slow, 80), false, null)), null, 'inside the other\'s pair: not said');
+	// an ability not yet shown that its sets always give it is counted: Kingdra in rain
+	assert.equal(soleAbility(foe('Kingdra', 80)), 'Swift Swim'); assert.equal(soleAbility({ ...foe('Kingdra', 80), ability: 'Swift Swim' }), '', 'once seen it is no longer worked out');
+	assert.deepEqual(SPECIES.Kingdra[4], ['Swift Swim']); const k = standing(foe('Kingdra', 80), false, 'RainDance').spe; assert.equal(k.lo, 364); assert.equal(k.hi, 364);
+});
+
+test('weather: how long it lasts, counted from the lines as Showdown\'s client counts it', () => {
+	const start = ['|switch|p1a: Milotic|Milotic, L80, F|300/300', '|switch|p2a: Claydol|Claydol, L80|100/100'];
+	// set by a move on turn 3: five turns; one fewer at each end-of-turn line
+	const turn3 = [...start, '|turn|3', '|move|p1a: Milotic|Rain Dance|p1a: Milotic', '|-weather|RainDance', '|-weather|RainDance|[upkeep]', '|turn|4'];
+	let { b, S } = script(turn3); assert.equal(S.weather, 'RainDance'); assert.equal(S.weatherLeft, 4); assert.equal(S.weatherStays, false);
+	// a battle brought back on turn 5 has the same lines again from the first: three left
+	({ b, S } = script([...turn3, '|-weather|RainDance|[upkeep]', '|turn|5'])); assert.equal(S.weatherLeft, 3, 'set on turn 3, looked at on turn 5');
+	b.apply('|-weather|RainDance|[upkeep]'); b.apply('|turn|6'); b.apply('|-weather|RainDance|[upkeep]'); b.apply('|turn|7'); assert.equal(S.weatherLeft, 1, 'its last turn');
+	b.apply('|-weather|none'); assert.equal(S.weather, null); assert.equal(S.weatherLeft, null);
+	// another move's weather takes its place and starts its own five
+	b.apply('|-weather|RainDance'); b.apply('|-weather|RainDance|[upkeep]'); b.apply('|move|p2a: Claydol|Sunny Day|p2a: Claydol'); b.apply('|-weather|SunnyDay'); assert.equal(S.weather, 'SunnyDay'); assert.equal(S.weatherLeft, 5);
+	// an ability's weather does not end by itself: no number is invented, however many turns pass
+	const ev = b.apply('|-weather|Sandstorm|[from] ability: Sand Stream|[of] p2a: Tyranitar'); assert.equal(S.weatherLeft, null); assert.equal(S.weatherStays, true);
+	assert.ok([ev].flat().some((e) => e && e.kind === 'weather' && e.stays === true && e.left === null));
+	for (let i = 0; i < 7; i++) b.apply('|-weather|Sandstorm|[upkeep]'); assert.equal(S.weatherLeft, null); assert.equal(S.weatherStays, true);
+	// and a move's weather over an ability's is counted again
+	b.apply('|-weather|Hail'); assert.equal(S.weatherLeft, 5); assert.equal(S.weatherStays, false);
+});
+
+test('Spikes: the layers are on the side the line names, three at most, and Rapid Spin clears its own side only', () => {
+	const lines = ['|switch|p1a: Milotic|Milotic, L80, F|300/300', '|switch|p2a: Skarmory|Skarmory, L80, M|100/100', '|turn|1'];
+	const { b, S } = script(lines), on = (side) => S.sides[side].conds.Spikes || 0;
+	// the other side's Skarmory throws them: they lie on HIS side, which is the side the line names
+	for (let n = 1; n <= 3; n++) { b.apply('|move|p2a: Skarmory|Spikes|p1a: Milotic'); const ev = [b.apply('|-sidestart|p1: Visitor|Spikes')].flat().find((e) => e && e.kind === 'side');
+		assert.equal(on('p1'), n, `layer ${n} on his side`); assert.equal(on('p2'), 0, 'and none on the thrower\'s'); assert.deepEqual([ev.side, ev.cond, ev.on], ['p1', 'Spikes', true]); }
+	// a fourth use fails: the simulator sends no new layer, and none is drawn
+	b.apply('|move|p2a: Skarmory|Spikes|p1a: Milotic'); b.apply('|-fail|p2a: Skarmory'); assert.equal(on('p1'), 3);
+	// one layer onto the other side, then his Rapid Spin sweeps his own side and leaves theirs
+	b.apply('|move|p1a: Milotic|Spikes|p2a: Skarmory'); b.apply('|-sidestart|p2: PokeZero|Spikes'); assert.equal(on('p2'), 1);
+	const off = [b.apply('|-sideend|p1: Visitor|Spikes|[from] move: Rapid Spin|[of] p1a: Milotic')].flat().find((e) => e && e.kind === 'side');
+	assert.equal(on('p1'), 0); assert.equal(on('p2'), 1); assert.deepEqual([off.side, off.cond, off.on], ['p1', 'Spikes', false]);
+	// a battle brought back has the same lines again from the first: the layers are there at once
+	const again = script([...lines, '|-sidestart|p1: Visitor|Spikes', '|-sidestart|p1: Visitor|Spikes', '|-sidestart|p2: PokeZero|Spikes', '|turn|4']).S;
+	assert.equal(again.sides.p1.conds.Spikes, 2); assert.equal(again.sides.p2.conds.Spikes, 1);
+});
+
+test('Spikes, from the simulator\'s own lines: one use is one line is one layer', () => {
+	// The lines of a scripted battle of our own on the simulator (dev/fixtures/sim-spikesfar.json, made by dev/scripted.cjs):
+	// the visitor's Skarmory throws Spikes onto the bot's side on turns 1, 2 and 3, a fourth use fails, and a Milotic comes
+	// in onto the three layers.
+	const real = JSON.parse(fs.readFileSync(new URL('fixtures/sim-spikesfar.json', here), 'utf8')).events.filter((e) => e.type === 'lines').flatMap((e) => e.lines).filter(Boolean);
+	const { b, S } = script([]), on = (side) => S.sides[side].conds.Spikes || 0, seen = []; let uses = 0, hurt = null;
+	for (const l of real) { const ev = [b.apply(l)].flat().filter(Boolean); if (/^\|move\|p1a: [^|]+\|Spikes\|/.test(l)) uses++;
+		if (l.startsWith('|-sidestart|') && l.endsWith('|Spikes')) { seen.push([S.turn, on('p2')]); assert.equal(on('p2'), uses, `after use ${uses}: ${on('p2')} on the bot's side`); assert.ok(ev.some((e) => e.kind === 'side' && e.side === 'p2' && e.cond === 'Spikes' && e.on)); }
+		assert.equal(on('p1'), 0, 'never any on his own side'); assert.ok(on('p2') <= uses);
+		if (l.includes('[from] Spikes') && !hurt) hurt = l; }
+	assert.equal(uses, 4, 'three uses that land and a fourth that fails'); assert.deepEqual(seen, [[1, 1], [2, 2], [3, 3]], 'one layer more at each use, never three at once, and none from the use that fails'); assert.equal(on('p2'), 3);
+	assert.match(hurt, /Milotic\|213\/283/, 'three layers take a quarter from the Pokemon that comes in');
+	// brought back part-way (the same lines again, as a resume gives them): the count is the number of uses so far, no more
+	const cut = real.findIndex((l) => l === '|turn|3'), again = script(real.slice(0, cut + 1)).S; assert.equal(again.sides.p2.conds.Spikes, 2); assert.equal(again.sides.p1.conds.Spikes, undefined);
+});
+
+test('turns asleep: counted from the "fast asleep" lines, as Showdown\'s client counts', () => {
+	const start = ['|switch|p1a: Snorlax|Snorlax, L71, F|345/345', '|switch|p2a: Breloom|Breloom, L79, M|100/100', '|turn|1'];
+	const { b, S } = script(start), mine = () => S.sides.p1.active, snorlax = () => S.sides.p1.mons.find((m) => m.name === 'Snorlax');
+	assert.equal(turnsAsleep(mine()), null, 'awake: nothing is said');
+	// put to sleep by a move: 0 until it has spent a turn asleep
+	b.apply('|move|p2a: Breloom|Spore|p1a: Snorlax'); b.apply('|-status|p1a: Snorlax|slp|[from] move: Spore'); assert.equal(turnsAsleep(mine()), 0);
+	b.apply('|cant|p1a: Snorlax|slp'); b.apply('|turn|2'); assert.equal(turnsAsleep(mine()), 1); b.apply('|cant|p1a: Snorlax|slp'); b.apply('|turn|3'); assert.equal(turnsAsleep(mine()), 2);
+	// a turn lost to something else is not a turn asleep
+	b.apply('|cant|p1a: Snorlax|flinch'); assert.equal(turnsAsleep(mine()), 2);
+	// switched out asleep and back: in Gen 3 the count is kept (only Gen 5 starts it again)
+	b.apply('|switch|p1a: Starmie|Starmie, L77|219/219'); assert.equal(turnsAsleep(mine()), null, 'the one that came in is awake'); assert.equal(turnsAsleep(snorlax()), 2, 'and the sleeper on the bench keeps its count');
+	b.apply('|turn|4'); b.apply('|switch|p1a: Snorlax|Snorlax, L71, F|345/345 slp'); assert.equal(turnsAsleep(mine()), 2);
+	// a battle brought back at this point has the same lines again: the same count
+	assert.equal(turnsAsleep(script([...start, '|-status|p1a: Snorlax|slp|[from] move: Spore', '|cant|p1a: Snorlax|slp', '|turn|2', '|cant|p1a: Snorlax|slp', '|turn|3', '|switch|p1a: Starmie|Starmie, L77|219/219', '|turn|4', '|switch|p1a: Snorlax|Snorlax, L71, F|345/345 slp']).S.sides.p1.active), 2);
+	// asleep and using Sleep Talk is still a turn asleep (the line comes all the same)
+	b.apply('|cant|p1a: Snorlax|slp'); b.apply('|move|p1a: Snorlax|Sleep Talk|p1a: Snorlax'); assert.equal(turnsAsleep(mine()), 3);
+	// woken: nothing is said, and the next sleep starts from 0
+	b.apply('|-curestatus|p1a: Snorlax|slp|[msg]'); assert.equal(turnsAsleep(mine()), null);
+	// Rest: 0 again, whatever came before
+	b.apply('|-damage|p1a: Snorlax|200/345'); b.apply('|move|p1a: Snorlax|Rest|p1a: Snorlax'); b.apply('|-status|p1a: Snorlax|slp|[from] move: Rest'); b.apply('|-heal|p1a: Snorlax|345/345 slp|[silent]'); assert.equal(turnsAsleep(mine()), 0);
+	b.apply('|cant|p1a: Snorlax|slp'); b.apply('|cant|p1a: Snorlax|slp'); assert.equal(turnsAsleep(mine()), 2); b.apply('|-curestatus|p1a: Snorlax|slp|[msg]'); assert.equal(turnsAsleep(mine()), null);
+	// the other side's is counted the same way; a team cure ends it
+	b.apply('|-status|p2a: Breloom|slp'); b.apply('|cant|p2a: Breloom|slp'); assert.equal(turnsAsleep(S.sides.p2.active), 1); b.apply('|-cureteam|p2a: Breloom|[from] move: Heal Bell'); assert.equal(turnsAsleep(S.sides.p2.active), null);
+});
+
+test('turns asleep: against the simulator (a scripted battle): Rest is two turns asleep in Gen 3, and a switch keeps the count', () => {
+	const f = JSON.parse(fs.readFileSync(new URL('fixtures/sim-sleep.json', here))), b = createBattle(), S = b.state, naps = []; let open = {}, kept = false;
+	for (const e of f.events) { if (e.type === 'request') b.request(e.request); if (e.type !== 'lines') continue;
+		for (const l of e.lines) { if (!S.me && l.startsWith('|player|') && l.split('|')[3] === f.name) S.me = l.split('|')[2];
+			const a = l.split('|'), id = a[2] || '', mon = () => S.sides[id.slice(0, 2)].mons.find((m) => m.name === id.slice(5));
+			if (a[1] === 'cant' && a[3] === 'slp') { const was = turnsAsleep(mon()); b.apply(l); assert.equal(turnsAsleep(mon()), was + 1, l); open[id].cants++; continue; }
+			if (a[1] === 'switch' && / slp$/.test(a[4] || '')) { const before = S.sides[id.slice(0, 2)].mons.find((m) => m.name === id.slice(5)).sleepN; b.apply(l); assert.equal(turnsAsleep(mon()), before, 'back in asleep with the count it left with'); if (before > 0) kept = true; continue; }
+			b.apply(l);
+			if (a[1] === '-status' && a[3] === 'slp') { open[id] = { rest: /Rest/.test(l), cants: 0 }; assert.equal(turnsAsleep(mon()), 0, l); }
+			if (a[1] === '-curestatus' && a[3] === 'slp') { naps.push(open[id]); assert.equal(turnsAsleep(mon()), null); } } }
+	const rests = naps.filter((n) => n.rest), others = naps.filter((n) => !n.rest);
+	assert.ok(rests.length >= 2 && rests.every((n) => n.cants === 2), `Rest: ${rests.map((n) => n.cants).join(', ')} turns asleep (two, each time)`);
+	assert.ok(others.length >= 1 && others.every((n) => n.cants >= 1 && n.cants <= 4), `a move's sleep: ${others.map((n) => n.cants).join(', ')} (one to four)`); assert.ok(kept, 'a count was carried through a switch');
+});
+
+test('bad poison: what it takes next, counted from the lines', () => {
+	const start = ['|switch|p1a: Snorlax|Snorlax, L71, F|345/345', '|switch|p2a: Skarmory|Skarmory, L80, M|100/100', '|turn|1'];
+	const { b, S } = script(start), mine = () => S.sides.p1.active, next = (m) => { const t = nextToxic(m); return t && [t.n, t.pct, t.hp]; };
+	assert.equal(nextToxic(mine()), null, 'not poisoned: nothing is said');
+	// poisoned on turn 1: it is hurt that same end of turn, by a sixteenth (345 / 16 rounds down to 21)
+	b.apply('|move|p2a: Skarmory|Toxic|p1a: Snorlax'); b.apply('|-status|p1a: Snorlax|tox'); assert.deepEqual(next(mine()), [1, 6, 21]);
+	b.apply('|-damage|p1a: Snorlax|324/345 tox|[from] psn'); b.apply('|turn|2'); assert.deepEqual(next(mine()), [2, 12, 42]);
+	b.apply('|-damage|p1a: Snorlax|282/345 tox|[from] psn'); b.apply('|turn|3'); assert.deepEqual(next(mine()), [3, 18, 63], 'Showdown\'s "Next damage: 18%"');
+	// a battle brought back on turn 3 has the same lines again: the same count
+	assert.deepEqual(next(script([...start, '|-status|p1a: Snorlax|tox', '|-damage|p1a: Snorlax|324/345 tox|[from] psn', '|turn|2', '|-damage|p1a: Snorlax|282/345 tox|[from] psn', '|turn|3']).S.sides.p1.active), [3, 18, 63]);
+	// other damage does not move the count; Leftovers does not either
+	b.apply('|-damage|p1a: Snorlax|250/345 tox'); b.apply('|-heal|p1a: Snorlax|271/345 tox|[from] item: Leftovers'); assert.deepEqual(next(mine()), [3, 18, 63]);
+	// it switches out and comes back: still badly poisoned, and the count starts again at a sixteenth
+	b.apply('|switch|p1a: Milotic|Milotic, L80, F|283/283'); assert.equal(nextToxic(mine()), null); b.apply('|switch|p1a: Snorlax|Snorlax, L71, F|271/345 tox'); assert.equal(mine().status, 'tox'); assert.deepEqual(next(mine()), [1, 6, 21]);
+	b.apply('|-damage|p1a: Snorlax|250/345 tox|[from] psn'); assert.deepEqual(next(mine()), [2, 12, 42]);
+	// Rest ends it; so does a cure
+	b.apply('|-status|p1a: Snorlax|slp|[from] move: Rest'); assert.equal(nextToxic(mine()), null);
+	b.apply('|-curestatus|p1a: Snorlax|slp|[msg]'); b.apply('|-status|p1a: Snorlax|tox'); b.apply('|-damage|p1a: Snorlax|300/345 tox|[from] psn'); assert.deepEqual(next(mine()), [2, 12, 42]); b.apply('|-curestatus|p1a: Snorlax|tox|[msg]'); assert.equal(nextToxic(mine()), null);
+	// plain poison is not bad poison: nothing is said, and its damage moves no count
+	b.apply('|-status|p1a: Snorlax|psn'); b.apply('|-damage|p1a: Snorlax|260/345 psn|[from] psn'); assert.equal(nextToxic(mine()), null);
+	// the other side's: the percent Showdown's client shows, and no HP figure; it stops growing at fifteen sixteenths
+	b.apply('|-status|p2a: Skarmory|tox'); const foe = S.sides.p2.active; assert.deepEqual(next(foe), [1, 6, null]);
+	for (let i = 0; i < 20; i++) b.apply('|-damage|p2a: Skarmory|50/100 tox|[from] psn'); assert.deepEqual(next(foe), [15, 93, null]);
+});
+
+test('bad poison: the figure shown before each turn is what the simulator then takes (a scripted battle)', () => {
+	const f = JSON.parse(fs.readFileSync(new URL('fixtures/sim-toxic.json', here))), b = createBattle(), S = b.state; let checked = 0, restarted = false, grew = false;
+	for (const e of f.events) { if (e.type === 'request') b.request(e.request); if (e.type !== 'lines') continue;
+		for (const l of e.lines) { if (!S.me && l.startsWith('|player|') && l.split('|')[3] === f.name) S.me = l.split('|')[2];
+			const a = l.split('|'), mon = a[1] === '-damage' && a.includes('[from] psn') ? S.sides[a[2].slice(0, 2)].mons.find((m) => m.name === a[2].slice(5)) : null, said = mon ? nextToxic(mon) : null, was = mon ? mon.cur : 0;
+			b.apply(l);
+			if (said && mon.side === S.me && mon.cur > 0) { assert.equal(was - mon.cur, said.hp, `${mon.name}: said ${said.hp}, took ${was - mon.cur} (${l})`);
+				// what the screen says is the percent (Showdown's "Next damage"): a sixteenth for each turn, rounded down; the line's own loss is within the rounding of a sixteenth of its HP
+				const took = 100 * (was - mon.cur) / mon.max; assert.equal(said.pct, Math.floor(100 / 16 * said.n)); assert.ok(took <= said.pct + 1 && took >= said.pct - 100 * said.n / mon.max - 1, `${mon.name}: said ${said.pct}%, the line took ${took.toFixed(1)}%`); checked++; if (said.n > 1) grew = true; if (said.n === 1 && checked > 1) restarted = true; } } }
+	assert.ok(checked >= 5, `${checked} of his own Pokemon's poison damage lines checked`); assert.ok(grew, 'it grew'); assert.ok(restarted, 'and started again after a switch');
+});
+
+test('Leech Seed: on the seeded one until it leaves, is spun off, or is passed on', () => {
+	const start = ['|switch|p1a: Snorlax|Snorlax, L71, F|345/345', '|switch|p2a: Venusaur|Venusaur, L81, M|100/100', '|turn|1'];
+	const { b, S } = script(start), mine = () => S.sides.p1.active, theirs = () => S.sides.p2.active, seeded = (m) => m.vols.includes('Leech Seed');
+	b.apply('|move|p2a: Venusaur|Leech Seed|p1a: Snorlax'); const on = [b.apply('|-start|p1a: Snorlax|move: Leech Seed')].flat().find((e) => e && e.kind === 'vol');
+	assert.ok(seeded(mine())); assert.ok(!seeded(theirs()), 'on the one named, not on the one that threw them'); assert.deepEqual([on.what, on.on], ['Leech Seed', true]);
+	// the drain at the end of the turn: HP leaves the seeded one, by the line, and the other is healed
+	const drain = [b.apply('|-damage|p1a: Snorlax|302/345|[from] Leech Seed|[of] p2a: Venusaur')].flat().find((e) => e && e.kind === 'damage'); assert.equal(drain.from, 'Leech Seed'); assert.equal(mine().cur, 302); assert.ok(seeded(mine()));
+	// a grass type cannot be seeded: the simulator says immune and nothing is set
+	b.apply('|move|p1a: Snorlax|Leech Seed|p2a: Venusaur'); b.apply('|-immune|p2a: Venusaur'); assert.ok(!seeded(theirs()));
+	// brought back mid-way: the same lines again, the seed is there
+	assert.ok(script([...start, '|-start|p1a: Snorlax|move: Leech Seed', '|turn|2', '|turn|3']).S.sides.p1.active.vols.includes('Leech Seed'));
+	// Rapid Spin frees it
+	const off = [b.apply('|-end|p1a: Snorlax|Leech Seed|[from] move: Rapid Spin|[of] p1a: Snorlax')].flat().find((e) => e && e.kind === 'vol'); assert.ok(!seeded(mine())); assert.deepEqual([off.what, off.on], ['Leech Seed', false]);
+	// seeded again, it is left behind by a switch, but handed on by Baton Pass
+	b.apply('|-start|p1a: Snorlax|move: Leech Seed'); b.apply('|switch|p1a: Starmie|Starmie, L77|219/219'); assert.ok(!seeded(mine())); assert.ok(!seeded(S.sides.p1.mons.find((m) => m.name === 'Snorlax')));
+	b.apply('|-start|p1a: Starmie|move: Leech Seed'); b.apply('|switch|p1a: Snorlax|Snorlax, L71, F|302/345|[from] Baton Pass'); assert.ok(seeded(mine()), 'Baton Pass hands the seed on');
+});
+
+test('held in: a binding move, Mean Look, and the freedom that comes when the holder leaves', () => {
+	const start = ['|switch|p1a: Snorlax|Snorlax, L71, F|345/345', '|switch|p2a: Cloyster|Cloyster, L80, M|100/100', '|switch|p2a: Umbreon|Umbreon, L78, M|100/100', '|switch|p2a: Cloyster|Cloyster, L80, M|100/100', '|turn|1'];
+	const { b, S } = script(start), mine = () => S.sides.p1.active, theirs = () => S.sides.p2.active;
+	assert.equal(heldBy(mine()), '', 'nothing holds it and nothing is guessed');
+	// Clamp: named by its line, hurts at the end of each turn, ends by its own line
+	b.apply('|move|p2a: Cloyster|Clamp|p1a: Snorlax'); b.apply('|-damage|p1a: Snorlax|330/345'); b.apply('|-activate|p1a: Snorlax|move: Clamp|[of] p2a: Cloyster');
+	assert.equal(heldBy(mine()), 'Clamp'); assert.equal(heldBy(theirs()), '', 'the one that clamps is not held');
+	const hurt = [b.apply('|-damage|p1a: Snorlax|309/345|[from] move: Clamp|[partiallytrapped]')].flat().find((e) => e && e.kind === 'damage'); assert.equal(hurt.from, 'Clamp'); assert.equal(heldBy(mine()), 'Clamp');
+	assert.equal(heldBy(script([...start, '|-activate|p1a: Snorlax|move: Clamp|[of] p2a: Cloyster', '|turn|2']).S.sides.p1.active), 'Clamp', 'brought back mid-way: still held');
+	b.apply('|-end|p1a: Snorlax|Clamp|[partiallytrapped]'); assert.equal(heldBy(mine()), '', 'freed by its line');
+	// held again; the holder switches out: free at once, though no line says so
+	b.apply('|-activate|p1a: Snorlax|move: Clamp|[of] p2a: Cloyster'); assert.equal(heldBy(mine()), 'Clamp'); b.apply('|switch|p2a: Umbreon|Umbreon, L78, M|100/100'); assert.equal(heldBy(mine()), '', 'the holder left');
+	// Mean Look: the line says only "trapped"; the move before it gives the name
+	b.apply('|move|p2a: Umbreon|Mean Look|p1a: Snorlax'); b.apply('|-activate|p1a: Snorlax|trapped'); assert.equal(heldBy(mine()), 'Mean Look');
+	b.apply('|turn|2'); b.apply('|turn|3'); assert.equal(heldBy(mine()), 'Mean Look', 'it does not wear off');
+	b.apply('|faint|p2a: Umbreon'); assert.equal(heldBy(mine()), '', 'the holder fainted');
+	// his own Pokemon holding the other side's: shown for it the same way, from the same lines
+	b.apply('|switch|p2a: Cloyster|Cloyster, L80, M|100/100'); b.apply('|move|p1a: Snorlax|Block|p2a: Cloyster'); b.apply('|-activate|p2a: Cloyster|trapped'); assert.equal(heldBy(theirs()), 'Block');
+	b.apply('|switch|p1a: Starmie|Starmie, L77|219/219'); assert.equal(heldBy(theirs()), '', 'and it is free when his holder leaves');
+});
+
+test('the screens: five turns, counted down at each new turn, ended by their line or broken', () => {
+	const start = ['|switch|p1a: Snorlax|Snorlax, L71, F|345/345', '|switch|p2a: Alakazam|Alakazam, L80, M|100/100', '|turn|4'];
+	const { b, S } = script(start), left = (side, c) => S.sides[side].left[c];
+	b.apply('|move|p2a: Alakazam|Reflect|p2a: Alakazam'); const up = [b.apply('|-sidestart|p2: PokeZero|Reflect')].flat().find((e) => e && e.kind === 'side');
+	assert.deepEqual([up.side, up.cond, up.on], ['p2', 'Reflect', true]); assert.equal(left('p2', 'Reflect'), 5); assert.equal(left('p1', 'Reflect'), undefined, 'on the side the line names, and no other');
+	b.apply('|turn|5'); assert.equal(left('p2', 'Reflect'), 4); b.apply('|-sidestart|p2: PokeZero|move: Light Screen'); assert.equal(left('p2', 'Light Screen'), 5);
+	b.apply('|turn|6'); b.apply('|turn|7'); assert.equal(left('p2', 'Reflect'), 2); assert.equal(left('p2', 'Light Screen'), 3);
+	// brought back on turn 7: the same lines again give the same counts
+	const again = script([...start, '|-sidestart|p2: PokeZero|Reflect', '|turn|5', '|-sidestart|p2: PokeZero|move: Light Screen', '|turn|6', '|turn|7']).S; assert.equal(again.sides.p2.left.Reflect, 2); assert.equal(again.sides.p2.left['Light Screen'], 3);
+	b.apply('|turn|8'); assert.equal(left('p2', 'Reflect'), 1, 'its last turn'); const off = [b.apply('|-sideend|p2: PokeZero|Reflect')].flat().find((e) => e && e.kind === 'side');
+	assert.equal(left('p2', 'Reflect'), undefined); assert.equal(S.sides.p2.conds.Reflect, undefined); assert.deepEqual([off.cond, off.on, off.broken], ['Reflect', false, false]);
+	// Brick Break breaks what is left
+	b.apply('|move|p1a: Snorlax|Brick Break|p2a: Alakazam'); const broke = [b.apply('|-sideend|p2: PokeZero|move: Light Screen')].flat().find((e) => e && e.kind === 'side'); assert.equal(left('p2', 'Light Screen'), undefined); assert.equal(broke.broken, true, 'ended while Brick Break was the move being used');
+	// other things on a side are not counted
+	b.apply('|-sidestart|p1: Visitor|Spikes'); b.apply('|-sidestart|p1: Visitor|Safeguard'); b.apply('|turn|9'); assert.deepEqual(S.sides.p1.left, {});
+});
+
+for (const file of files) {
+	test(`the model reads ${file.pathname.split('/').pop()}`, () => {
+		const f = JSON.parse(fs.readFileSync(file)), b = createBattle(), S = b.state;
+		let lines = 0, effects = 0, end = null;
+		for (const e of f.events) {
+			if (e.type === 'lines') for (const l of e.lines) { lines++; if (!S.me && l.startsWith('|player|') && l.split('|')[3] === f.name) S.me = l.split('|')[2]; if (b.apply(l)) effects++; }
+			if (e.type === 'request') {
+				b.request(e.request);
+				assert.equal(S.me, e.request.side.id);
+				for (const p of e.request.side.pokemon) { // what the lines said of the visitor's own six is what the request says
+					const m = S.sides[S.me].mons.find((x) => x.name === p.ident.slice(4)); assert.ok(m, p.ident);
+					assert.equal(m.fainted, p.condition.endsWith('fnt'), p.ident + ' fainted');
+					for (const id of p.moves) assert.ok(moveInfo(id).pp > 0, 'a move the table knows: ' + id);
+					assert.ok(speciesInfo(m.species).types.length, 'a species the table knows: ' + m.species);
+				}
+			}
+			if (e.type === 'end') end = e;
+		}
+		assert.deepEqual(S.unknown, [], 'lines with no words');
+		assert.ok(end, 'an end'); assert.ok(S.over, 'a win or tie line');
+		assert.equal(end.record.result.turns, S.turn, 'turns');
+		const fainted = (side) => side.mons.filter((m) => m.fainted).length;
+		if (end.reason === 'normal' && end.winner !== 'tie') { const loser = S.sides[end.winner === 'visitor' ? (S.me === 'p1' ? 'p2' : 'p1') : S.me]; assert.equal(fainted(loser), loser.size, 'the loser has none left'); }
+		for (const r of S.history) if (r.num) { assert.match(r.num.now, /^\d+%$/, 'what is left is a percent, on both sides'); assert.match(r.num.delta, /^[+\u2212]\d+(\.\d)?%$/, 'and so is what was lost or gained'); assert.match(r.num.rise, /^[+\u2212]\d+%$/); if (r.num.side === 'net') assert.match(r.num.delta, /^[+\u2212]\d+%$/, 'the other side\'s is whole'); }
+		assert.ok(S.history.some((r) => r.hit && r.num), 'hits with their damage');
+		for (let t = 1; t <= S.turn; t++) if (S.history.some((r) => r.turn === t && r.text)) assert.ok(b.story(t), 'a line for turn ' + t);
+		console.log(`  ${lines} lines, ${effects} effects, ${S.history.length} history rows, ${S.turn} turns`);
+	});
+}
+
+// ---------- what a Pokemon is NOW: its types, a copy's everything, against what the simulator itself holds ----------
+// Three scripted battles on the pinned simulator, each with a file beside it of what the simulator held of every
+// Pokemon at every choice (scripted.cjs, `truth`). The model is given the same events and must agree at each.
+const plain = (id) => { const v = moveInfo(id).id; return v.startsWith('hiddenpower') ? 'hiddenpower' : v; };
+function agree(S, t, at) {
+	for (const sideId of ['p1', 'p2']) for (const s of t[sideId]) {
+		const m = S.sides[sideId].mons.find((x) => x.name === s.name), own = sideId === S.me, who = `${at}: ${sideId} ${s.name}`; if (!m) { assert.ok(!own, who + ' is known'); continue; }
+		assert.equal(m.look, s.species, who + ': what it looks like');
+		assert.deepEqual(typesOf(m), s.types, who + ': its types');
+		assert.deepEqual(Object.fromEntries(Object.entries(m.boosts).filter(([, n]) => n)), s.boosts, who + ': its stat changes');
+		assert.equal(!!m.tf, s.transformed, who + ': transformed or not');
+		assert.equal(m.name, s.name); if (own) { assert.equal(m.cur, s.hp, who + ': its HP is its own'); if (!s.fainted) assert.equal(m.max, s.maxhp); }
+		// its ability: his own Pokemon's always, unless it is a copy (a Gen 3 request does not say what a copy has: then only what the lines or the target's sets show); never a wrong one
+		const a = abilityOf(m) || soleAbility(m); if (own && !m.tf) assert.equal(abilityOf(m), s.ability, who + ': its ability'); else if (a) assert.equal(a, s.ability, who + ': its ability, where the screen names one');
+		const [figs, exact] = before(m, own);
+		for (const k of STATS) { const v = figs && figs[k]; if (!v) { assert.ok(!own || m.tf, `${who}: ${k} has a figure`); continue; }
+			assert.ok(v.lo <= s.stats[k] && s.stats[k] <= v.hi, `${who} ${k}: the simulator ${s.stats[k]}, the screen ${v.lo}-${v.hi}`); assert.ok(v.hi - v.lo <= 1, `${who} ${k}: a pair no more than one apart`); if (exact) assert.equal(v.lo, v.hi, `${who} ${k}: said to be exact`); }
+		if (s.active && !s.fainted) { const st = standing(m, own, S.weather); if (st && st.spe) assert.ok(st.spe.lo <= s.speed && s.speed <= st.spe.hi, `${who}: Speed as it stands, the simulator ${s.speed}, the screen ${st.spe.lo}-${st.spe.hi}`); }
+		const list = m.tf ? m.tf.moves : own ? m.moves : null, pp = m.tf ? m.tf.pp : m.pp;
+		if (list) { assert.deepEqual(list.map(plain), s.moves.map((x) => x.id), who + ': its moves'); for (const id of list) assert.equal(pp[id], s.moves.find((x) => x.id === plain(id)).pp, `${who}: PP of ${id}`); }
+		else for (const [id, used] of Object.entries(m.seen)) { const slot = s.moves.find((x) => x.id === plain(id)); assert.ok(slot, `${who}: ${id}, which the screen lists, is a move it has`); assert.equal(slot.maxpp - used, slot.pp, `${who}: PP of ${id} from what was seen`); }
+	}
+}
+function withTruth(id, each) {
+	const fx = JSON.parse(fs.readFileSync(new URL(`fixtures/${id}.json`, here))), truth = JSON.parse(fs.readFileSync(new URL(`fixtures/${id}.truth.json`, here))), b = createBattle(); let n = 0, seen = [];
+	for (const ev of fx.events) { if (ev.type === 'lines') { for (const l of ev.lines) b.apply(l); seen.push(...ev.lines); }
+		else if (ev.type === 'request') { b.request(ev.request); const t = truth.find((x) => x.rqid === ev.rqid); assert.ok(t, 'the simulator\'s state at request ' + ev.rqid); agree(b.state, t, `${id}, request ${ev.rqid}, turn ${t.turn}`); if (each) each(b.state, t, ev); n++;
+			// the same battle brought back at this choice: every line so far at once, then this request alone
+			const again = createBattle(); for (const l of seen) again.apply(l); again.request(ev.request); agree(again.state, t, `${id} brought back at request ${ev.rqid}, turn ${t.turn}`); } }
+	assert.deepEqual(b.state.unknown, [], 'no line the model has no words for');
+	return { n, S: b.state };
+}
+const monOf = (S, side, name) => S.sides[side].mons.find((m) => m.name === name);
+
+test('a changed type: Color Change on each side, a traced one, Camouflage, Conversion and Conversion 2, against the simulator', () => {
+	const said = {}, texts = [];
+	const { n, S } = withTruth('sim-types', (S, t) => { const mine = S.sides.p1.active, theirs = S.sides.p2.active; said[t.turn] = { mine: `${mine.name} ${typesOf(mine).join('/')}`, theirs: `${theirs.name} ${typesOf(theirs).join('/')}`, changed: [typesChanged(mine), typesChanged(theirs)], theirAbility: abilityOf(theirs), own: theirs.ability }; });
+	assert.ok(n >= 12, 'a dozen choices or more were checked: ' + n);
+	assert.deepEqual(said[2], { mine: 'Kecleon Water', theirs: 'Starmie Water/Psychic', changed: [true, false], theirAbility: '', own: '' }, 'hit by Surf, his Kecleon is Water');
+	assert.equal(said[3].mine, 'Kecleon Electric', 'hit by Thunderbolt, Electric');
+	assert.equal(said[4].theirs, 'Starmie Normal', 'Camouflage: Normal');
+	assert.equal(said[5].theirs, 'Porygon2 Normal', 'the one that came in is its own type; Starmie on the bench is Water/Psychic again'); assert.deepEqual(typesOf(monOf(S, 'p2', 'Starmie')), ['Water', 'Psychic']);
+	assert.equal(said[5].theirAbility, 'Color Change', 'Porygon2 traced Color Change: its ability for now'); assert.equal(said[5].own, 'Trace', 'and its own is Trace');
+	assert.equal(said[6].theirs, 'Porygon2 Electric', 'Conversion made it Ice, then the traced Color Change made it Electric');
+	assert.equal(said[7].theirs, 'Porygon2 Ice', 'Conversion 2, then Color Change again');
+	assert.equal(said[8].mine, 'Kecleon Normal', 'his Kecleon\'s Camouflage: Normal again, and not said to be changed'); assert.equal(said[8].changed[0], false);
+	assert.equal(abilityOf(monOf(S, 'p2', 'Porygon2')), 'Trace', 'off the field, Porygon2\'s ability is its own again');
+	for (const r of S.history) if (/type/.test(r.text) && r.kind === 'vol') texts.push(r.text);
+	assert.ok(texts.includes('Kecleon\'s Color Change made it the Water type!') && texts.includes('The opposing Starmie\'s type changed to Normal!') && texts.includes('The opposing Porygon2\'s Color Change made it the Electric type!'), 'the simulator\'s own words for each: ' + texts.slice(0, 4).join(' | '));
+});
+
+test('Transform, against the simulator: the copy has its target\'s picture, types, ability, moves at 5 PP and stats; its name and HP stay; all of it ends when it leaves', () => {
+	const at = {};
+	const { S } = withTruth('sim-ditto', (S, t, ev) => { const mine = S.sides.p1.active, theirs = S.sides.p2.active, st = standing(mine, true, S.weather), so = standing(theirs, false, S.weather);
+		at[t.turn] = { mine: mine.name, as: mine.look, types: typesOf(mine).join('/'), ability: abilityOf(mine), moves: mine.tf ? mine.tf.moves.join(',') : mine.moves.join(','), pp: mine.tf ? Object.values(mine.tf.pp).join(',') : '', exact: st && st.exact, pair: st && STATS.every((k) => st[k] && st[k].was.lo === st[k].was.hi),
+			theirs: theirs.name, theirAs: theirs.look, theirTypes: typesOf(theirs).join('/'), theirAbility: abilityOf(theirs), theirMoves: theirs.tf ? theirs.tf.moves.join(',') : '', theirPp: theirs.tf ? Object.values(theirs.tf.pp).join(',') : '', theirExact: so && so.exact, faster: faster(st, so), tray: ev.request.active ? ev.request.active[0].moves.map((m) => `${m.id} ${m.pp}`).join(',') : '' }; });
+	// his Ditto into a Zapdos that had just raised its Speed
+	assert.deepEqual({ ...at[2], theirs: 0, theirAs: 0, theirTypes: 0, theirAbility: 0, theirMoves: 0, theirPp: 0, theirExact: 0, faster: 0 }, { mine: 'Ditto', as: 'Zapdos', types: 'Electric/Flying', ability: '', moves: 'thunderbolt,hiddenpowerice,agility,substitute', pp: '5,5,5,5', exact: false, pair: true,
+		theirs: 0, theirAs: 0, theirTypes: 0, theirAbility: 0, theirMoves: 0, theirPp: 0, theirExact: 0, faster: 0, tray: 'thunderbolt 5,hiddenpower 5,agility 5,substitute 5' }, 'his Ditto as Zapdos: worked out, but to a single figure each, since his own tray now shows all four of its moves');
+	assert.equal(soleAbility({ ...monOf(S, 'p1', 'Ditto'), ability: '', abilityNow: '', tf: { target: monOf(S, 'p2', 'Zapdos') } }), 'Pressure', 'the copy\'s ability is not in his request: it is named as worked out when every set of its target has the same one');
+	assert.equal(at[2].faster, 'tie', 'a copy with the same Speed and the same +2: neither is faster');
+	const zap = monOf(S, 'p2', 'Zapdos'); assert.equal(zap.hpType, 'Ice', 'the Zapdos\'s Hidden Power is known to be Ice from his own copy of it'); assert.ok(['thunderbolt', 'hiddenpower', 'agility', 'substitute'].every((id) => id in zap.seen), 'and its four moves');
+	assert.equal(at[3].pp, '3,5,5,5', 'a copied move used on a Pokemon with Pressure: two of its five PP');
+	assert.deepEqual([at[4].mine, at[4].as], ['Claydol', 'Claydol']); const ditto = monOf(S, 'p1', 'Ditto');
+	assert.deepEqual([at[5].mine, at[5].as, at[5].types, at[5].ability, at[5].moves, at[5].exact], ['Ditto', 'Ditto', 'Normal', 'Limber', 'transform', true], 'back in, it is itself: Normal, Limber, Transform, its own exact stats');
+	assert.deepEqual([at[6].as, at[6].types, at[6].pp], ['Zapdos', 'Electric/Flying', '5,5,5,5'], 'Transform reaches a Pokemon behind its substitute, and the copy is the Pokemon, not the doll');
+	// the other side's Ditto into his Claydol
+	assert.deepEqual([at[8].theirs, at[8].theirAs, at[8].theirTypes, at[8].theirAbility, at[8].theirMoves, at[8].theirPp, at[8].theirExact], ['Ditto', 'Claydol', 'Ground/Psychic', 'Levitate', 'earthquake,psychic,cosmicpower,rapidspin', '5,5,5,5', true], 'the other side\'s Ditto as his Claydol: every figure exact, they are his own Pokemon\'s');
+	assert.equal(at[8].faster, 'tie'); assert.equal(at[9].theirPp, '5,4,5,5', 'its Psychic used: 4 of 5');
+	const far = monOf(S, 'p2', 'Ditto'); assert.equal(far.ability, '', 'the copy\'s Levitate was never written down as Ditto\'s own');
+	assert.deepEqual([at[18].theirs, at[18].theirAs, at[18].theirTypes, at[18].theirAbility, at[18].theirMoves], ['Ditto', 'Ditto', 'Normal', '', ''], 'when it comes in again it is itself: Normal, no copied ability, no copied moves'); assert.equal(far.seen.transform, 2, 'its own Transform: used twice');
+	// his Ditto into a Kecleon whose Color Change had already made it Psychic, and is then changed itself
+	assert.deepEqual([at[13].mine, at[13].as, at[13].types, at[13].ability, at[13].moves], ['Ditto', 'Kecleon', 'Ghost', 'Color Change', 'brickbreak,return102,shadowball,recover'], 'a copy of a changed Kecleon, then changed again by its copied Color Change');
+	assert.equal(ditto.ability, 'Limber', 'and Ditto\'s own ability is still Limber');
+});
+
+test('Castform: its form and type follow the weather on each side, and it is plain again on the bench (against the simulator)', () => {
+	const at = {};
+	withTruth('sim-castform', (S, t) => { const mine = S.sides.p1.active, theirs = S.sides.p2.active; at[t.turn] = [mine.look, typesOf(mine).join('/'), theirs.look, typesOf(theirs).join('/'), !!standing(mine, true, S.weather), !!standing(theirs, false, S.weather)]; });
+	assert.deepEqual(at[2], ['Castform-Sunny', 'Fire', 'Castform-Sunny', 'Fire', true, true], 'sun: both are the sunny form, Fire, and keep their figures');
+	assert.deepEqual(at[3].slice(0, 4), ['Castform-Rainy', 'Water', 'Castform-Rainy', 'Water']);
+	assert.deepEqual(at[4].slice(0, 4), ['Castform-Snowy', 'Ice', 'Castform-Snowy', 'Ice']);
+});
+
+// What PokeZero would have played in his place comes from the engine or not at all. The development page can make such
+// events up, for building and proving the screen; nothing outside dev/ can.
+test('the screen itself never makes up the network\'s odds: only the development page can', () => {
+	for (const f of fs.readdirSync(new URL('..', here))) { if (!/\.(js|css)$/.test(f)) continue; const text = fs.readFileSync(new URL('../' + f, here), 'utf8');
+		assert.ok(!/seatsMade|withSeats|seatLate|kind: 'seat'/.test(text), `${f} makes no "seat" event of its own`); }
+	assert.ok(/withSeats/.test(fs.readFileSync(new URL('index.html', here), 'utf8')), 'the generator lives in dev/index.html');
+});
+
+test('damage and healing are percents of full HP on both sides, worded and rounded as Showdown\'s client does', () => {
+	// the client's own rule (getFormattedRange): a whole percent as it is, otherwise to the decimals asked
+	assert.equal(percentOf(89 / 283, 1), '31.4%'); assert.equal(percentOf(89 / 283, 0), '31%'); assert.equal(percentOf(0.5, 1), '50%'); assert.equal(percentOf(1 / 345, 1), '0.3%'); assert.equal(percentOf(1 / 345, 0), '0%'); assert.equal(percentOf(0.315, 0), '32%');
+	// what is left (its hpWidth(100)): never 0 while it stands, never 100 unless full
+	assert.equal(hpLeft({ exact: true, cur: 344, max: 345, hp: 344 / 345 }), 99); assert.equal(hpLeft({ exact: true, cur: 1, max: 345, hp: 1 / 345 }), 1); assert.equal(hpLeft({ exact: true, cur: 345, max: 345, hp: 1 }), 100); assert.equal(hpLeft({ exact: true, cur: 194, max: 283, hp: 194 / 283 }), 69); assert.equal(hpLeft({ exact: false, hp: 0.004 }), 1); assert.equal(hpLeft({ fainted: true, hp: 0 }), 0);
+	const b = createBattle(), S = b.state; S.me = 'p1';
+	for (const l of ['|player|p1|Visitor|', '|player|p2|PokeZero|', '|switch|p1a: Milotic|Milotic, L80, F|283/283', '|switch|p2a: Skarmory|Skarmory, L78, M|100/100', '|turn|1']) b.apply(l);
+	const last = () => S.history.filter((r) => r.num).pop().num;
+	// a hit on his own: the history to one decimal, the rising number whole, what is left a percent; no HP figure anywhere in it
+	b.apply('|move|p2a: Skarmory|Drill Peck|p1a: Milotic'); let e = b.apply('|-damage|p1a: Milotic|194/283');
+	assert.deepEqual([last().delta, last().rise, last().now], ['\u221231.4%', '\u221231%', '69%']); assert.equal(e.num.rise, '\u221231%');
+	// a hit on the other side's: whole, as the simulator gives it
+	b.apply('|move|p1a: Milotic|Surf|p2a: Skarmory'); b.apply('|-damage|p2a: Skarmory|58/100');
+	assert.deepEqual([last().delta, last().rise, last().now], ['\u221242%', '\u221242%', '58%']);
+	// healing, recoil, the weather, Leech Seed and Spikes go the same way
+	b.apply('|-heal|p1a: Milotic|211/283|[from] item: Leftovers'); assert.deepEqual([last().delta, last().now, last().up], ['+6.0%', '75%', true]); // 17 of 283 is 6.007: to one decimal "6.0%", as the client writes it
+	b.apply('|-damage|p1a: Milotic|194/283|[from] Sandstorm'); assert.equal(last().delta, '\u22126.0%');
+	b.apply('|-damage|p2a: Skarmory|52/100|[from] Recoil'); assert.equal(last().delta, '\u22126%');
+	b.apply('|-damage|p1a: Milotic|159/283|[from] Leech Seed|[of] p2a: Skarmory'); assert.equal(last().delta, '\u221212.4%');
+	// a loss with no cause given is said in the client's words, with its percent
+	const said = () => S.history[S.history.length - 1].text;
+	b.apply('|turn|2'); b.apply('|-damage|p1a: Milotic|89/283'); assert.equal(said(), 'Milotic lost 24.7% of its health!');
+	b.apply('|-damage|p2a: Skarmory|27/100'); assert.equal(said(), 'The opposing Skarmory lost 25% of its health!');
+	// all of it off one that still stands (Endure, a Focus Band) rises as 99%; a sliver rises as 0%
+	b.apply('|-heal|p1a: Milotic|283/283|[silent]'); b.apply('|move|p2a: Skarmory|Drill Peck|p1a: Milotic'); e = b.apply('|-damage|p1a: Milotic|1/283'); assert.equal(e.num.rise, '\u221299%'); assert.equal(e.num.now, '1%');
+	for (const r of S.history) if (r.num) assert.doesNotMatch(r.num.delta + r.num.now + r.num.rise, /\//, 'no HP figure in a damage figure');
+});
+
+test('the leaderboard: how the network is doing over recent games, and under it the last games one row a game; a name shows that player\'s games', () => {
+	const file = new URL('../../engine/fixtures/board.json', here); if (!fs.existsSync(file)) return; // the recorded board is the engine's; without it there is nothing to hold this to
+	const b = JSON.parse(fs.readFileSync(file)), f = boardFigures(b);
+	assert.equal(f.games, b.games); assert.equal(f.won, b.losses, 'a game a visitor lost is one the network won'); assert.equal(f.lost, b.wins); assert.equal(f.won + f.lost + f.ties, f.games);
+	assert.equal(f.points.length, b.rolling.length);
+	// each point: the network's wins among the (at most) 20 games up to it: the engine's own count, which is also what the games themselves give
+	const old = b.recent.slice().reverse();
+	f.points.forEach((p, i) => { const w = old.slice(Math.max(0, i - 19), i + 1); assert.equal(p.n, w.length); assert.ok(Math.abs(p.rate - b.rolling[i].net / b.rolling[i].n) < 1e-9); assert.ok(Math.abs(p.rate - w.filter((r) => r.result === 'loss').length / w.length) < 1e-9); });
+	// without the engine's count, and with the list cut short, it falls back to one less the visitors' share
+	const cut = boardFigures({ ...b, recent: b.recent.slice(0, 10), rolling: b.rolling.map(({ net, ties, ...p }) => p) }); assert.ok(!cut.whole); assert.ok(Math.abs(cut.points[50].rate - (1 - b.rolling[50].rate)) < 1e-9);
+	// the band is one standard error of a share of n games: wide while the games are few, and never outside 0 to 1
+	assert.ok(f.points.every((p) => p.lo >= 0 && p.hi <= 1 && p.lo <= p.rate && p.hi >= p.rate)); const wide = (p) => p.hi - p.lo, two = boardFigures({ games: 24, wins: 12, losses: 12, recent: [], rolling: [{ at: 'a', n: 4, rate: 0.5 }, { at: 'b', n: 20, rate: 0.5 }] }).points;
+	assert.ok(Math.abs(wide(two[0]) - 0.5) < 1e-9 && Math.abs(wide(two[1]) - 2 * Math.sqrt(0.25 / 20)) < 1e-9, 'a point standing on four games has a band of half the chart; one on twenty, under a quarter');
+	// the change of checkpoint: at the first game played against the newer one
+	assert.equal(f.changes.length, b.checkpoints.length - 1); const c = f.changes[0]; assert.equal(c.model, b.checkpoints[1].model); assert.equal(old[c.i].model, c.model); assert.notEqual(old[c.i - 1].model, c.model);
+	const svg = boardChart(f); assert.ok(svg.includes(c.model) && svg.includes('class="band"') && svg.includes('class="few"') && svg.includes('class="rate"'));
+
+	// THE HEADLINE says which checkpoint its games were against: a lineage's figure is not its newest checkpoint's unless the games were against that one
+	assert.deepEqual(against(b), b.checkpoints.map((c) => [`${c.played} against`, c.model]), 'games against two checkpoints: how many against each');
+	const oldOnly = { ...b, checkpoints: [{ ...b.checkpoints[0], played: 28 }], lines: [{ id: b.line, latest: { model: 'g165', games: 165000000 } }] };
+	assert.deepEqual(against(oldOnly), [['all against', 'older'], ['none yet against', 'g165']], 'every game against the older checkpoint: said, and that the newest has none yet');
+	assert.deepEqual(against({ ...oldOnly, lines: [] }, 'g165'), [['all against', 'older'], ['none yet against', 'g165']], 'the newest by the caller\'s word when the board does not say');
+	assert.deepEqual(against({ ...oldOnly, checkpoints: [{ model: 'g165', played: 9 }] }), [['all against', 'g165']]); assert.deepEqual(against({ ...b, checkpoints: [] }), []);
+	const headline = boardHtml(oldOnly).split('class="sum"')[1].split('class="seg"')[0]; assert.ok(headline.includes('all against <b>older</b>') && headline.includes('none yet against <b>g165</b>') && !headline.includes('class="lab"'), 'in the headline, in words of the headline\'s own size, not a small label');
+	// THE LIST: every game the engine gives, newest first, one row each: when, who, who won, the turns or that it was given up, the checkpoint
+	const html = boardHtml(b, { rows: 'all', you: b.recent[0].name }), rowsOf = (h) => h.split('<div class="gm ').slice(1);
+	const rows = rowsOf(html); assert.equal(rows.length, b.recent.length); assert.ok(html.includes(`PokeZero won ${f.won} of ${f.games}`) && html.includes(`Last ${b.recent.length} games`));
+	rows.forEach((r, i) => { const g = b.recent[i]; assert.ok(r.includes(`data-name="${g.name}"`) && r.includes(when(g.at)) && r.includes(g.end === 'forfeit' ? `gave up, ${g.turns}` : `${g.turns} turns`), `row ${i}`);
+		assert.ok(r.includes(g.result === 'loss' ? 'lost' : g.result === 'win' ? 'won' : 'tie')); assert.equal(/class="g [nvt] b"/.test(r), g.engine === 'browser', 'a hollow mark: played in a browser'); assert.equal(r.startsWith(`${g.result === 'loss' ? 'n' : g.result === 'win' ? 'v' : 't'} you`), g.name === b.recent[0].name); });
+	assert.ok(!html.includes('class="pl') && !html.includes('class="strip"'), 'no table of players, no strip of squares');
+	assert.ok(html.includes('data-find') && !/sign|imperson|anyone can/i.test(html), 'a name can be typed; nothing is said about who may use a name');
+	assert.ok(/played it again/.test(html)); assert.ok(!boardHtml({ ...b, recent: b.recent.filter((r) => r.engine === 'server') }, { rows: 'server' }).includes('played it again'));
+	assert.ok(boardHtml({ ...b, games: 300 }).includes(`Last ${b.recent.length} of 300 games`), 'when there are more games than rows, it says how many of how many');
+	{ const said = 'Games are checked to be legal before they count.', on = boardHtml(b, { rows: 'all', checked: true }), server = boardHtml({ ...b, recent: b.recent.filter((r) => r.engine === 'server') }, { rows: 'server', checked: true });
+		assert.ok(on.includes(`<p class="fine">${said}</p>`) && !on.includes('played it again') && on.split('class="fine"').length === 2, 'where the page says its games are checked, the small print says that, once, in place of the older line');
+		assert.ok(server.includes(said), 'and under the server\'s rows too'); assert.ok(!html.includes(said) && !boardHtml(b, { rows: 'all', checked: false }).includes(said), 'a page that does not say so shows nothing of it'); }
+	// one lineage, one checkpoint: no row to choose and no checkpoint column
+	assert.ok(!html.includes('data-line=')); assert.ok(!boardHtml({ ...b, checkpoints: b.checkpoints.slice(0, 1) }).includes('class="gh'), 'a lineage with one checkpoint has no heading');
+	// with several checkpoints, which one a game was against is said in a heading over the games against it, wherever that changes down the list; no row says it
+	{ const heads = html.split('<div class="gh lab">against <b>').slice(1).map((h) => h.split('</b>')[0]), want = b.recent.filter((g, i) => !i || g.model !== b.recent[i - 1].model).map((g) => g.model); assert.deepEqual(heads, want); assert.ok(want.length >= 2); assert.ok(!html.includes('<span class="ck">'));
+		const under = html.split('<div class="gh lab">against <b>').slice(1).map((h) => h.split('<div class="gm ').length - 1); let k = 0; want.forEach((m, j) => { for (let n = 0; n < under[j]; n++) assert.equal(b.recent[k++].model, m, 'each game stands under its own checkpoint'); }); assert.equal(k, b.recent.length); }
+	const chooser = boardHtml(b, { lines: [{ id: 'g', name: 'PokeZero', facts: '165M games · 42 MB' }, { id: 'x', name: 'Another', facts: '40M games' }] }); assert.ok(chooser.includes('data-line="x"') && chooser.includes('165M games · 42 MB'));
+
+	// ONE PLAYER: by a press on a name or by typing it. From the list in hand when the engine's answer has no `player` (as the server matches names: letters and digits, any case)
+	const who = b.recent[0].name, mine = b.recent.filter((r) => r.name === who), p = playerOf(b, ` ${who.toUpperCase()}. `);
+	assert.equal(p.name, who); assert.equal(p.games, mine.length); assert.equal(p.wins + p.losses + p.ties, p.games); assert.equal(p.wins, mine.filter((r) => r.result === 'win').length); assert.deepEqual(p.rows, mine);
+	const one = boardHtml(b, { name: who, you: who }); assert.equal(rowsOf(one).length, mine.length); assert.ok(one.includes(`${p.wins} won, ${p.losses} lost`) && one.includes(`of ${p.games}`) && one.includes('data-name=""') && one.includes('All games') && one.includes('class="pname you"'));
+	assert.ok(!one.includes('class="who"') && !one.includes('class="chart"'), 'that player\'s rows carry no name, and the chart is the lineage\'s, not theirs');
+	// from the engine's own answer when it gives one: its record counts every game of that name, not only the rows it sends
+	const served = boardHtml({ ...b, recent: mine.slice(0, 5), player: { name: who, games: 40, wins: 11, losses: 28, ties: 1 } }, { name: 'whatever was typed' }); assert.ok(served.includes('11 won, 28 lost, 1 tied of 40') && served.includes('Last 5 of 40 games') && served.includes(`class="pname ">${who}`)); assert.equal(rowsOf(served).length, 5);
+	const none = boardHtml({ ...b, recent: [], player: { name: 'Nobody', games: 0, wins: 0, losses: 0, ties: 0 } }, { name: 'Nobody' }); assert.ok(none.includes('No games under that name.') && none.includes('All games') && rowsOf(none).length === 0);
+	assert.equal(playerOf(b, '').games, 0); assert.equal(playerOf(b, 'no such player').games, 0);
+	// names are typed by visitors: they are drawn as text
+	const bad = boardHtml({ ...b, recent: [{ ...b.recent[0], name: '<img src=x onerror=1>' }] }); assert.ok(!bad.includes('<img src=x')); assert.ok(bad.includes('&lt;img src=x'));
+	assert.ok(boardHtml({ ...b, games: 0, recent: [], rolling: [] }).includes('No games yet'));
+});
+
+test('a model is told by its facts and no sentence: games of self-play, the download, its score against Foul Play, the date of its sets', () => {
+	assert.equal(megabytes(42288924), '42 MB'); assert.equal(megabytes(8400000), '8.4 MB'); assert.equal(trained(165000000), '165M games'); assert.equal(trained(0), ''); assert.equal(count(1999), '1,999'); assert.equal(count(40000000), '40M');
+	assert.equal(setsDate('2026-04-16'), 'April 2026'); assert.equal(setsDate('2025-11'), 'November 2025'); assert.equal(setsDate(''), ''); assert.equal(setsDate(null), ''); assert.equal(setsDate('soon'), '');
+	const g = (state, where = 'device', more = {}) => ({ id: 'g', name: 'PokeZero', line: 'A SENTENCE THAT MUST NOT SHOW', checkpoint: { model: 'g165', games: 165000000 }, parameters: null, score: null, meta: null, where, ...(where === 'device' ? { bytes: 42288924, state, has: state === 'newer' ? 'older' : undefined, from: 'this site' } : {}), ...more });
+	const full = g('absent', 'device', { score: { against: 'Foul Play', wins: 1491, games: 1999, rate: 0.746, by: 'training' }, meta: { format: 'gen3randombattle', date: '2026-04-16', commit: 'abc' } });
+	// the four facts, in order; one not known is said to be being measured (the score) or left out (the date), never guessed
+	assert.deepEqual(facts(full).map((f) => [f.n, f.k, f.more || '']), [['165M', 'games of self-play', ''], ['42 MB', 'download', ''], ['74.6%', 'vs Foul Play', '1,999 games'], ['April 2026', 'Gen 3 random battle sets', '']]);
+	assert.deepEqual(facts(g('absent')).map((f) => [f.n, f.k, !!f.dim]), [['165M', 'games of self-play', false], ['42 MB', 'download', false], ['being measured', 'vs Foul Play', true]]);
+	assert.deepEqual(facts(g('kept', 'server')).map((f) => f.k), ['games of self-play', 'vs Foul Play'], 'a model that plays on a server has no download to state');
+	assert.equal(factsLine(full), '165M games · 42 MB · 74.6% vs Foul Play · April 2026 sets'); assert.equal(factsLine(g('absent')), '165M games · 42 MB');
+	assert.ok(needsFetch(g('absent'))); assert.ok(!needsFetch(g('kept'))); assert.ok(!needsFetch(g('newer')), 'an older checkpoint still plays'); assert.ok(!needsFetch(g('kept', 'server')), 'a model on a server is never fetched'); assert.ok(!needsFetch(null));
+	assert.equal(playing(g('kept')), 'g165'); assert.equal(playing(g('newer')), 'older', 'until it is updated, the kept checkpoint plays');
+	const offer = offerHtml(full); assert.ok(/Download · 42 MB/.test(offer) && /From this site\./.test(offer) && /Kept on this device until you remove it/.test(offer) && /Not now/.test(offer) && offer.includes('74.6%') && offer.includes('1,999 games') && offer.includes('April 2026') && offer.includes('g165'));
+	assert.ok(offerHtml(g('absent')).includes('being measured') && !offerHtml(g('absent')).includes('%</b>'));
+	const noSource = offerHtml(g('absent', 'device', { from: undefined })); assert.ok(!/From /.test(noSource) && /Kept on this device/.test(noSource), 'no source given: none is said');
+	const update = offerHtml(g('newer'), { mode: 'update' }); assert.ok(/An update is out/.test(update) && /Takes the place of older/.test(update) && /Update · 42 MB/.test(update) && /Play older/.test(update));
+	const run = offerHtml(g('absent'), { mode: 'progress', received: 18200000, total: 42288924 }); assert.ok(/<b>18\.2<\/b> of 42\.3 MB/.test(run) && /width:43\.0%/.test(run) && /Cancel/.test(run));
+	assert.ok(/did not arrive\. It could not be reached\./.test(offerHtml(g('absent'), { mode: 'failed', code: 'unreachable' })));
+	const eg = { id: 'x', name: 'Another <b>', checkpoint: { model: 'x40', games: 40000000 }, bytes: 18400000, where: 'device', state: 'absent', score: null, meta: null, example: true };
+	const list = modelsHtml([g('newer'), eg], 'g'); assert.ok(/Update out · has older/.test(list) && /Update · 42 MB/.test(list) && /Remove/.test(list) && /Playing/.test(list));
+	assert.ok(/Example, not a real model/.test(list) && /Not on this device/.test(list) && /Download · 18 MB/.test(list) && /Play this/.test(list)); assert.ok(list.includes('Another &lt;b&gt;') && !list.includes('Another <b>'));
+	const server = modelsHtml([g('kept', 'server'), eg], 'x'); assert.ok(!/class="ml[^"]*"><span class="hd"><span class="t">PokeZero</.test(server) && (server.match(/class="ml /g) || []).length === 1 && !/server|undefined/i.test(server), 'one that plays on a server is not a visitor\'s choice: it is not listed');
+	assert.deepEqual(runsOn('browser'), { words: 'on this device', dev: false }); assert.ok(runsOn('server').dev && /development/.test(runsOn('server').words) && runsOn('replay').dev && /development/.test(runsOn('replay').words)); assert.equal(runsOn(undefined).words, '');
+	// no sentence about the model anywhere: not the engine's, not ours
+	for (const h of [offer, update, list, server, offerHtml(g('absent'))]) { assert.ok(!h.includes('SENTENCE'), 'the entry\'s sentence is not shown'); assert.ok(!/<p>/.test(h), 'no paragraph of prose'); assert.ok(!/Taught|from nothing|leaderboard/i.test(h)); }
+});
+
+test('a forme that is another Pokemon in all but name is called by its forme; the lines keep their own words', () => {
+	const b = createBattle(); for (const l of ['|player|p1|Trainer 9150', '|player|p2|PokeZero', '|teamsize|p1|6', '|teamsize|p2|6', '|start', '|switch|p1a: Deoxys|Deoxys-Attack, L73|201/201', '|switch|p2a: Deoxys|Deoxys-Speed, L76|100/100', '|turn|1']) b.apply(l);
+	const mine = b.state.sides.p1.mons[0], theirs = b.state.sides.p2.mons[0];
+	assert.equal(mine.name, 'Deoxys'); assert.equal(called(mine), 'Deoxys-Attack'); assert.equal(called(theirs), 'Deoxys-Speed');
+	const c = createBattle(); for (const l of ['|player|p1|Trainer 9150', '|player|p2|PokeZero', '|start', '|switch|p1a: Castform|Castform, L80|200/200', '|switch|p2a: Ho-Oh|Ho-Oh, L70|100/100', '|-formechange|p1a: Castform|Castform-Rainy', '|turn|1']) c.apply(l);
+	assert.equal(called(c.state.sides.p1.mons[0]), 'Castform', 'a look that comes and goes is not its name'); assert.equal(called(c.state.sides.p2.mons[0]), 'Ho-Oh');
+	const d = createBattle(); for (const l of ['|player|p1|Trainer 9150', '|player|p2|PokeZero', '|start', '|switch|p1a: Unown|Unown-Q, L100|200/200', '|switch|p2a: Nidoran-F|Nidoran-F, L90|100/100']) d.apply(l);
+	assert.equal(called(d.state.sides.p1.mons[0]), 'Unown', 'a letter is not another Pokemon'); assert.equal(called(d.state.sides.p2.mons[0]), 'Nidoran-F');
+	assert.equal(called(null), '');
+});
+
+test('a line of the screen\'s own (a choice refused for something he could not know) is kept under its turn, on his side, and is no turning point\'s line', () => {
+	const b = createBattle(); b.state.me = 'p1';
+	for (const l of ['|player|p1|Visitor|1|', '|player|p2|PokeZero|2|', '|teamsize|p1|6', '|teamsize|p2|6', '|gen|3', '|start', '|switch|p1a: Snorlax|Snorlax, L71, F|345/345', '|switch|p2a: Dugtrio|Dugtrio, L79, F|100/100', '|turn|1']) b.apply(l);
+	b.said('Snorlax is held by Arena Trap and cannot switch.', 'you');
+	const rows = b.state.history.filter((r) => r.kind === 'refused');
+	assert.equal(rows.length, 1); assert.equal(rows[0].turn, 1); assert.equal(rows[0].side, 'you'); assert.equal(rows[0].text, 'Snorlax is held by Arena Trap and cannot switch.');
+	assert.equal(b.story(1), ''); // nothing else has happened in the turn: the refusal is not its line
+	b.apply('|move|p1a: Snorlax|Curse|p1a: Snorlax'); assert.match(b.story(1), /Curse/); assert.doesNotMatch(b.story(1), /cannot switch/);
+});
+
+test('how a move does against a Pokemon is the simulator\'s own answer: every type against every pair of types, and what stops a move outright', () => {
+	const truth = JSON.parse(fs.readFileSync(new URL('./fixtures/chart.truth.json', here)));
+	assert.match(truth.from, /f76228a1354b5d0f307ca2d16101294ad3a2308b/, 'the answers are the pinned simulator\'s');
+	// every attacking type against every type and every pair of types: 17 x 153 answers, by the simulator's own functions
+	let n = 0; const seen = new Set();
+	for (const [atk, row] of Object.entries(truth.pairs)) for (const [types, x] of Object.entries(row)) { assert.equal(chart(atk, types.split('/')), x, `${atk} against ${types}`); assert.equal(chart(atk, types.split('/').reverse()), x, `${atk} against ${types}, the other way round`); n++; seen.add(x); }
+	assert.equal(n, 17 * 153); assert.deepEqual([...seen].sort((a, b) => a - b), [0, 0.25, 0.5, 1, 2, 4], 'every answer there is comes up');
+	// one-turn battles on the simulator: whether it let the move land, with the ability known
+	const mon = (species, ability, more) => ({ species, ability: ability || '', status: '', ...more });
+	let stopped = 0; for (const b of truth.battles) { const v = versus(moveInfo(b.move), mon(b.target, b.ability)); assert.equal(!!(v && v.x === 0), b.stopped, `${b.move} on ${b.target} (${b.types}, ${b.ability}): the simulator ${b.stopped ? 'stopped it' : 'let it land'}: ${b.lines.join(' ')}`); if (b.stopped) stopped++; }
+	assert.ok(truth.battles.length >= 46 && stopped >= 28 && truth.battles.length - stopped >= 14, `${truth.battles.length} battles, ${stopped} stopped`);
+	// the tiers, and nothing said where the chart says 1
+	const x = (move, species, ability, more) => versus(moveInfo(move), mon(species, ability, more));
+	assert.deepEqual(x('icebeam', 'Flygon'), { x: 4, by: '', unless: [] }); assert.deepEqual(x('surf', 'Arcanine'), { x: 2, by: '', unless: [] });
+	assert.deepEqual(x('surf', 'Blastoise'), { x: 0.5, by: '', unless: [] }); assert.deepEqual(x('gigadrain', 'Skarmory'), { x: 0.25, by: '', unless: [] });
+	assert.equal(x('surf', 'Snorlax'), null, 'at 1 nothing is said'); assert.equal(x('swordsdance', 'Gengar'), null, 'a move not aimed at it'); assert.equal(x('spikes', 'Skarmory'), null); assert.equal(x('rest', 'Gengar'), null);
+	// Hidden Power by the type it deals; Weather Ball by the weather
+	assert.equal(x('hiddenpowerfire', 'Skarmory').x, 2); assert.equal(x('hiddenpowergrass', 'Swampert').x, 4); assert.equal(x('hiddenpowerground', 'Skarmory').x, 0);
+	assert.equal(versus(moveInfo('weatherball'), mon('Gengar')).x, 0, 'Normal with no weather'); assert.equal(versus(moveInfo('weatherball'), mon('Skarmory'), 'SunnyDay').x, 2); assert.equal(versus(moveInfo('weatherball'), mon('Arcanine'), 'RainDance').x, 2);
+	// a set amount and a one-hit knockout: only whether it lands
+	assert.equal(x('seismictoss', 'Tyranitar'), null); assert.equal(x('seismictoss', 'Gengar').x, 0); assert.equal(x('nightshade', 'Snorlax').x, 0); assert.equal(x('superfang', 'Aggron'), null); assert.equal(x('fissure', 'Aggron'), null, 'a knockout is not "super effective"'); assert.equal(x('fissure', 'Skarmory').x, 0);
+	// a status move: nothing, unless a type stops it or the Pokemon already has a status
+	assert.equal(x('toxic', 'Snorlax'), null); assert.equal(x('toxic', 'Skarmory').x, 0); assert.equal(x('willowisp', 'Charizard').x, 0); assert.equal(x('thunderwave', 'Swampert').x, 0); assert.equal(x('thunderwave', 'Jolteon'), null, 'in Gen 3 an Electric type can be paralysed, and Volt Absorb does not take a status move');
+	assert.equal(x('leechseed', 'Venusaur').x, 0); assert.equal(x('glare', 'Gengar').x, 0); assert.equal(x('sandattack', 'Skarmory'), null, 'a status move of the Ground type lands on a Flying type');
+	assert.deepEqual(x('toxic', 'Snorlax', '', { status: 'par' }), { x: 0, by: '', unless: [], has: 'par' }); assert.equal(x('confuseray', 'Snorlax', '', { status: 'par' }), null, 'confusion is not a status');
+	// ONLY WHAT THE SCREEN KNOWS. An ability seen, or the one every set of the species has (its card names it in brackets), counts
+	assert.deepEqual(x('earthquake', 'Gengar'), { x: 0, by: 'Levitate', unless: [] }, 'every Gengar has Levitate, and its card says so');
+	assert.deepEqual(x('thunderbolt', 'Lanturn'), { x: 0, by: 'Volt Absorb', unless: [] }); assert.deepEqual(x('flamethrower', 'Snorlax', 'Thick Fat'), { x: 0.5, by: 'Thick Fat', unless: [] });
+	// one it only MAY have does not: the chart's answer stands, and the ability is named as what would stop it
+	assert.deepEqual(SPECIES.Mantine[4], ['Swift Swim', 'Water Absorb'], 'the one species of the format whose sets leave open an ability that stops a move');
+	assert.deepEqual(x('surf', 'Mantine'), { x: 0.5, by: '', unless: ['Water Absorb'] }); assert.deepEqual(x('surf', 'Mantine', 'Swift Swim'), { x: 0.5, by: '', unless: [] }); assert.deepEqual(x('surf', 'Mantine', 'Water Absorb'), { x: 0, by: 'Water Absorb', unless: [] });
+	assert.equal(x('flamethrower', 'Snorlax'), null, 'Thick Fat not seen: nothing is halved, and nothing said');
+	// its types AS THEY STAND: a changed type, a Transform
+	assert.equal(x('earthquake', 'Kecleon', 'Color Change', { types: ['Flying'] }).x, 0); assert.equal(x('surf', 'Kecleon', 'Color Change', { types: ['Fire'] }).x, 2);
+	const ditto = mon('Ditto', 'Limber', { look: 'Skarmory', types: ['Steel', 'Flying'], tf: { target: mon('Skarmory', '') } }); assert.equal(versus(moveInfo('earthquake'), ditto).x, 0); assert.equal(versus(moveInfo('flamethrower'), ditto).x, 2);
+	assert.equal(versus(moveInfo('surf'), mon('Arcanine', '', { fainted: true })), null);
+});
+
+test('a critical hit\'s figure is marked: the line before the damage says so, and only that hit carries it', () => {
+	const { S, out } = script(['|switch|p1a: Claydol|Claydol, L80|230/230', '|switch|p2a: Butterfree|Butterfree, L85|100/100', '|turn|1',
+		'|move|p2a: Butterfree|Hidden Power|p1a: Claydol', '|-crit|p1a: Claydol', '|-damage|p1a: Claydol|142/230', '|move|p1a: Claydol|Psychic|p2a: Butterfree', '|-damage|p2a: Butterfree|40/100',
+		'|turn|2', '|move|p2a: Butterfree|Hidden Power|p1a: Claydol', '|-crit|p1a: Claydol', '|-activate|p1a: Claydol|Substitute|[damage]', '|move|p1a: Claydol|Psychic|p2a: Butterfree', '|-damage|p2a: Butterfree|10/100']);
+	const hits = flat(out).filter((e) => e.kind === 'damage'), notes = flat(out).filter((e) => e.kind === 'note' && e.tag === 'crit');
+	assert.equal(notes.length, 2); assert.equal(hits.length, 3);
+	assert.equal(hits[0].crit, true, 'the hit after "A critical hit" is the critical one'); assert.equal(hits[0].num.crit, true);
+	assert.ok(!hits[1].crit && !hits[1].num.crit, 'the next hit is not');
+	assert.ok(!hits[2].crit && !hits[2].num.crit, 'a critical hit that a substitute took marks no figure, and not the next Pokemon\'s');
+	const figures = S.history.filter((r) => r.num).map((r) => !!r.num.crit); assert.deepEqual(figures, [true, false, false], 'the history\'s figures: the first is marked, the others are not');
+});
+
+test('the times of how a move does are never a decimal: nothing at 1, a whole number above it, a fraction below (an eighth too: Thick Fat halves a quarter)', () => {
+	assert.deepEqual([0, 0.125, 0.25, 0.5, 1, 2, 4].map(timesText), ['0\u00d7', '\u215b\u00d7', '\u00bc\u00d7', '\u00bd\u00d7', '', '2\u00d7', '4\u00d7']);
+	// every value the rule can give: each attacking type against every pair of types in the simulator's chart, as it is and halved by Thick Fat
+	const truth = JSON.parse(fs.readFileSync(new URL('./fixtures/chart.truth.json', import.meta.url))), seen = new Set(); let n = 0;
+	for (const row of Object.values(truth.pairs)) for (const x of Object.values(row)) { for (const y of [x, x / 2]) { const t = timesText(y); n++; seen.add(t); assert.match(t, /^(|(0|\u215b|\u00bc|\u00bd|2|4)\u00d7)$/, `${y} reads "${t}"`); } }
+	assert.ok(n > 5000, String(n)); assert.deepEqual([...seen].sort(), ['', '0\u00d7', '2\u00d7', '4\u00d7', '\u00bc\u00d7', '\u00bd\u00d7', '\u215b\u00d7'].sort());
+	// and through the model: an Ice move on a Walrein, whose every set has Thick Fat
+	const { S } = script(['|switch|p1a: Milotic|Milotic, L80, F|283/283', '|switch|p2a: Walrein|Walrein, L80, M|100/100', '|turn|1']), foe = S.sides.p2.mons.find((m) => m.active) || S.sides.p2.mons[0];
+	const e = versus(moveInfo('Ice Beam'), foe, ''); assert.equal(e.x, 0.125); assert.equal(e.by, 'Thick Fat'); assert.equal(timesText(e.x), '\u215b\u00d7'); assert.equal(versus(moveInfo('Surf'), foe, '').x, 0.5);
+});
+
+test('a lettered Unown is an Unown: the format deals it as "Unown-J", and it has Unown\'s types, figures and only ability', () => {
+	const { S } = script(['|switch|p1a: Rhydon|Rhydon, L80, F|299/299', '|switch|p2a: Unown|Unown-J, L100|100/100', '|turn|1']), foe = S.sides.p2.mons.find((m) => m.active) || S.sides.p2.mons[0];
+	assert.equal(foe.species, 'Unown-J'); assert.equal(called(foe), 'Unown', 'a form with no row of its own is called by its name');
+	assert.deepEqual(typesOf(foe), ['Psychic']); assert.equal(soleAbility(foe), 'Levitate'); assert.equal(speciesInfo('Unown-Exclamation').sprite, 'unown');
+	const eq = versus(moveInfo('Earthquake'), foe, ''); assert.equal(eq.x, 0); assert.equal(eq.by, 'Levitate'); assert.equal(versus(moveInfo('Thunderbolt'), foe, ''), null, 'at 1 there is nothing to say');
+	assert.ok(workedOut(foe), 'its figures are worked out from Unown\'s row');
+	// a form that HAS a row keeps its own: Deoxys-Speed is not Deoxys, and Ho-Oh is not "Ho"
+	assert.notDeepEqual(SPECIES['Deoxys-Speed'][2], SPECIES.Deoxys[2]); assert.equal(speciesInfo('Ho-Oh').sprite, SPECIES['Ho-Oh'][1]);
+});
+
+test('a checkpoint is called by the title its lineage gives, and by its id where none is given; its full name is said once, as a link only to an https address', () => {
+	const l = (ck = {}, more = {}) => ({ id: 'g', name: 'PokeZero', checkpoint: { model: 'g165', games: 165000000, ...ck }, parameters: null, score: null, meta: null, where: 'device', bytes: 42288924, state: 'absent', from: 'this site', ...more });
+	const T = { title: 'Gen 3 \u00b7 10M', name: 'gen3-rb-2026-04-v5-10m', url: 'https://huggingface.co/scottfitz/pokezero' }, titled = l(T), plain = l();
+	assert.equal(titleOf(titled), 'Gen 3 \u00b7 10M'); assert.equal(titleOf(plain), 'g165'); assert.equal(titleOf(titled, 'older'), 'older', 'an older checkpoint with no title keeps its id'); assert.equal(titleOf(l(T, { titles: { older: 'Gen 3 \u00b7 early' } }), 'older'), 'Gen 3 \u00b7 early'); assert.equal(titleOf(null, 'g9'), 'g9'); assert.equal(titleOf(null), '');
+	assert.deepEqual(titlesOf([titled, l({ model: 'x40' }, { id: 'x', titles: { x10: 'Ten' } })]), { g165: 'Gen 3 \u00b7 10M', x10: 'Ten' }); assert.deepEqual(titlesOf(null), {}); assert.deepEqual(titlesOf([plain]), {});
+	// the panel: the title where the id stood, and the full name once, as a link
+	const offer = offerHtml(titled), link = '<a class="pub" href="https://huggingface.co/scottfitz/pokezero" target="_blank" rel="noopener">gen3-rb-2026-04-v5-10m</a>';
+	assert.ok(offer.includes('<span class="lab ckl">Gen 3 \u00b7 10M</span>') && !offer.includes('g165') && offer.split(link).length === 2, 'the offer');
+	assert.ok(offerHtml(plain).includes('<span class="lab ckl">g165</span>') && !offerHtml(plain).includes('class="pub"'), 'no title given: the id, and no name');
+	assert.ok(offerHtml(titled, { mode: 'progress', received: 1e6, total: 42288924 }).includes('<span class="lab">Gen 3 \u00b7 10M</span>') && !offerHtml(titled, { mode: 'progress' }).includes('g165'), 'the download strip');
+	const update = offerHtml(l(T, { state: 'newer', has: 'older' }), { mode: 'update' }); assert.ok(update.includes('Takes the place of older on this device.') && update.includes('>Play older<') && update.split(link).length === 2);
+	const upT = offerHtml(l(T, { state: 'newer', has: 'older', titles: { older: 'Gen 3 \u00b7 early' } }), { mode: 'update' }); assert.ok(upT.includes('Takes the place of Gen 3 \u00b7 early on this device.') && upT.includes('>Play Gen 3 \u00b7 early<'));
+	const list = modelsHtml([l(T, { state: 'kept' })], 'g'); assert.ok(list.includes('<span class="lab ckl">Gen 3 \u00b7 10M</span>') && list.split(link).length === 2 && !list.includes('g165'), 'the Models list');
+	assert.ok(modelsHtml([l(T, { state: 'newer', has: 'older' })], 'g').includes('Update out \u00b7 has older'));
+	// an address that is not https is never made a link; what is given is escaped
+	for (const url of ['javascript:alert(1)', 'http://example.com/x', 'https://a.b/"onmouseover="x', '', undefined]) { const h = offerHtml(l({ ...T, url })); assert.ok(!h.includes('<a ') && h.includes('<span class="pub">gen3-rb-2026-04-v5-10m</span>'), String(url)); }
+	const odd = offerHtml(l({ title: '<b>x</b>', name: '<i>n</i>', url: T.url })); assert.ok(!odd.includes('<b>x</b>') && !odd.includes('<i>n</i>') && odd.includes('&lt;b&gt;x&lt;/b&gt;'));
+	// the board: its headline, its chart's mark and its rows
+	const file = new URL('../../engine/fixtures/board.json', import.meta.url); if (!fs.existsSync(file)) return;
+	const b = JSON.parse(fs.readFileSync(file)), ids = boardHtml(b), named = boardHtml(b, { titles: titlesOf([titled]) }), newest = b.checkpoints[b.checkpoints.length - 1].model, old = b.checkpoints[0].model; assert.equal(newest, 'g165');
+	assert.ok(ids.includes(`<span class="ag">29 against <b>${newest}</b></span>`) && ids.includes(`<div class="gh lab">against <b>${newest}</b></div>`), 'with no titles the ids stand');
+	assert.ok(named.includes('<span class="ag">29 against <b>Gen 3 \u00b7 10M</b></span>') && named.includes('<div class="gh lab">against <b>Gen 3 \u00b7 10M</b></div>') && named.includes('>Gen 3 \u00b7 10M</text>') && !named.includes(`>${newest}<`), 'the title in the headline, the list\'s heading and the chart\'s mark');
+	assert.ok(named.includes(`against <b>${old}</b>`) && named.includes(`<div class="gh lab">against <b>${old}</b></div>`), 'an older checkpoint with no title keeps its id');
+	// a long title's mark on the chart is written to the LEFT of its line where it would run off the chart's right edge
+	const long = boardHtml(b, { titles: { [newest]: 'Gen 3 \u00b7 Apr 2026 \u00b7 10M' } }); assert.ok(/text-anchor="end">Gen 3 \u00b7 Apr 2026 \u00b7 10M<\/text>/.test(long) && !/text-anchor="end">g1/.test(ids), 'a long mark turns to the left; a short one does not');
+	assert.ok(boardHtml({ ...b, checkpoints: b.checkpoints.map((c) => (c.model === old ? { ...c, title: 'Early' } : c)) }).includes('against <b>Early</b>'), 'the board\'s own answer may give a title');
+});
+
+test('sound: the effects\' level is a gain over the one they have always had, held between nothing and that', async () => {
+	const { createSound, musicLaw } = await import('../sound.js');
+	const snd = createSound({ cry: () => '' });
+	assert.equal(snd.state().effects, 1, 'one who has set none: as ever');
+	assert.equal(musicLaw(100), 1, '100 is exactly as ever');
+	snd.effectsLevel(musicLaw(50)); assert.ok(Math.abs(snd.state().effects - 0.3162) < 0.001, '50 is 10 dB less');
+	snd.effectsLevel(0); assert.equal(snd.state().effects, 0); assert.equal(snd.play('hit'), false, 'at nothing no effect is made');
+	snd.effectsLevel(7); assert.equal(snd.state().effects, 1, 'never above the loudness they have');
+	snd.effectsLevel(-1); assert.equal(snd.state().effects, 0);
+	snd.effectsLevel('x'); assert.equal(snd.state().effects, 1, 'a figure that is none leaves them as ever');
+	for (const p of [0, 5, 20, 35, 50, 90, 100]) assert.ok(musicLaw(p) >= 0 && musicLaw(p) <= 1 && (p === 0) === (musicLaw(p) === 0), `the law at ${p}`);
+});
+
+// The play breakdown as data (breakdown.js): the engine's own lists for the five recorded battles, taken event by
+// event as its stream gives them.
+test('the play breakdown: the stream is kept as it arrives, and its counts are the engine\'s own', async () => {
+	const BD = await import('../breakdown.js');
+	const head = (e) => ({ rqid: e.rqid, turn: e.turn, decision: e.decision, forced: e.forced, his: e.his, pick: e.pick, matched: e.matched, before: e.before });
+	let lists = 0, entries = 0;
+	for (const id of ['win', 'loss-short', 'loss-trapped', 'loss-odds', 'loss-form-change']) {
+		const f = JSON.parse(fs.readFileSync(new URL(`../../engine/fixtures/${id}.json`, here), 'utf8')), { entries: E, summary } = f.breakdown; lists++; entries += E.length;
+		let b = BD.take(null, { type: 'choices', n: E.length, choices: E.map(head) });
+		assert.ok(BD.isOn(b), `${id}: every choice has his chance from his seat`); assert.equal(b.over, false);
+		// when the battle ends: which matched is known, and nothing else is counted
+		let c = BD.counts(b); assert.equal(c.n, summary.n); assert.equal(c.same, summary.matched, `${id}: matched at once`); assert.equal(c.busy, E.length); assert.equal(c.below + c.above + c.close + c.luck + c.lost, 0);
+		assert.deepEqual(BD.seatMarks(b, []).map((m) => m.chance), E.map((e) => e.before), `${id}: the chart's marks are his chance at each request`);
+		E.forEach((e, k) => { b = BD.take(b, { type: 'entry', k: k + 1, n: E.length, entry: e }); assert.equal(BD.counts(b).busy, E.length - k - 1); });
+		b = BD.take(b, { type: 'done', summary }); c = BD.counts(b);
+		assert.deepEqual([c.n, c.same, c.below, c.above, c.close, c.lost, c.busy], [summary.n, summary.matched, summary.below, summary.above, summary.none, summary.couldNot, 0], `${id}: the counts are the summary's`);
+		assert.equal(c.luck, E.filter((e) => e.lucky).length); assert.ok(b.over);
+		const cs = BD.cells(b); assert.ok(cs.length <= 4);
+		if (summary.above) assert.ok(cs.some((x) => x.k === 'above'), `${id}: a choice graded above the pick has a cell`);
+		for (const x of cs) assert.ok(x.k === 'luck' ? BD.lucky(x.e) : !x.e.matched);
+		for (const e of b.list) { assert.ok(['same', 'below', 'above', 'close'].includes(BD.kind(e))); assert.ok(BD.tip(e).length > 0); assert.match(BD.pts(BD.worth(e)), /^[+\u2212]\d+$/); }
+		for (const t of new Set(E.map((e) => e.turn))) { const of = BD.ofTurn(b, t); assert.ok(of.length >= 1); assert.ok(!of[0].forced || of.every((e) => e.forced), `${id} turn ${t}: the turn's own choice comes first`); }
+	}
+	assert.deepEqual([lists, entries], [5, 136]);
+	// the recorded win's last turn: graded below the pick, and luck's (his critical hit won it). Both stand.
+	const win = JSON.parse(fs.readFileSync(new URL('../../engine/fixtures/win.json', here), 'utf8')).breakdown.entries, t26 = win.filter((e) => e.turn === 26).pop();
+	assert.equal(BD.kind(t26), 'below'); assert.ok(BD.lucky(t26)); assert.equal(BD.pts(t26.worth), '\u221246'); assert.equal(BD.pts(t26.luck), '+65'); assert.equal(BD.luckWords(t26.marks), 'Your critical hit');
+	assert.equal(BD.tip(t26), 'blunder \u221246; luck +65, your critical hit');
+});
+test('the play breakdown: a stream that ends early, and one that never starts', async () => {
+	const BD = await import('../breakdown.js');
+	const E = JSON.parse(fs.readFileSync(new URL('../../engine/fixtures/win.json', here), 'utf8')).breakdown.entries, head = (e) => ({ rqid: e.rqid, turn: e.turn, decision: e.decision, forced: e.forced, his: e.his, pick: e.pick, matched: e.matched, before: e.before });
+	const begun = () => BD.take(null, { type: 'choices', n: E.length, choices: E.map(head) });
+	assert.equal(BD.take(null, null), null); assert.equal(BD.isOn(null), false);
+	// nothing at all: there is none to show, and the code says why
+	for (const ev of [{ type: 'failed', code: 'record' }, { type: 'stopped', why: 'model' }]) { const b = BD.take(null, ev); assert.equal(BD.isOn(b), false); assert.ok(b.failed); assert.ok(b.over); }
+	assert.equal(BD.take(null, { type: 'failed', code: 'off' }).failed, 'off');
+	assert.equal(BD.isOn(BD.take(begun(), { type: 'failed', code: 'error' })), false, 'failed before any entry: none to show');
+	// some are in, then it breaks or is stopped: what is in stays, the rest could not be worked out
+	for (const ev of [{ type: 'failed', code: 'error' }, { type: 'stopped', why: 'model' }]) {
+		let b = begun(); for (const e of E.slice(0, 12)) b = BD.take(b, { type: 'entry', entry: e }); b = BD.take(b, ev);
+		assert.ok(BD.isOn(b)); assert.ok(b.over); const c = BD.counts(b); assert.equal(c.busy, 0); assert.equal(c.same, E.filter((e) => e.matched).length, 'matched is the record\'s, worked out or not'); assert.equal(c.lost, E.slice(12).filter((e) => !e.matched).length);
+		assert.equal(BD.take(b, { type: 'entry', entry: E[20] }), b, 'nothing more is taken once it is over');
+	}
+	// one that could not be worked out carries its head and nothing else
+	{ let b = begun(); const e = E.find((x) => !x.matched); b = BD.take(b, { type: 'entry', entry: { ...head(e), state: 'could-not', why: 'stuck', grade: null } }); const got = b.list.find((x) => x.rqid === e.rqid); assert.equal(got.state, 'could-not'); assert.equal(BD.kind(got), ''); assert.equal(BD.luck(got), null); assert.equal(BD.tip(got), 'could not be worked out'); }
+	// a record without his seat's figures has none to show: the end screen stays as it is
+	assert.equal(BD.isOn(BD.take(null, { type: 'choices', n: 2, choices: E.slice(0, 2).map((e) => ({ ...head(e), before: null })) })), false);
+	assert.equal(BD.isOn(BD.take(null, { type: 'choices', n: 0, choices: [] })), false);
+	// the last choice before he gave up: no luck to speak of
+	{ let b = begun(); b = BD.take(b, { type: 'entry', entry: { ...E[0], after: null, luck: null, lucky: false } }); assert.equal(BD.luck(b.list[0]), null); assert.equal(BD.lucky(b.list[0]), false); }
+});
+test('the play breakdown: the words for a turn\'s luck, for every kind the engine names', async () => {
+	const BD = await import('../breakdown.js'), { markWords, luckWords, pts, WORDS } = BD;
+	const whole = (E) => { let b = BD.take(null, { type: 'choices', n: E.length, choices: E }); for (const e of E) b = BD.take(b, { type: 'entry', entry: e }); return BD.take(b, { type: 'done', summary: null }); };
+	const kinds = [['crit'], ['miss'], ['tie'], ...['brn', 'par', 'frz', 'psn', 'tox', 'slp', 'flinch'].map((w) => ['effect', w]), ...['par', 'slp', 'frz', 'confusion'].map((w) => ['lost', w])], seen = new Set(); let n = 0;
+	for (const [kind, what] of kinds) { const you = markWords({ kind, side: 'you', what }), them = markWords({ kind, side: 'them', what }); n += 2;
+		for (const w of [you, them]) { assert.ok(w.length >= 8 && w.length <= 24, `${kind} ${what || ''}: "${w}"`); assert.match(w, /^(You|Your|It|Its) /); assert.doesNotMatch(w, /undefined|[.!]/); }
+		assert.notEqual(you, them, `${kind} ${what || ''}: whose it was is said`); seen.add(you); seen.add(them); }
+	assert.equal(n, 28); assert.ok(seen.size >= 26, 'tox reads as psn; every other is its own');
+	// a knockout is what came of the dice, not the dice; a kind or a side it does not know has no words
+	for (const m of [{ kind: 'knockout', side: 'you' }, { kind: 'knockout', side: 'them' }, { kind: 'roll', side: 'you' }, { kind: 'crit', side: 'p1' }, { kind: 'effect', side: 'you', what: 'x' }, { kind: 'lost', side: 'them', what: 'x' }]) assert.equal(markWords(m), '');
+	assert.equal(luckWords([]), ''); assert.equal(luckWords(undefined), ''); assert.equal(luckWords([{ kind: 'knockout', side: 'them' }]), '');
+	assert.equal(luckWords([{ kind: 'crit', side: 'you' }, { kind: 'knockout', side: 'them' }]), 'Your critical hit');
+	assert.equal(luckWords([{ kind: 'miss', side: 'them' }, { kind: 'effect', side: 'you', what: 'flinch' }, { kind: 'tie', side: 'you' }]), 'It missed, it flinched', 'two at most');
+	assert.equal(luckWords([{ kind: 'crit', side: 'them' }, { kind: 'crit', side: 'them' }]), 'Its critical hit', 'said once');
+	assert.deepEqual([pts(0.12), pts(-0.4606), pts(0), pts(-0.004), pts(0.6481)], ['+12', '\u221246', '+0', '+0', '+65']);
+	// What is shown adds up: on every worked-out choice of the five lists the difference is the shown figure of his
+	// choice less the pick's, and his figure and the luck make what his chance became. Rounded apart they did not, for
+	// about one in four differences and one in nine lucks; that is counted here so that the rule is seen to matter.
+	{ const R = (v) => Math.round(v * 100); let diffs = 0, apartD = 0, lucks = 0, apartL = 0; const edge = [];
+		for (const id of ['win', 'loss-short', 'loss-trapped', 'loss-odds', 'loss-form-change']) { const E = JSON.parse(fs.readFileSync(new URL(`../../engine/fixtures/${id}.json`, here), 'utf8')).breakdown.entries;
+			for (const e of E) { const s = BD.shown(e); assert.equal(s.his, R(e.expected.his));
+				if (e.matched) { assert.equal(s.pick, null); assert.equal(s.worth, 0); } else { diffs++; assert.equal(s.pick, R(e.expected.pick)); assert.equal(s.worth, s.his - s.pick, `${id} turn ${e.turn}`); if (s.worth !== R(e.worth)) apartD++; assert.ok(Math.abs(s.worth - e.worth * 100) <= 1, 'never more than a point from the true figure');
+					const graded = e.grade === 'below' || e.grade === 'above'; if (graded !== (Math.abs(s.worth) >= 10)) edge.push(`${id} t${e.turn}: ${graded ? 'graded' : 'no grade'}, shown ${BD.signed(s.worth)}`); }
+				if (typeof e.luck === 'number') { lucks++; assert.equal(s.after, R(e.after)); assert.equal(s.his + s.luck, s.after, `${id} turn ${e.turn}`); if (s.luck !== R(e.luck)) apartL++; assert.ok(Math.abs(s.luck - e.luck * 100) <= 1);
+					if (!!e.lucky !== (Math.abs(s.luck) >= 10)) edge.push(`${id} t${e.turn}: ${e.lucky ? 'luck' : 'no luck mark'}, shown ${BD.signed(s.luck)}`); } else assert.equal(s.luck, null); }
+			for (const x of BD.cells(whole(E))) assert.equal(x.n, x.k === 'luck' ? BD.shown(x.e).luck : BD.shown(x.e).worth); }
+		assert.deepEqual([diffs, apartD, lucks, apartL], [99, 25, 136, 15]);
+		// at a threshold's edge a shown 10 can stand without a word (the mark is the engine's, from the true figure): once in the five lists
+		assert.deepEqual(edge, ['win t15: no luck mark, shown +10']); }
+	assert.deepEqual([0, 12, -46, -0, 65].map(BD.signed), ['+0', '+12', '\u221246', '+0', '+65']);
+	assert.deepEqual(BD.shown({ state: 'working', matched: false }), { his: null, pick: null, worth: 0, after: null, luck: null });
+	assert.deepEqual(BD.shown({ state: 'done', matched: false, expected: { his: 0.1449, pick: 0.3351 }, worth: -0.1902, after: 0.4151, luck: 0.2702 }), { his: 14, pick: 34, worth: -20, after: 42, luck: 28 });
+	assert.deepEqual(BD.shown({ state: 'done', matched: true, expected: { his: 0.5 }, worth: 0, after: null, luck: null }), { his: 50, pick: null, worth: 0, after: null, luck: null });
+	assert.deepEqual(WORDS, { same: 'Matched', below: 'Blunder', above: 'Genius', luck: 'Luck' });
+});

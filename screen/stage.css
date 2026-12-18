@@ -1,0 +1,650 @@
+/* stage.css: the battle screen. Everything is under .pz, so it changes nothing else on the page.
+   Sizes are in --r, which the screen sets from its own width and height: 16px at 1440 x 900.
+   The colours and the type are the site's own: the ground, the ink, amber for you, teal for the network;
+   Georgia for names, small spaced capitals for labels. Nothing is fetched but the sprites. */
+.pz {
+  --ground: #03050b; --ink: #f4f6fa; --text: #d6dbe3; --muted: #8d98ad; --dim: #586176;
+  --amber: #ffb060; --net: #6fb7c9; --you: #ffb060; --crit: #ffd866;
+  --hair: rgba(250, 225, 195, 0.14); --hair2: rgba(250, 225, 195, 0.07);
+  --card: #0d121d; --ok: #8fd0a0; --mid: #e8c66a; --low: #ee7f6e;
+  --serif: Georgia, 'Times New Roman', serif;
+  --sans: system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  --mono: ui-monospace, Menlo, 'DejaVu Sans Mono', monospace;
+  --r: 16px; --kn: 6; --ky: 8; --net-x: 70%; --net-y: 61%; --you-x: 24%; --you-y: 90.5%; --horizon: 49%; --letter: 0%;
+  position: absolute; inset: 0; overflow: hidden; overflow: clip; background: var(--ground); color: var(--text);
+  font: var(--r)/1.45 var(--sans); -webkit-font-smoothing: antialiased; user-select: none; -webkit-user-select: none;
+}
+.pz *, .pz *::before, .pz *::after { box-sizing: border-box; }
+.pz [hidden] { display: none !important; }
+.pz button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; text-align: left; cursor: pointer; }
+.pz button:disabled { cursor: default; }
+.pz :focus-visible { outline: 2px solid rgba(255, 176, 96, 0.85); outline-offset: 2px; border-radius: 3px; }
+.pz .lab { font: calc(var(--r) * 0.6875)/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.pz .btn { font: calc(var(--r) * 0.875)/1 var(--sans); color: var(--muted); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.375); padding: calc(var(--r) * 0.6) calc(var(--r) * 0.9); white-space: nowrap; }
+.pz .btn:hover { color: var(--ink); }
+.pz .btn.primary { color: #1a1206; background: var(--amber); border-color: var(--amber); font-weight: 500; }
+.pz .btn.plain { border-color: transparent; padding-left: calc(var(--r) * 0.4); padding-right: calc(var(--r) * 0.4); }
+/* A chip: a control that is seen to be one. At least 44 px tall, lit while what it opens is open or what it sets is on. */
+.pz { --chip: max(44px, calc(var(--r) * 2.75)); }
+.pz .chip { display: inline-flex; align-items: center; justify-content: center; min-height: var(--chip); min-width: var(--chip); padding: 0 calc(var(--r) * 0.95); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.45); background: rgba(13, 18, 29, 0.62); font: calc(var(--r) * 0.75)/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--text); white-space: nowrap; transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, opacity 0.25s ease; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.pz:not([data-input=touch]) .chip:hover:not(:disabled) { color: var(--ink); border-color: rgba(244, 246, 250, 0.36); }
+.pz .chip:active:not(:disabled) { background: rgba(244, 246, 250, 0.14); }
+.pz .chip.on, .pz .chip[aria-pressed=true], .pz .chip[aria-expanded=true] { color: var(--ink); border-color: rgba(255, 176, 96, 0.7); background: rgba(40, 28, 14, 0.78); }
+.pz .chip:disabled { opacity: 0.32; }
+.pz .chip.armed { color: var(--low); border-color: var(--low); }
+.pz .btn { display: inline-flex; align-items: center; min-height: var(--chip); touch-action: manipulation; }
+.pz[data-input=touch] .keycap, .pz[data-input=touch] .move .k, .pz[data-input=touch] .kb, .pz:not([data-input=touch]) .tc { display: none; }
+.pz .keycap { font: calc(var(--r) * 0.625)/1 var(--mono); color: #aab4c6; border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.2); padding: calc(var(--r) * 0.15) calc(var(--r) * 0.3); margin-left: calc(var(--r) * 0.4); letter-spacing: 0; }
+.pz .tdot { display: inline-block; width: calc(var(--r) * 0.5); height: calc(var(--r) * 0.5); border-radius: 50%; background: var(--t, #888); vertical-align: 0.02em; flex: none; }
+.pz .hp { position: relative; height: calc(var(--r) * 0.3125); background: rgba(244, 246, 250, 0.12); border-radius: calc(var(--r) * 1); overflow: hidden; }
+.pz .hp > i { position: absolute; inset: 0 auto 0 0; border-radius: calc(var(--r) * 1); background: var(--ok); width: 100%; }
+.pz .hp.mid > i { background: var(--mid); } .pz .hp.low > i { background: var(--low); }
+.pz .hp > b { position: absolute; top: 0; bottom: 0; background: rgba(244, 246, 250, 0.8); width: 0; }
+.pz .st { font: calc(var(--r) * 0.625)/1 var(--mono); letter-spacing: 0.1em; padding: calc(var(--r) * 0.2) calc(var(--r) * 0.3); border-radius: calc(var(--r) * 0.2); color: #0b0e14; background: var(--muted); text-transform: uppercase; }
+.pz .st.tox, .pz .st.psn { background: #c58be0; } .pz .st.brn { background: #f0875a; } .pz .st.par { background: #e8c66a; } .pz .st.slp { background: #9aa6bd; } .pz .st.frz { background: #9ad6e4; }
+.pz .mod { font: calc(var(--r) * 0.625)/1 var(--mono); letter-spacing: 0.06em; padding: calc(var(--r) * 0.2) calc(var(--r) * 0.3); border-radius: calc(var(--r) * 0.2); border: 1px solid var(--hair); color: var(--text); white-space: nowrap; }
+.pz .mod.type { color: var(--ink); display: inline-flex; align-items: center; gap: calc(var(--r) * 0.25); } .pz .mod.copy { color: var(--muted); }
+.pz .plate .mod.type, .pz .plate .mod.copy { font-size: max(12px, calc(var(--r) * 0.75)); letter-spacing: 0.04em; } /* what it is now: read at a glance, so no smaller than the plate's other words */
+.pz .mod.up { color: var(--ok); } .pz .mod.down { color: var(--low); } .pz .mod b { font-weight: 400; color: var(--ink); margin-left: calc(var(--r) * 0.15); }
+.pz .mod.held { color: var(--low); border-color: rgba(238, 127, 110, 0.6); } .pz .mod.held.maybe { color: var(--muted); border-style: dashed; border-color: var(--hair); }
+
+/* ---------- the scene: drawn, not a picture ---------- */
+.pz .scene { position: absolute; inset: 0; overflow: hidden; background: #05070d; }
+.pz .world { position: absolute; inset: 0; transform-origin: 50% 50%; will-change: transform; }
+.pz .sky, .pz .sky i { position: absolute; inset: 0; }
+.pz .sky { background: radial-gradient(120% 70% at 50% 0%, rgba(111, 183, 201, 0.10), transparent 60%), linear-gradient(#0a1020 0%, #070b15 46%, #03050b 100%); }
+.pz .sky i { opacity: 0; transition: opacity 0.9s ease; }
+.pz .sky .sun { background: radial-gradient(60% 55% at 74% -6%, rgba(255, 190, 110, 0.42), transparent 70%), radial-gradient(130% 80% at 50% 0%, rgba(255, 176, 96, 0.13), transparent 62%), linear-gradient(#141018 0%, #0b0b14 46%, #03050b 100%); }
+.pz .sky .rain { background: radial-gradient(120% 70% at 50% 0%, rgba(110, 140, 220, 0.24), transparent 60%), linear-gradient(#0a1024, #03050b); }
+.pz .sky .sand { background: radial-gradient(120% 70% at 50% 0%, rgba(210, 180, 120, 0.24), transparent 60%), linear-gradient(#17130e, #03050b); }
+.pz .sky .hail { background: radial-gradient(120% 70% at 50% 0%, rgba(190, 220, 240, 0.22), transparent 60%), linear-gradient(#0e141c, #03050b); }
+.pz[data-weather=SunnyDay] .sky .sun, .pz[data-weather=RainDance] .sky .rain, .pz[data-weather=Sandstorm] .sky .sand, .pz[data-weather=Hail] .sky .hail { opacity: 1; }
+/* the ground: a field of dots falling away to a horizon, after the dotted globe on the home page */
+.pz .floorwrap { position: absolute; left: 0; right: 0; top: var(--horizon); bottom: 0; perspective: calc(var(--r) * 38); perspective-origin: 50% 0%; overflow: hidden; }
+.pz .floor { position: absolute; left: -60%; right: -60%; top: 0; height: 240%; transform-origin: 50% 0%; transform: rotateX(68deg);
+  background-image: radial-gradient(circle, rgba(214, 219, 227, 0.42) 0 1.2px, transparent 1.7px); background-size: calc(var(--r) * 1.6) calc(var(--r) * 1.6); }
+.pz[data-weather=SunnyDay] .floor { background-image: radial-gradient(circle, rgba(255, 214, 170, 0.5) 0 1.2px, transparent 1.7px); }
+.pz .floorfade { position: absolute; left: 0; right: 0; top: var(--horizon); bottom: 0; background: linear-gradient(#05070d 0%, rgba(5, 7, 13, 0.35) 22%, rgba(3, 5, 11, 0) 60%, rgba(3, 5, 11, 0.55) 100%); }
+.pz .horizon { position: absolute; left: 0; right: 0; top: var(--horizon); height: 1px; background: linear-gradient(90deg, transparent, rgba(250, 225, 195, 0.22) 30%, rgba(250, 225, 195, 0.22) 70%, transparent); }
+/* The place the battle stands in: one still picture of whole pixels (terrain.js). While it is drawn the plain dark
+   ground of before (the sky's wash, the dotted floor, the line of the horizon, the glowing pads) is not shown; if it
+   cannot be drawn they stay. A change of weather is painted on the second canvas and shown over the first. */
+.pz canvas.terrain { position: absolute; left: 0; top: 0; image-rendering: pixelated; opacity: 0; pointer-events: none; }
+.pz canvas.terrain.under { opacity: 1; } .pz canvas.terrain.on { opacity: 1; z-index: 1; transition: opacity 0.6s ease; }
+.pz[data-terrain] .floorwrap, .pz[data-terrain] .floorfade, .pz[data-terrain] .horizon, .pz[data-terrain] .pad, .pz[data-terrain] .sky { display: none; }
+/* At the end the place is put away. The end frame (the result, both teams, the chart, the turning points, a turn's
+   lines and the network's options) was drawn for the plain dark ground and stands on it: nothing of the terrain and
+   none of the weather's moving marks shows behind it. */
+.pz[data-phase=over] canvas.terrain { opacity: 0 !important; transition: opacity 0.25s ease; }
+.pz[data-phase=over] .wx { opacity: 0; transition: opacity 0.25s ease; }
+.pz canvas.terrain ~ * { z-index: 2; } .pz .world > .wx, .pz .world > .fx, .pz .world > .wash, .pz .world > .flash { z-index: 3; }
+/* Words were drawn for a dark scene. Where the picture behind them is light (view.js measures it) they get a dark
+   back: behind a plate and its marks, the weather's label and the caption, and a fade behind the bar and above the tray. */
+/* While a weather is up the rain, hail and sand cross the words wherever they are, so the back is there at every
+   hour, at night too (a hailstone behind a level's figure left it 1.4 to 1). */
+.pz .hud.backed::before, .pz[data-terrain][data-weather]:not([data-weather=""]) .hud::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; top: calc(var(--r) * -0.8); bottom: calc(var(--r) * -1.1); background: rgba(6, 9, 15, 0.9); border-radius: 0 calc(var(--r) * 0.3) calc(var(--r) * 0.3) 0; }
+.pz[data-terrain] .weather { background: rgba(6, 9, 15, 0.9); box-shadow: 0 0 0 calc(var(--r) * 0.6) rgba(6, 9, 15, 0.9); border-radius: calc(var(--r) * 0.2); }
+.pz[data-ground=light] .caption .main:not(:empty), .pz[data-terrain][data-weather]:not([data-weather=""]) .caption .main:not(:empty) { display: inline-block; padding: calc(var(--r) * 0.35) calc(var(--r) * 0.9); background: rgba(6, 9, 15, 0.9); border-radius: calc(var(--r) * 0.3); opacity: 1; color: var(--ink); }
+.pz[data-terrain] .vig { background: none; }
+.pz[data-terrain] .scene::before { content: ""; position: absolute; z-index: 4; left: 0; right: 0; top: 0; height: calc(var(--r) * 6); background: linear-gradient(rgba(5, 7, 13, 0.92) 0, rgba(5, 7, 13, 0.9) 62%, rgba(5, 7, 13, 0) 100%); pointer-events: none; }
+/* The tray stands on a dark band, at every hour: his own Pokemon's picture is cut off at the foot, and that cut lies
+   on the band's edge (--you-y), so all of the drawing shows above it and the cut is never seen. */
+.pz[data-terrain] .scene::after { content: ""; position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; height: calc(var(--r) * 9.3); background: linear-gradient(rgba(5, 7, 13, 0) 0, rgba(5, 7, 13, 0.92) 14%, rgba(5, 7, 13, 0.95) 100%); pointer-events: none; }
+.pz[data-ground=light] .corner .chip, .pz[data-terrain][data-weather]:not([data-weather=""]) .corner .chip { background: rgba(9, 13, 21, 0.92); }
+.pz[data-terrain] .dmg { text-shadow: 0 0 calc(var(--r) * 0.3) #05070d, 0 1px calc(var(--r) * 0.5) #05070d, 0 0 2px #05070d; }
+.pz .pad { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); transition: left 0.3s ease, top 0.3s ease, opacity 0.4s ease; }
+.pz .pad.net { left: var(--net-x); top: var(--net-y); width: calc(var(--kn) * 78px); height: calc(var(--kn) * 15px);
+  background: radial-gradient(closest-side, rgba(111, 183, 201, 0.30), rgba(111, 183, 201, 0.10) 62%, transparent); box-shadow: 0 0 0 1px rgba(111, 183, 201, 0.16); }
+.pz .pad.you { left: var(--you-x); top: var(--you-y); width: calc(var(--ky) * 84px); height: calc(var(--ky) * 17px);
+  background: radial-gradient(closest-side, rgba(255, 176, 96, 0.30), rgba(255, 176, 96, 0.10) 62%, transparent); box-shadow: 0 0 0 1px rgba(255, 176, 96, 0.16); }
+.pz .pad.empty { opacity: 0.35; }
+/* a slot holds a sprite at a whole multiple of its 64 pixels */
+/* Leech Seed: three sprouts over the foot of the seeded Pokemon, each 9 of its own pixels square (--m px each),
+   swaying by one of them. Placed in that side's sprite pixels from its pad, like everything on the ground. */
+.pz .seed { position: absolute; width: 0; height: 0; pointer-events: none; transition: left 0.3s ease, top 0.3s ease, opacity 0.3s ease; }
+.pz .seed.net { left: var(--net-x); top: var(--net-y); --k: var(--kn); --m: 3; --y: 3; --gap: 13; } .pz .seed.you { left: var(--you-x); top: var(--you-y); --k: var(--ky); --m: 4; --y: -1; --gap: 13; }
+.pz .seed img { position: absolute; width: calc(var(--m) * 9px); height: calc(var(--m) * 9px); left: calc((var(--i) - 1) * var(--gap) * var(--k) * 1px - var(--m) * 4.5px); top: calc(var(--y) * var(--k) * 1px - var(--m) * 9px + (var(--i) * var(--i) - 2 * var(--i)) * var(--k) * -1.5px); image-rendering: pixelated; transform-origin: 50% 100%; animation: pz-sway 1.8s linear infinite; animation-delay: calc(var(--i) * -0.6s); }
+@keyframes pz-sway { 0%, 49.9% { translate: 0 0; } 50%, 100% { translate: calc(var(--m) * 1px) 0; } }
+/* Held in: a ring around the feet of a Pokemon that cannot switch, turning slowly; dotted when it only may be held. */
+.pz .hold { position: absolute; pointer-events: none; transform: translate(-50%, -50%); transition: left 0.3s ease, top 0.3s ease; }
+.pz .hold.net { left: var(--net-x); top: var(--net-y); width: calc(var(--kn) * 62px); height: calc(var(--kn) * 13px); --w: calc(var(--kn) * 0.6px); }
+.pz .hold.you { left: var(--you-x); top: calc(var(--you-y) - var(--ky) * 4px); width: calc(var(--ky) * 58px); height: calc(var(--ky) * 9px); --w: calc(var(--ky) * 0.6px); } /* a little above his line, which is the edge of the tray's band */
+.pz .hold svg { display: block; width: 100%; height: 100%; overflow: visible; } .pz .hold ellipse { stroke: var(--c, #b29cf0); stroke-width: var(--w); stroke-dasharray: calc(var(--w) * 4) calc(var(--w) * 2.5); stroke-linecap: butt; animation: pz-turn 2.4s linear infinite; filter: drop-shadow(0 0 calc(var(--w) * 1.5) var(--c, #b29cf0)); }
+.pz .hold[data-kind=maybe] ellipse { stroke-dasharray: calc(var(--w) * 2) calc(var(--w) * 3.5); opacity: 0.85; filter: none; animation: none; }
+@keyframes pz-turn { to { stroke-dashoffset: calc(var(--w) * -6.5); } }
+/* The screens: a pane in front of the protected side, as Showdown's client draws them (pale for Reflect, yellow for
+   Light Screen, twice as wide as high), with a slow shimmer. */
+.pz .panes { position: absolute; width: 0; height: 0; pointer-events: none; transition: left 0.3s ease, top 0.3s ease; }
+.pz .panes.net { left: var(--net-x); top: var(--net-y); --k: var(--kn); --px: -7; --py: 1; --w: 46; --sx: -6; --sy: -4; } /* their foot stays above his plate, which begins just under the far pad: a pane never lies over a plate's words */ .pz .panes.you { left: var(--you-x); top: var(--you-y); --k: var(--ky); --px: 10; --py: 0; --w: 44; --sx: 5; --sy: -3; }
+.pz .pane { position: absolute; width: calc(var(--w) * var(--k) * 1px); height: calc(var(--w) * var(--k) * 0.5px); left: calc((var(--px) - var(--w) / 2) * var(--k) * 1px); top: calc((var(--py) - var(--w) / 2) * var(--k) * 1px); transform-origin: 50% 100%; opacity: 0.32; border-style: solid; border-width: calc(var(--k) * 0.5px); animation: pz-shimmer 3.2s linear infinite; }
+.pz .pane.reflect { background: #eeeeee; border-color: #888888; } .pz .pane.light { background: #cccc00; border-color: #aaaa00; margin: calc(var(--sy) * var(--k) * 1px) 0 0 calc(var(--sx) * var(--k) * 1px); animation-delay: -1.6s; }
+@keyframes pz-shimmer { 0%, 49.9% { opacity: 0.32; } 50%, 100% { opacity: 0.26; } }
+@media (prefers-reduced-motion: reduce) { .pz .seed img, .pz .hold ellipse, .pz .pane { animation: none; } }
+.pz[data-phase=over] .seed, .pz[data-phase=over] .hold, .pz[data-phase=over] .panes, .pz[data-phase=load] .seed, .pz[data-phase=load] .hold, .pz[data-phase=load] .panes { opacity: 0; }
+/* Spikes on the ground: each side's bed sits at its pad; a piece is placed in that side's sprite pixels (--x, --y)
+   and drawn at a whole multiple of its 40 px: once on the far side, twice on the near. */
+.pz .spikes { position: absolute; width: 0; height: 0; pointer-events: none; transition: left 0.3s ease, top 0.3s ease, opacity 0.4s ease; }
+.pz .spikes.net { left: var(--net-x); top: var(--net-y); --k: var(--kn); --m: 2; } .pz .spikes.you { left: var(--you-x); top: var(--you-y); --k: var(--ky); --m: 4; } /* --m: the caltrop's whole multiple, set by fit() from the side's scale */
+.pz .spikes img { position: absolute; left: calc(var(--x) * var(--k) * 1px); top: calc(var(--y) * var(--k) * 1px); width: calc(var(--m) * 40px); height: calc(var(--m) * 40px); margin: calc(var(--m) * -30px) 0 0 calc(var(--m) * -20px); image-rendering: pixelated; }
+.pz[data-phase=over] .spikes, .pz[data-phase=load] .spikes { opacity: 0; }
+.pz .slot { position: absolute; transition: left 0.3s ease, top 0.3s ease; pointer-events: none; }
+/* A place is one picture's size (96 of its pixels, each --u of the screen's). The far one's foot is the ground line;
+   the picture inside is shifted by its own measure (--gx, --gy: ground.js) so that the drawing stands on that line. */
+.pz .slot.net { --u: var(--un); left: var(--net-x); top: var(--net-y); width: calc(var(--kn) * 64px); height: calc(var(--kn) * 64px); transform: translate(-50%, -100%); }
+.pz .slot.you { --u: var(--uy); left: var(--you-x); top: var(--you-y); width: calc(var(--ky) * 64px); height: calc(var(--ky) * 64px); transform: translate(-50%, -100%); }
+.pz .slot img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.pz .slot > img:not(.doll) { left: calc(var(--gx, 0) * var(--u) * 1px); top: calc(var(--gy, 0) * var(--u) * 1px); }
+/* one that is drawn in the air hovers: two of its own pixels up and back, in whole pixels; still when motion is not wanted */
+.pz .slot.air > img:not(.doll) { animation: pz-hover 3.2s step-end infinite; }
+/* his own is cut off at the foot on the tray band's edge: it dips into the band and never rises, so the cut is not seen */
+.pz .slot.you.air > img:not(.doll) { animation-name: pz-hover-you; }
+@keyframes pz-hover-you { 0% { margin-top: 0; } 25% { margin-top: calc(var(--u) * 1px); } 50% { margin-top: calc(var(--u) * 2px); } 75% { margin-top: calc(var(--u) * 1px); } }
+@keyframes pz-hover { 0% { margin-top: 0; } 25% { margin-top: calc(var(--u) * -1px); } 50% { margin-top: calc(var(--u) * -2px); } 75% { margin-top: calc(var(--u) * -1px); } }
+/* its shadow on the base */
+.pz .shadow { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(6, 10, 12, 0.3); pointer-events: none; }
+.pz[data-hour=night] .shadow { background: rgba(0, 0, 0, 0.5); } .pz:not([data-terrain]) .shadow, .pz[data-phase=over] .shadow, .pz[data-phase=load] .shadow { display: none; }
+/* where a player points for a Pokemon's card: its picture's box, a little inside the edge, and its substitute's doll */
+.pz .slot .hit { position: absolute; inset: 10% 10% 2% 10%; /* view.js sets it to the drawing's own box */ pointer-events: auto; cursor: default; border-radius: calc(var(--r) * 0.5); }
+.pz .slot .hit.d { inset: auto; display: none; } .pz .slot.subbed .hit.d { display: block; } /* the doll: 31 px in the middle of its picture, with a margin */
+.pz .slot.net .hit.d { left: 24%; top: calc(100% + (3 * var(--un) - 37 * var(--kdn)) * 1px); width: calc(var(--kdn) * 40px); height: calc(var(--kdn) * 40px); margin: 0 0 0 calc(var(--kdn) * -20px); }
+.pz .slot.you .hit.d { left: 76%; top: calc(100% - (3 * var(--uy) + 36 * var(--kdy)) * 1px); width: calc(var(--kdy) * 40px); height: calc(var(--kdy) * 40px); margin: 0 0 0 calc(var(--kdy) * -20px); }
+.pz .slot img.ghost { opacity: 0.3; filter: brightness(1.4); }
+/* A substitute: the doll stands in front at a whole multiple of its own, bobbing by one of its pixels, and its
+   Pokemon steps back and dims. It is seen, not read. */
+.pz .slot > img:not(.doll) { transition: opacity 0.28s ease, translate 0.28s ease; }
+.pz .slot.subbed > img:not(.doll) { opacity: 0.36; }
+.pz .slot.net.subbed > img:not(.doll) { translate: 8% -6%; }
+.pz .slot.you.subbed > img:not(.doll) { translate: -8% 5%; }
+.pz .slot img.doll { transform-origin: 50% 66%; animation: pz-bob 2.4s linear infinite; }
+/* the doll's picture is 96 px square with the doll, 31 px, in its middle */
+.pz .slot.net img.doll { --kd: var(--kdn); width: calc(var(--kdn) * 96px); height: calc(var(--kdn) * 96px); left: 24%; top: calc(100% + (3 * var(--un) - 65 * var(--kdn)) * 1px); margin: 0 0 0 calc(var(--kdn) * -48px); } /* the doll's feet (the 65th row of its picture) stand three pixels in front of the ground line */
+.pz .slot.you img.doll { --kd: var(--kdy); width: calc(var(--kdy) * 96px); height: calc(var(--kdy) * 96px); left: 76%; top: calc(100% - (3 * var(--uy) + 64 * var(--kdy)) * 1px); margin: 0 0 0 calc(var(--kdy) * -48px); } /* his doll stands beside him, three pixels above his line */
+@keyframes pz-bob { 0%, 49.9% { translate: 0 0; } 50%, 100% { translate: 0 calc(var(--kd, 4) * -1px); } }
+@media (prefers-reduced-motion: reduce) { .pz .slot img.doll, .pz .slot.air > img:not(.doll) { animation: none; } }
+/* a small picture the host did not give: a dashed ring with the name's initial, not a hole */
+.pz .nopic.nopic.nopic::after { content: attr(data-initial); position: absolute; left: 50%; right: auto; top: 50%; width: calc(var(--r) * 1.5); height: calc(var(--r) * 1.5); margin: calc(var(--r) * -0.75) 0 0 calc(var(--r) * -0.75); border: 1px dashed var(--dim); border-radius: 50%; font: calc(var(--r) * 0.6875)/calc(var(--r) * 1.4) var(--mono); text-align: center; color: var(--muted); transform: none; background: none; }
+.pz .wx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; }
+.pz .fx { position: absolute; inset: 0; pointer-events: none; }
+.pz .fx > * { position: absolute; left: 0; top: 0; opacity: 0; } /* each is seen only while its own animation shows it: when that ends, and until it is taken away, it is not at the corner */
+.pz .fx .orb { width: calc(var(--r) * 2.2); height: calc(var(--r) * 2.2); margin: calc(var(--r) * -1.1) 0 0 calc(var(--r) * -1.1); border-radius: 50%; background: radial-gradient(circle, #fff 0 18%, var(--c) 40%, transparent 70%); }
+.pz .fx .ring { width: calc(var(--r) * 10); height: calc(var(--r) * 10); margin: calc(var(--r) * -5) 0 0 calc(var(--r) * -5); border-radius: 50%; border: 2px solid var(--c); box-shadow: 0 0 calc(var(--r) * 1.5) var(--c), inset 0 0 calc(var(--r) * 1.5) var(--c); }
+.pz .fx .glint { width: calc(var(--r) * 0.3); height: calc(var(--r) * 1.4); margin: calc(var(--r) * -0.7) 0 0 calc(var(--r) * -0.15); border-radius: calc(var(--r) * 1); background: var(--c); }
+.pz .fx .burst { width: calc(var(--r) * 14); height: calc(var(--r) * 14); margin: calc(var(--r) * -7) 0 0 calc(var(--r) * -7); }
+.pz .fx .dmg { font: 300 calc(var(--r) * 2.6)/1 var(--serif); color: var(--ink); letter-spacing: 0.02em; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.9); transform: translate(-50%, -50%); white-space: nowrap; }
+/* over the drawn place a number stands on a dark back of its own: its shadow alone is lost on a light sky */
+.pz[data-terrain] .fx .dmg { padding: 0.12em 0.4em 0.16em; background: rgba(6, 9, 15, 0.86); border-radius: calc(var(--r) * 0.3); text-shadow: none; }
+.pz .fx .dmg.small { font-size: calc(var(--r) * 1.5); color: var(--text); } .pz .fx .dmg.up { color: var(--ok); }
+/* a critical hit: its figure is gold and says so under itself, with the star; the star stands on the struck one */
+.pz .fx .dmg.crit { color: var(--crit); text-align: center; margin-top: calc((var(--r) * 0.35 + max(12px, var(--r) * 0.72)) / 2 + 2px); } /* its words hang BELOW: its top edge is where a plain figure's is, so whatever keeps a plain figure clear above keeps this one */
+.pz .fx .dmg small { display: block; margin-top: calc(var(--r) * 0.35); font: 500 max(12px, calc(var(--r) * 0.72))/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--crit); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 0.9); }
+.pz svg.crit { width: 0.95em; height: 0.95em; vertical-align: -0.1em; margin-right: 0.35em; color: var(--crit); }
+.pz .fx .star { filter: drop-shadow(0 0 calc(var(--r) * 0.5) rgba(255, 216, 102, 0.9)); }
+
+.pz .wash { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: radial-gradient(90% 70% at 50% 30%, var(--c), transparent 75%); mix-blend-mode: screen; }
+.pz .flash { position: absolute; inset: 0; opacity: 0; pointer-events: none; background: #fff; mix-blend-mode: screen; }
+.pz .vig { position: absolute; inset: 0; background: radial-gradient(120% 100% at 50% 45%, transparent 55%, rgba(0, 0, 0, 0.55) 100%); pointer-events: none; }
+.pz .bar { position: absolute; left: 0; right: 0; height: var(--letter); background: #000; z-index: 5; pointer-events: none; }
+.pz .bar.t { top: 0; } .pz .bar.b { bottom: 0; }
+
+/* ---------- the top bar ---------- */
+.pz .top { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--r) * 4); padding: 0 calc(var(--r) * 1.75); display: flex; align-items: center; gap: calc(var(--r) * 1.5); z-index: 6; }
+.pz .top .title { font: 300 calc(var(--r) * 1.35)/1 var(--serif); letter-spacing: 0.06em; color: var(--ink); }
+.pz .top .me { color: var(--muted); font-size: calc(var(--r) * 0.875); white-space: nowrap; }
+.pz .top input.me { font: calc(var(--r) * 0.875)/1 var(--sans); background: rgba(13, 18, 29, 0.7); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.375); padding: calc(var(--r) * 0.5) calc(var(--r) * 0.75); color: var(--text); width: calc(var(--r) * 11); user-select: text; -webkit-user-select: text; }
+.pz .top .grow { flex: 1; }
+.pz .top .quiet { transition: opacity 0.25s ease; }
+.pz .top .chip + .chip { margin-left: calc(var(--r) * -0.9); }
+.pz[data-phase=load] .top [data-el=forfeit] { display: none; } /* no battle yet (it is loading, or its start failed): nothing to give up */
+.pz .soundpop { position: absolute; z-index: 9; width: calc(var(--r) * 21); padding: calc(var(--r) * 0.7) calc(var(--r) * 0.9); background: var(--card); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.5); box-shadow: 0 calc(var(--r) * 0.8) calc(var(--r) * 2.4) rgba(0, 0, 0, 0.55); }
+.pz .soundpop[hidden] { display: none; }
+.pz .soundpop .mrow { display: flex; align-items: center; gap: calc(var(--r) * 0.75); } .pz .soundpop .mrow .lab { width: calc(var(--r) * 5); flex: none; font-size: max(12px, calc(var(--r) * 0.8125)); color: var(--text); } /* the two sliders start level */
+.pz .soundpop .soff { display: flex; justify-content: flex-end; margin-top: calc(var(--r) * 0.6); padding-top: calc(var(--r) * 0.6); border-top: 1px solid var(--hair2); } .pz .soundpop .soff .chip { margin: 0; }
+.pz .soundpop input[type=range] { flex: 1; min-width: 0; height: var(--chip); margin: 0; accent-color: var(--amber); cursor: pointer; }
+.pz .soundpop .n { font: max(12px, calc(var(--r) * 0.8125))/1 var(--mono); color: var(--ink); min-width: calc(var(--r) * 2.2); text-align: right; }
+.pz .soundpop .msets { display: flex; flex-wrap: wrap; gap: calc(var(--r) * 0.45); margin-top: calc(var(--r) * 0.6); } .pz .soundpop .msets .chip { margin: 0; } .pz .soundpop .msets .chip[aria-checked=true] { border-color: var(--amber); color: var(--ink); }
+.pz .top input.me { min-height: var(--chip); }
+/* "Your chance": a hairline in the bar, the number riding at its end */
+.pz .chance { display: flex; align-items: center; gap: calc(var(--r) * 0.9); flex: 1; min-width: 0; margin: 0 calc(var(--r) * 1); }
+.pz .chance .line { flex: 1; min-width: 0; height: calc(var(--r) * 3); }
+.pz .chance .n { font: 300 calc(var(--r) * 1.6)/1 var(--serif); color: var(--ink); letter-spacing: 0.02em; min-width: calc(var(--r) * 3.4); }
+.pz .chance .band { font: calc(var(--r) * 0.6875)/1 var(--mono); color: var(--muted); letter-spacing: 0.06em; min-width: calc(var(--r) * 2.6); }
+/* what the chance gives up as the bar fills (view.js fitChance): its words first, then its line and band; the figure never, and alone it has a dot of the line's colour before it */
+.pz:not([data-phone])[data-chance] .chance .lab { display: none; }
+.pz:not([data-phone])[data-chance=figure] .chance { justify-content: flex-end; } .pz:not([data-phone])[data-chance=figure] .chance .line, .pz:not([data-phone])[data-chance=figure] .chance .band { display: none; }
+.pz:not([data-phone])[data-chance=figure] .chance .n { min-width: 0; white-space: nowrap; }
+.pz:not([data-phone])[data-chance=figure] .chance .n::before { content: ""; display: inline-block; width: calc(var(--r) * 0.5); height: calc(var(--r) * 0.5); border-radius: 50%; background: var(--you); margin-right: calc(var(--r) * 0.4); vertical-align: 0.14em; }
+.pz svg.pz-chart { display: block; overflow: visible; }
+.pz svg.pz-chart text { font: 10px var(--mono); fill: var(--muted); letter-spacing: 0.04em; }
+.pz svg.pz-chart text.n { fill: var(--ink); }
+
+/* What PokeZero would have played in his place: one line under the bar's left end, on a back of its own (it lies over the sky). */
+.pz .seat { position: absolute; left: calc(var(--r) * 1.75); top: calc(var(--r) * 4.1); z-index: 6; display: flex; align-items: baseline; gap: calc(var(--r) * 0.55); white-space: nowrap; padding: calc(var(--r) * 0.35) calc(var(--r) * 0.75); border-radius: calc(var(--r) * 0.3); background: rgba(6, 9, 15, 0.86); font-size: max(12px, calc(var(--r) * 0.8125)); line-height: 1.2; color: var(--text); pointer-events: none; }
+.pz .seat { flex-wrap: wrap; row-gap: calc(var(--r) * 0.25); max-width: calc(50% - var(--sheet, 0px) / 2 - var(--r) * 10.75); } .pz .seat > * { white-space: nowrap; } /* a long one goes onto a second row before it reaches the weather's label */
+.pz .seat .pick { display: inline-flex; align-items: baseline; gap: calc(var(--r) * 0.45); } .pz .seat .when { display: none; color: var(--text); } .pz .seat.was .when { display: inline; }
+.pz .seat.was b { color: var(--text); } .pz .seat.was .p, .pz .seat.was .same, .pz .seat.was .diff { opacity: 0.8; }
+.pz .seat .lab { font-size: max(11px, calc(var(--r) * 0.6875)); } .pz .seat b { font-weight: 400; color: var(--ink); } .pz .seat .p { font: max(11px, calc(var(--r) * 0.75))/1 var(--mono); color: var(--net); }
+.pz .seat .same { color: var(--net); } .pz .seat .same::before { content: "\2713\00a0"; } .pz .seat .diff { color: var(--amber); } .pz .seat .diff .p { color: var(--amber); }
+.pz[data-phase=over] .seat, .pz[data-phase=load] .seat { display: none; }
+.pz .weather { position: absolute; top: calc(var(--r) * 4.6); left: calc(50% - var(--sheet, 0px) / 2); transform: translateX(-50%); display: flex; align-items: center; gap: calc(var(--r) * 0.5); z-index: 4; transition: left 0.3s ease, opacity 0.3s ease; }
+.pz .weather { align-items: baseline; } .pz .weather i { align-self: center; }
+.pz .weather .w { color: var(--ink); font-size: max(12px, calc(var(--r) * 0.875)); } .pz .weather .n { font: 300 max(24px, calc(var(--r) * 1.9))/1 var(--serif); color: var(--ink); margin-left: calc(var(--r) * 0.6); } .pz .weather .t { color: var(--text); font-size: max(12px, calc(var(--r) * 0.8125)); }
+.pz .weather[data-last=yes] .n, .pz .weather[data-last=yes] .t { color: var(--amber); }
+.pz .weather i { width: calc(var(--r) * 0.45); height: calc(var(--r) * 0.45); border-radius: 50%; background: var(--amber); box-shadow: 0 0 calc(var(--r) * 0.6) var(--amber); }
+
+/* ---------- plates: no boxes, one hairline ---------- */
+.pz .hud { position: absolute; z-index: 4; padding-left: calc(var(--r) * 1); border-left: 1px solid var(--hair); width: calc(var(--r) * 17); transition: left 0.3s ease, top 0.3s ease, opacity 0.25s ease; }
+.pz .hud.net { left: calc(34% * var(--free, 1)); top: 20%; border-color: rgba(111, 183, 201, 0.5); }
+.pz .hud.you { left: calc(46% * var(--free, 1)); top: 63%; border-color: rgba(255, 176, 96, 0.55); }
+.pz .hud.gone { opacity: 0; pointer-events: none; }
+.pz .hud.up { z-index: 8; } /* its card is open: over the other plate and the tray */
+.pz .hud.covered { border-left-color: transparent; } .pz .hud.covered .plate, .pz .hud.covered .pips { visibility: hidden; } /* a card opened from a picture stands where that plate is */
+.pz .plate { cursor: default; }
+.pz .plate .who { display: flex; flex-wrap: wrap; align-items: baseline; gap: calc(var(--r) * 0.3) calc(var(--r) * 0.5); margin-bottom: calc(var(--r) * 0.4); white-space: nowrap; }
+/* its status and what goes with it (what poison takes next, how long it has slept) keep together, and drop under the name when the line is full */
+.pz .plate .who .cond { display: inline-flex; align-items: center; align-self: center; gap: calc(var(--r) * 0.5); }
+.pz .plate .nm { font: 300 calc(var(--r) * 1.9)/1 var(--serif); letter-spacing: 0.04em; color: var(--ink); }
+.pz .plate .lv { font: calc(var(--r) * 0.6875)/1 var(--mono); letter-spacing: 0.08em; color: var(--muted); }
+.pz .plate .who .st { align-self: center; }
+/* what bad poison takes at the end of this turn, beside its tag */
+.pz .next { font: max(12px, calc(var(--r) * 0.8125))/1 var(--mono); letter-spacing: 0.02em; color: #c9a3dc; white-space: nowrap; } .pz .next b { font-weight: 400; color: #e9c8f6; font-size: max(13px, calc(var(--r) * 0.9375)); } .pz .plate .who .next { align-self: center; } .pz .next.slp { color: #a9b4c8; } .pz .next.slp b { color: #dbe2ee; }
+.pz .plate .hp { height: calc(var(--r) * 0.375); }
+.pz .plate .nums { display: flex; align-items: center; gap: calc(var(--r) * 0.6); margin-top: calc(var(--r) * 0.4); font: calc(var(--r) * 0.75)/1 var(--mono); color: var(--muted); letter-spacing: 0.04em; min-height: calc(var(--r) * 1); }
+.pz .plate .nums b { font-weight: 400; color: var(--ink); min-width: calc(var(--r) * 2.4); }
+/* What it holds and how fast it is: asked to be easy to see, so nothing here is under 12 px at 1280 x 800 but the
+   small capitals that name a stat. */
+.pz .plate .nums { font-size: max(12px, calc(var(--r) * 0.8125)); }
+.pz .plate .kit { display: flex; align-items: baseline; gap: calc(var(--r) * 0.7); margin-top: calc(var(--r) * 0.55); font-size: max(13px, calc(var(--r) * 0.9375)); line-height: 1.1; color: var(--ink); white-space: nowrap; }
+.pz .plate .kit .ab { color: var(--text); } .pz .plate .kit .ab.calc { font: inherit; letter-spacing: 0; text-transform: none; color: var(--muted); } .pz .plate .kit .ab::before { content: "\00b7"; margin-right: calc(var(--r) * 0.7); color: var(--dim); }
+.pz .it s { color: var(--muted); text-decoration-color: var(--low); } .pz .it .how { color: var(--muted); }
+.pz .plate .stats { display: flex; flex-wrap: wrap; width: max-content; align-items: baseline; gap: calc(var(--r) * 0.4) calc(var(--r) * 0.8); margin-top: calc(var(--r) * 0.5); white-space: nowrap; }
+.pz .plate .stats .br { flex-basis: 100%; height: 0; }
+.pz .s { display: inline-flex; align-items: baseline; gap: calc(var(--r) * 0.35); font: max(12px, calc(var(--r) * 0.8125))/1 var(--mono); letter-spacing: 0.02em; color: var(--muted); }
+.pz .s i { font-style: normal; text-transform: uppercase; letter-spacing: 0.1em; font-size: max(10px, calc(var(--r) * 0.6875)); color: var(--muted); } .pz .s b { font-weight: 400; color: var(--text); }
+.pz .s.spe b { font-size: max(16px, calc(var(--r) * 1.125)); color: var(--ink); }
+.pz .s.up b { color: var(--ok); } .pz .s.down b { color: var(--low); }
+.pz .s .first { margin-left: calc(var(--r) * 0.2); padding: calc(var(--r) * 0.2) calc(var(--r) * 0.4); border-radius: calc(var(--r) * 0.2); font-size: max(10px, calc(var(--r) * 0.625)); letter-spacing: 0.1em; text-transform: uppercase; color: #1a1206; background: var(--amber); } .pz .hud.net .s .first { background: var(--net); color: #041216; } .pz .s .first.tie { background: none; color: var(--muted); border: 1px solid var(--hair); }
+.pz .plate .calc { font: max(10px, calc(var(--r) * 0.625))/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+/* The plates carry the item and Speed alone (the default): each has a line of its own and the room the other four
+   stats gave up, so after the name and the HP they are the easiest things on the plate to read. The ability and
+   the other stats are in the card. */
+.pz[data-stats=speed] .plate .stats .s:not(.spe), .pz[data-stats=speed] .plate .stats .br, .pz[data-stats=speed] .plate .kit .ab { display: none; }
+.pz[data-stats=speed] .plate .kit { font-size: max(15px, calc(var(--r) * 1.0625)); margin-top: calc(var(--r) * 0.6); }
+.pz[data-stats=speed] .plate .stats { margin-top: calc(var(--r) * 0.45); align-items: center; }
+.pz[data-stats=speed] .plate .s.spe i { font-size: max(11px, calc(var(--r) * 0.75)); } .pz[data-stats=speed] .plate .s.spe b { font-size: max(20px, calc(var(--r) * 1.375)); }
+.pz .card .sg { display: flex; align-items: baseline; flex-wrap: wrap; gap: calc(var(--r) * 0.45) calc(var(--r) * 0.8); margin-top: calc(var(--r) * 0.85); } .pz .card .sg .s.spe { flex-basis: 100%; } .pz .card .sg .s.spe b { font-size: max(16px, calc(var(--r) * 1.125)); }
+.pz .card .ty .how { color: var(--muted); font-size: max(11px, calc(var(--r) * 0.6875)); } .pz .card .kv .tf { color: var(--ink); }
+.pz .card .why { display: block; margin-top: calc(var(--r) * 0.35); font-size: max(11px, calc(var(--r) * 0.6875)); color: var(--muted); }
+.pz .card .kv .calc { margin-left: calc(var(--r) * 0.4); font: max(10px, calc(var(--r) * 0.5625))/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.pz .card .sg .calc { margin-left: calc(var(--r) * 0.4); font: max(10px, calc(var(--r) * 0.5625))/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.pz .plate .mods { display: flex; flex-wrap: wrap; gap: calc(var(--r) * 0.25); margin-top: calc(var(--r) * 0.4); min-height: 0; }
+.pz .pips { display: flex; gap: calc(var(--r) * 0.3); margin-top: calc(var(--r) * 0.9); align-items: center; }
+.pz .pip { width: calc(var(--r) * 2.25); height: calc(var(--r) * 2.25); position: relative; border-radius: 50%; background: rgba(244, 246, 250, 0.05); }
+.pz .pip .pic { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; }
+.pz .pip img { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; transform: translate(-50%, -50%) scale(calc(0.62 * var(--rs, 1))); }
+.pz .pip.out img { filter: grayscale(1) brightness(0.5); opacity: 0.55; }
+.pz .pip.out::after { content: ""; position: absolute; left: 15%; right: 15%; top: 50%; height: 1px; background: var(--muted); transform: rotate(-35deg); }
+.pz .pip.on { box-shadow: 0 0 0 1px var(--net); }
+.pz .pip.q { background: none; display: grid; place-items: center; } /* not seen yet: a ball of our own drawing (view.js BALL), no control */
+.pz .ball { display: block; height: 66%; aspect-ratio: 1; max-width: 100%; }
+.pz .pips .left { margin-left: calc(var(--r) * 0.5); white-space: nowrap; }
+
+/* ---------- one caption line; the whole history is a press away ---------- */
+.pz .caption { position: absolute; left: 0; right: var(--sheet, 0px); bottom: calc(var(--r) * 11.4); text-align: center; z-index: 6; pointer-events: none; transition: bottom 0.25s ease; }
+.pz .caption .main { font: 300 calc(var(--r) * 1.3)/1.3 var(--serif); letter-spacing: 0.02em; color: var(--text); opacity: 0.85; text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9); }
+.pz .caption .subl { margin-top: calc(var(--r) * 0.5); color: var(--amber); min-height: calc(var(--r) * 0.7); }
+.pz[data-phase=play] .caption { bottom: calc(var(--r) * 3.2); }
+.pz[data-phase=play] .caption .main { font-size: calc(var(--r) * 1.55); color: var(--ink); opacity: 1; }
+.pz .corner { position: absolute; bottom: calc(var(--r) * 7.6); z-index: 4; display: flex; gap: calc(var(--r) * 0.6); align-items: center; transition: opacity 0.2s ease, bottom 0.25s ease; }
+.pz .corner.l { left: calc(var(--r) * 1.75); } .pz .corner.r { right: calc(calc(var(--r) * 1.75) + var(--sheet, 0px)); }
+.pz[data-phase=play] .corner { bottom: calc(var(--r) * 1.4); } .pz[data-phase=play] .corner.l { bottom: calc(var(--r) * 1.4 + (var(--chip) - var(--r) * 0.6875) / 2); }
+/* while a turn plays: the turn, then Skip and how to hurry, at the left of the foot; the captions keep the middle */
+.pz .hint { position: absolute; left: calc(var(--r) * 7.5); bottom: calc(var(--r) * 1.4); z-index: 4; display: flex; flex-direction: row-reverse; align-items: center; gap: calc(var(--r) * 1); opacity: 0; pointer-events: none; transition: opacity 0.3s ease; white-space: nowrap; }
+.pz[data-phase=play] .hint { opacity: 1; pointer-events: auto; }
+.pz[data-hurry=on] .hint .lab { color: var(--amber); }
+
+/* ---------- the tray: four moves, then the bench ---------- */
+.pz .tray { position: absolute; left: 0; right: 0; bottom: 0; z-index: 7; padding: calc(var(--r) * 3) calc(var(--r) * 1.75) calc(var(--r) * 1.5); display: flex; gap: calc(var(--r) * 0.5); align-items: stretch;
+  background: linear-gradient(rgba(3, 5, 11, 0), rgba(3, 5, 11, 0.9) 42%, rgba(3, 5, 11, 0.97)); transition: transform 0.2s ease, opacity 0.2s ease; }
+.pz[data-phase=play] .tray, .pz[data-phase=over] .tray, .pz[data-phase=load] .tray { transform: translateY(100%); opacity: 0; pointer-events: none; }
+.pz[data-phase=sent] .tray { opacity: 0.45; pointer-events: none; }
+.pz .tray .moves { display: flex; gap: calc(var(--r) * 0.5); flex: 4.4 1 0; min-width: 0; }
+.pz .tray .bench { display: flex; gap: calc(var(--r) * 0.5); flex: 5.8 1 0; min-width: 0; }
+.pz .tray .say { flex: 2.4 1 0; display: flex; align-items: center; font: 300 calc(var(--r) * 1.3)/1.3 var(--serif); color: var(--ink); padding-left: calc(var(--r) * 0.4); }
+.pz .move { position: relative; flex: 1 1 0; min-width: 0; padding: calc(var(--r) * 0.8) calc(var(--r) * 0.9) calc(var(--r) * 0.75) calc(var(--r) * 1); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.45); background: rgba(13, 18, 29, 0.72); }
+.pz .move::before { content: ""; position: absolute; left: -1px; top: calc(var(--r) * 0.6); bottom: calc(var(--r) * 0.6); width: 2px; background: var(--t); border-radius: 2px; }
+.pz .move .n { display: block; font: 500 calc(var(--r) * 1.02)/1.2 var(--sans); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pz .move .d { display: flex; justify-content: space-between; margin-top: calc(var(--r) * 0.55); }
+.pz .move .k { position: absolute; right: calc(var(--r) * 0.5); top: calc(var(--r) * 0.5); font: calc(var(--r) * 0.625)/1 var(--mono); color: var(--muted); }
+.pz .move:hover:not(:disabled), .pz .move:focus-visible, .pz .move.chosen { border-color: rgba(255, 176, 96, 0.7); background: rgba(40, 28, 14, 0.78); }
+.pz .move:disabled { opacity: 0.38; }
+.pz .tip { position: absolute; left: -1px; bottom: calc(100% + calc(var(--r) * 0.5)); white-space: nowrap; padding: calc(var(--r) * 0.55) calc(var(--r) * 0.7); background: var(--card); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.375); font: calc(var(--r) * 0.75)/1.5 var(--mono); color: var(--muted); letter-spacing: 0.04em; z-index: 9; display: none; text-transform: none; max-width: calc(var(--r) * 30); white-space: normal; width: max-content; }
+.pz .tip b { color: var(--ink); font-weight: 400; }
+.pz:not([data-input=touch]) .move:hover .tip, .pz .move:focus-visible .tip, .pz .move.peek .tip { display: block; }
+/* how the move does against the Pokemon in front of it: the times, the words, against whom */
+.pz .tip .eff { display: block; margin-top: calc(var(--r) * 0.4); padding-top: calc(var(--r) * 0.4); border-top: 1px solid var(--hair); font-size: max(12px, calc(var(--r) * 0.75)); color: var(--text); }
+.pz .tip .eff b { display: inline-block; min-width: 2.1em; font-weight: 500; }
+.pz .tip .eff i { font-style: normal; color: var(--muted); margin-left: 0.6em; } .pz .tip .eff.even i { margin-left: 0; }
+.pz .tip .eff.high b, .pz .move .xm.high { color: var(--ok); } .pz .tip .eff.low b, .pz .move .xm.low { color: var(--low); } .pz .tip .eff.none, .pz .tip .eff.none b, .pz .move .xm.none { color: var(--muted); }
+.pz .move .xm { display: none; position: absolute; top: calc(var(--r) * -0.6); right: calc(var(--r) * 1.9); padding: calc(var(--r) * 0.16) calc(var(--r) * 0.4); background: var(--card); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.3); font: 500 max(12px, calc(var(--r) * 0.75))/1 var(--mono); letter-spacing: 0.02em; } /* a tab on the button's top edge: it stands on no word of the button */
+.pz[data-phone] .move .xm { display: block; right: calc(var(--r) * 0.4); } /* only where the screen is a phone's: there no pointer can be held over a move to read its card. At the corner: a phone's button has no key number there, and its name ends short of it */
+.pz .tray { -webkit-touch-callout: none; } .pz .move:disabled { pointer-events: none; }
+.pz .bench { position: relative; } .pz .bench .why { position: absolute; left: 0; bottom: calc(100% + var(--r) * 0.45); color: var(--low); white-space: nowrap; font-size: max(11px, calc(var(--r) * 0.6875)); } .pz .bench.maybe .why { color: var(--muted); }
+.pz .sep { width: 1px; background: var(--hair); margin: calc(var(--r) * 0.2) calc(var(--r) * 0.6); flex: none; }
+.pz .sw { position: relative; flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: calc(var(--r) * 0.2); padding: calc(var(--r) * 0.3) calc(var(--r) * 0.6) calc(var(--r) * 0.3) calc(var(--r) * 0.1); border: 1px solid var(--hair2); border-radius: calc(var(--r) * 0.45); }
+.pz .sw .spr { width: calc(var(--r) * 3); height: calc(var(--r) * 3.6); position: relative; flex: none; overflow: hidden; }
+.pz .sw .spr img { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; transform: translate(-50%, -50%); image-rendering: pixelated; }
+.pz .sw .t { flex: 1; min-width: 0; }
+.pz .sw .n { display: block; font-size: calc(var(--r) * 0.78); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: calc(var(--r) * 0.4); }
+.pz .sw .n.long { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.05; margin-bottom: calc(var(--r) * 0.3); } /* a forme's name (Deoxys-Defense) takes two lines, broken at its hyphen, and is not cut short */
+.pz .sw.out { flex: 0 0 calc(var(--r) * 4); padding-right: calc(var(--r) * 0.1); justify-content: center; } .pz .sw.out .spr { opacity: 0.4; } .pz .sw.out img { filter: grayscale(1); } .pz .sw.out .t { display: none; }
+.pz .sw:hover, .pz .sw:focus-visible, .pz .sw.chosen { border-color: rgba(255, 176, 96, 0.7); background: rgba(40, 28, 14, 0.78); }
+.pz .sw.cannot:not(.out) .spr, .pz .sw.cannot:not(.out) .t { opacity: 0.55; }
+.pz .sw > .card { position: absolute; right: -1px; bottom: calc(100% + calc(var(--r) * 0.6)); width: calc(var(--r) * 17.5); z-index: 9; box-shadow: 0 calc(var(--r) * 1) calc(var(--r) * 3) rgba(0, 0, 0, 0.6); display: none; cursor: default; }
+.pz:not([data-input=touch]) .sw:hover > .card, .pz .sw:focus-visible > .card, .pz .sw.open > .card { display: block; }
+.pz .sw.open { border-color: rgba(255, 176, 96, 0.7); background: rgba(40, 28, 14, 0.78); }
+/* by touch the card holds the switch */
+.pz .card .go { display: none; } .pz[data-input=touch] .sw > .card .go { display: flex; align-items: center; justify-content: center; min-height: var(--chip); margin-top: calc(var(--r) * 0.8); border-radius: calc(var(--r) * 0.375); background: var(--amber); color: #1a1206; font: 500 calc(var(--r) * 0.875)/1 var(--sans); }
+.pz[data-input=touch] .sw > .card .go.no { background: none; border: 1px solid var(--hair); color: var(--muted); font-weight: 400; }
+.pz .toast { position: absolute; left: 50%; bottom: calc(var(--r) * 8.2); transform: translateX(-50%); z-index: 8; padding: calc(var(--r) * 0.6) calc(var(--r) * 0.9); background: #1c1210; border: 1px solid rgba(238, 127, 110, 0.6); border-radius: calc(var(--r) * 0.375); color: var(--ink); font-size: calc(var(--r) * 0.875); opacity: 0; transition: opacity 0.2s ease; pointer-events: none; white-space: nowrap; }
+.pz .toast.on { opacity: 1; }
+.pz .toast.calm { background: var(--card); border-color: var(--hair); color: var(--text); }
+
+/* ---------- a Pokemon's card ---------- */
+.pz .card { background: var(--card); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.5); padding: calc(var(--r) * 0.9) calc(var(--r) * 1) calc(var(--r) * 0.8); text-align: left; display: block; }
+.pz .card .hd { display: flex; align-items: center; gap: calc(var(--r) * 0.6); }
+.pz .card .hd img { width: 64px; height: 64px; margin: -8px 0 -4px -8px; image-rendering: pixelated; flex: none; }
+.pz .card .nm { font: 300 calc(var(--r) * 1.3)/1.1 var(--serif); letter-spacing: 0.04em; color: var(--ink); white-space: nowrap; }
+.pz .card .ty { display: flex; gap: calc(var(--r) * 0.6); margin-top: calc(var(--r) * 0.35); }
+.pz .card .tag { margin-left: auto; align-self: flex-start; white-space: nowrap; } .pz .card .ty { flex-wrap: wrap; row-gap: calc(var(--r) * 0.2); } .pz .card .ty > span { white-space: nowrap; } .pz .card .hd > span:not(.tag) { min-width: 0; } /* two long types go onto two lines before they push the tag off the card */
+.pz .card .hpl { display: flex; justify-content: space-between; margin: calc(var(--r) * 0.7) 0 calc(var(--r) * 0.35); font: calc(var(--r) * 0.75)/1 var(--mono); color: var(--muted); } .pz .card .hpl b { color: var(--ink); font-weight: 400; }
+.pz .card .kv { display: grid; grid-template-columns: auto 1fr; gap: calc(var(--r) * 0.3) calc(var(--r) * 0.8); margin: calc(var(--r) * 0.75) 0; font-size: calc(var(--r) * 0.8125); color: var(--text); align-items: baseline; }
+.pz .card .mv { display: grid; grid-template-columns: auto 1fr auto; gap: calc(var(--r) * 0.55); align-items: center; padding: calc(var(--r) * 0.38) 0; border-top: 1px solid var(--hair2); font-size: calc(var(--r) * 0.875); color: var(--ink); }
+.pz .card .mv .lab { letter-spacing: 0.04em; }
+.pz .card .none { padding: calc(var(--r) * 0.38) 0; border-top: 1px solid var(--hair2); font-size: calc(var(--r) * 0.8125); color: var(--muted); }
+.pz .card.out { background: #090c13; } .pz .card.out > * { opacity: 0.42; } .pz .card.out img { filter: grayscale(1); }
+.pz .card.in { border-color: rgba(255, 176, 96, 0.6); }
+.pz .hud > .card { pointer-events: none; position: absolute; left: -1px; top: calc(100% + calc(var(--r) * 0.6)); width: calc(var(--r) * 17.5); z-index: 9; box-shadow: 0 calc(var(--r) * 1) calc(var(--r) * 3) rgba(0, 0, 0, 0.6); display: none; }
+.pz .hud.you > .card { top: auto; bottom: calc(100% + calc(var(--r) * 0.6)); }
+
+/* ---------- the history: a sheet at the right; the scene and the tray stay ---------- */
+.pz .sheet { position: absolute; z-index: 6; right: 0; top: calc(var(--r) * 4); bottom: calc(var(--r) * 7.4); width: calc(var(--r) * 28); display: flex; flex-direction: column; background: rgba(7, 10, 17, 0.97); border: 1px solid var(--hair); border-right: 0; transform: translateX(100%); visibility: hidden; transition: transform 0.25s ease, bottom 0.25s ease, visibility 0s 0.25s; }
+.pz[data-sheet=open] .sheet { transform: none; visibility: visible; transition: transform 0.25s ease, bottom 0.25s ease; }
+.pz[data-phase=play] .sheet, .pz[data-phase=over] .sheet { bottom: 0; } .pz[data-phase=over] .sheet { z-index: 8; }
+.pz .hist-h { display: flex; align-items: center; gap: calc(var(--r) * 0.9); padding: calc(var(--r) * 1) calc(var(--r) * 1.25) calc(var(--r) * 0.9); border-bottom: 1px solid var(--hair); }
+.pz .hist-h .t { font: 300 calc(var(--r) * 1.3)/1 var(--serif); letter-spacing: 0.05em; color: var(--ink); margin-right: auto; }
+.pz .seg { display: inline-flex; } .pz .seg .chip + .chip { margin-left: -1px; } .pz .seg .chip:first-child { border-radius: calc(var(--r) * 0.45) 0 0 calc(var(--r) * 0.45); } .pz .seg .chip:last-child { border-radius: 0 calc(var(--r) * 0.45) calc(var(--r) * 0.45) 0; } .pz .seg .chip.on { position: relative; }
+.pz .hist { flex: 1; min-height: 0; overflow-y: auto; padding: 0 calc(var(--r) * 0.4) calc(var(--r) * 0.8) calc(var(--r) * 1.25); scrollbar-width: thin; scrollbar-color: rgba(244, 246, 250, 0.22) transparent; user-select: text; -webkit-user-select: text; }
+.pz .hist .turn { display: flex; align-items: center; gap: calc(var(--r) * 0.75); margin: calc(var(--r) * 1) 0 calc(var(--r) * 0.35); } .pz .hist .turn::after { content: ""; flex: 1; height: 1px; background: var(--hair); margin-right: calc(var(--r) * 0.9); }
+.pz .hist .turn.now { color: var(--amber); }
+.pz .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: calc(var(--r) * 0.75); align-items: baseline; padding: calc(var(--r) * 0.22) calc(var(--r) * 0.9) calc(var(--r) * 0.22) calc(var(--r) * 0.6); border-left: 2px solid var(--c, transparent); font-size: calc(var(--r) * 0.8125); line-height: 1.35; color: var(--text); }
+.pz .row.you { --c: rgba(255, 176, 96, 0.8); } .pz .row.net { --c: rgba(111, 183, 201, 0.8); }
+.pz .row b { font-weight: 500; color: var(--ink); }
+.pz .row.sub { color: var(--muted); padding-top: calc(var(--r) * 0.05); padding-bottom: calc(var(--r) * 0.05); }
+.pz .row .num { font: calc(var(--r) * 0.75)/1.3 var(--mono); white-space: nowrap; color: var(--muted); text-align: right; }
+.pz .row .num i { font-style: normal; color: var(--low); margin: 0 calc(var(--r) * 0.5); } .pz .row .num i.up { color: var(--ok); } .pz .row .num em { font-style: normal; color: var(--ink); display: inline-block; min-width: calc(var(--r) * 3.6); }
+.pz .row .num.you .whose, .pz .row .num.you em { color: var(--you); } .pz .row .num.net .whose, .pz .row .num.net em { color: var(--net); }
+.pz .row .tags { color: var(--amber); font: calc(var(--r) * 0.625)/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; margin-left: calc(var(--r) * 0.5); }
+.pz .hist.hits .row:not(.hit), .pz .hist.hits .turn.empty { display: none; }
+.pz .hist:not(.hits) .row .tags { display: none; }
+/* with the sheet open the two Pokemon and their plates move over; the ground runs on under it */
+.pz[data-sheet=open] .hud.you { top: 64%; width: calc(var(--r) * 14); }
+
+/* ---------- the whole team ---------- */
+.pz .shade { position: absolute; inset: 0; z-index: 8; background: rgba(3, 5, 11, 0.8); }
+.pz .teamp { position: absolute; z-index: 9; left: 50%; top: calc(var(--r) * 5); transform: translateX(-50%); width: calc(var(--r) * 62); max-width: calc(100% - calc(var(--r) * 3)); }
+.pz .teamp .hh { display: flex; align-items: center; gap: calc(var(--r) * 1); margin-bottom: calc(var(--r) * 0.9); } .pz .teamp .hh .t { font: 300 calc(var(--r) * 1.3)/1 var(--serif); letter-spacing: 0.05em; color: var(--ink); margin-right: auto; }
+.pz .teamp .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--r) * 0.75); }
+.pz .teamp button.card:not(:disabled):hover, .pz .teamp button.card:focus-visible { border-color: rgba(255, 176, 96, 0.7); background: #15120f; }
+
+/* ---------- a turn playing: the bar goes quiet; on a knockout the letterbox closes ---------- */
+.pz[data-phase=play] .top .quiet, .pz[data-phase=sent] .top .quiet { opacity: 0.35; }
+.pz[data-cine=on] .top .quiet, .pz[data-cine=on] .weather, .pz[data-cine=on] .corner, .pz[data-cine=on] .hint, .pz[data-cine=on] .pips { opacity: 0; }
+.pz[data-cine=on] .caption { bottom: calc(var(--r) * 2.6); z-index: 7; }
+.pz[data-phase=over] .hud, .pz[data-phase=over] .weather, .pz[data-phase=over] .corner, .pz[data-phase=over] .caption, .pz[data-phase=over] .hint, .pz[data-phase=load] .hud, .pz[data-phase=load] .corner, .pz[data-phase=load] .weather { opacity: 0; pointer-events: none; }
+.pz[data-phase=over] .world { filter: brightness(0.55) saturate(0.7); transition: filter 0.6s ease; }
+/* However the battle ended (a knockout, a forfeit, a tie), the two Pokémon that still stand go with the place, and
+   quickly; the end frame comes in after them, so its words are never over a scene that can still be read. */
+.pz[data-phase=over] .slot, .pz[data-phase=over] .pad { opacity: 0; transition: opacity 0.25s ease; }
+.pz .over { animation: pz-over-in 0.4s ease 0.2s both; }
+@keyframes pz-over-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pz .over { animation: none; } }
+.pz[data-phase=over] { --horizon: 62%; }
+.pz[data-phase=load] .caption { bottom: 46%; }
+
+/* ---------- the end: the scene dims; the chart takes the middle ---------- */
+.pz .over { position: absolute; left: 50%; top: calc(var(--r) * 4.6); bottom: calc(var(--r) * 1.6); transform: translateX(-50%); width: min(calc(var(--r) * 66), 84%); z-index: 6; display: flex; flex-direction: column; }
+.pz .over .head { display: flex; align-items: flex-end; justify-content: space-between; gap: calc(var(--r) * 2); margin-bottom: calc(var(--r) * 1.1); }
+.pz .over h1 { margin: calc(var(--r) * 0.6) 0 0; font: 300 calc(var(--r) * 3)/1.05 var(--serif); letter-spacing: 0.03em; color: var(--ink); }
+.pz .over p.sub { color: var(--muted); margin: calc(var(--r) * 0.6) 0 0; font-size: calc(var(--r) * 0.95); }
+.pz .final { display: grid; grid-template-columns: auto auto; gap: calc(var(--r) * 0.35) calc(var(--r) * 0.9); align-items: center; }
+.pz .final .rowf { display: flex; gap: calc(var(--r) * 0.1); }
+.pz .final .m { width: 64px; height: 64px; position: relative; display: flex; align-items: center; justify-content: center; } .pz .final .m img { width: 64px; height: 64px; display: block; image-rendering: pixelated; }
+.pz .final .m.out img { filter: grayscale(1) brightness(0.7); opacity: 0.6; }
+.pz .final .m.q .ball { height: calc(var(--r) * 1.5); opacity: 0.8; }
+.pz .over .big { flex: 1; min-height: calc(var(--r) * 6); margin-top: calc(var(--r) * 0.4); }
+.pz .over .nochart { flex: 1; color: var(--muted); font-size: calc(var(--r) * 0.95); padding-top: calc(var(--r) * 1); }
+.pz .tp { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(var(--r) * 0.6); margin-top: calc(var(--r) * 0.8); }
+.pz .tp .k i { font: normal calc(var(--r) * 0.625)/calc(var(--r) * 1.05) var(--mono); width: calc(var(--r) * 1.1); height: calc(var(--r) * 1.1); border: 1px solid rgba(244, 246, 250, 0.7); border-radius: 50%; text-align: center; color: var(--ink); flex: none; }
+.pz .tp .k b { margin-left: auto; font: 300 calc(var(--r) * 1.3)/1 var(--serif); }
+.pz .tp .up { color: var(--amber); } .pz .tp .dn { color: var(--net); }
+/* one turn of the finished battle, under the chart: press a mark, a turning point, or the arrows */
+.pz .over .big svg .pick { cursor: pointer; } .pz .over .big svg .pick:hover { fill: rgba(244, 246, 250, 0.06); }
+.pz .tp button { display: block; text-align: left; padding: calc(var(--r) * 0.55) calc(var(--r) * 0.7) calc(var(--r) * 0.6); border: 1px solid var(--hair2); border-radius: calc(var(--r) * 0.45); min-width: 0; }
+.pz .tp button:hover, .pz .tp button.on { border-color: rgba(244, 246, 250, 0.5); background: rgba(244, 246, 250, 0.05); }
+.pz .tp .k { display: flex; align-items: center; gap: calc(var(--r) * 0.5); margin-bottom: calc(var(--r) * 0.35); }
+.pz .tp .p { display: block; font-size: calc(var(--r) * 0.8125); line-height: 1.25; min-height: 2.5em; color: var(--text); overflow-wrap: anywhere; } /* two lines: no name is cut short */
+.pz .detail { margin-top: calc(var(--r) * 0.9); padding-top: calc(var(--r) * 0.8); border-top: 1px solid var(--hair); height: calc(var(--r) * 14.5); flex: none; display: flex; flex-direction: column; min-height: 0; }
+.pz .detail .dh { display: flex; align-items: center; gap: calc(var(--r) * 1); height: calc(var(--r) * 1.7); margin-bottom: calc(var(--r) * 0.5); } /* the arrows are taller than the row and overhang it */
+.pz .detail .dh .t { font: 300 calc(var(--r) * 1.3)/1 var(--serif); letter-spacing: 0.05em; color: var(--ink); }
+.pz .detail .dh .grow { flex: 1; }
+.pz .detail .dh .chip { padding: 0; font-size: calc(var(--r) * 0.9); }
+.pz .detail .cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(var(--r) * 2); }
+.pz .detail.wide .cols { grid-template-columns: minmax(0, 1fr); }
+.pz .detail .lines { overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: rgba(244, 246, 250, 0.22) transparent; user-select: text; -webkit-user-select: text; }
+.pz .detail.wide .lines { columns: 2; column-gap: calc(var(--r) * 2.5); } .pz .detail.wide .lines .row { break-inside: avoid; }
+.pz .detail .think { overflow: hidden; min-height: 0; padding-left: calc(var(--r) * 2); border-left: 1px solid var(--hair); }
+.pz .detail .think > .lab { margin-bottom: calc(var(--r) * 0.55); }
+.pz .opts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 calc(var(--r) * 1.6); }
+.pz .opt { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--r) * 3.2) calc(var(--r) * 2.2); gap: calc(var(--r) * 0.6); align-items: center; height: calc(var(--r) * 1.4); font-size: calc(var(--r) * 0.8125); color: var(--muted); white-space: nowrap; }
+.pz .opt > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.pz .opt .b { display: block; } .pz .opt u { display: block; height: calc(var(--r) * 0.35); border-radius: calc(var(--r) * 1); background: rgba(111, 183, 201, 0.35); text-decoration: none; }
+.pz .opt b { text-align: right; font: calc(var(--r) * 0.75) var(--mono); font-weight: 400; }
+.pz .detail.three .cols { grid-template-columns: minmax(0, 0.82fr) minmax(0, 1fr) minmax(0, 1fr); gap: calc(var(--r) * 1.3); } .pz .detail.three .think { padding-left: calc(var(--r) * 1.3); } .pz .detail.three .opts { gap: 0 calc(var(--r) * 1); }
+.pz .detail.three .opt { grid-template-columns: minmax(0, 1fr) calc(var(--r) * 1.8) calc(var(--r) * 2.1); gap: calc(var(--r) * 0.4); } .pz .detail.three .cols { grid-template-columns: minmax(0, 0.78fr) minmax(0, 1fr) minmax(0, 1fr); }
+.pz .detail .opt { height: auto; min-height: calc(var(--r) * 1.4); white-space: normal; } .pz .detail .opt > span:first-child { overflow: visible; text-overflow: clip; line-height: 1.2; overflow-wrap: normal; } /* a move's long name goes onto two lines between its words; none is cut short or split inside a word */
+.pz .detail .nb { white-space: nowrap; } /* a switch's arrow and name, and a name with its figure, are one piece */
+/* Beside the open panel the end frame is narrower: each block's options stand in ONE column, so that the longest
+   name ("→ Deoxys-Defense") is whole, and the breakdown is taller to hold nine of them (the chart gives the room). */
+.pz[data-sheet=open] .detail:not(.wide) { height: calc(var(--r) * 22); } .pz[data-sheet=open] .detail:not(.wide) .opts { grid-template-columns: minmax(0, 1fr); }
+.pz[data-sheet=open] .detail.three .cols { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); } .pz[data-sheet=open] .detail .then { line-height: 1.35; margin-top: calc(var(--r) * 0.4); } /* one column of options needs less width: the turn's lines take it, and read as lines */
+.pz .opt.y > span:first-child, .pz .detail .then .y { color: var(--amber); } .pz .lab.you { color: var(--amber); margin-left: calc(var(--r) * 0.3); } .pz .opt .yu { font-style: normal; margin-right: calc(var(--r) * 0.25); }
+.pz .detail .think > .lab2 { display: flex; justify-content: space-between; align-items: flex-end; gap: calc(var(--r) * 0.8); } .pz .detail .think > .lab2 .you { white-space: nowrap; flex: none; } /* a heading too long for its column takes two lines; none is cut */
+.pz .detail .think > .lab { line-height: 1.35; overflow-wrap: normal; } .pz .detail .lab2 .you { color: var(--amber); }
+.pz .over.both { width: min(calc(var(--r) * 78), 92%); } /* his options beside the bot's: three columns want the room */
+.pz .over-h { display: flex; justify-content: space-between; align-items: baseline; gap: calc(var(--r) * 2); } .pz .over-h .agree { color: var(--text); } .pz .over-h .agree b { font-weight: 400; color: var(--ink); }
+.pz .opt.c { color: var(--ink); } .pz .opt.c u { background: var(--net); } .pz .opt.c b { color: var(--net); }
+.pz .opt.x > span:first-child { text-decoration: line-through; }
+.pz .detail .then { margin: calc(var(--r) * 0.55) 0 0; font-size: calc(var(--r) * 0.8125); line-height: 1.5; color: var(--muted); } .pz .detail .then .lab { margin-right: calc(var(--r) * 0.5); } .pz .detail .then .c { color: var(--ink); }
+.pz .detail .row .tags { display: none; }
+.pz .detail .none { margin: calc(var(--r) * 0.2) 0; color: var(--muted); font-size: calc(var(--r) * 0.875); }
+/* What the screen says when the battle cannot go on (a connection that went): the engine's sentence and one button.
+   It lies over the scene, so it has a back of its own: the sentence was white on whatever the place was. */
+.pz .msg { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); z-index: 9; text-align: center; box-sizing: border-box; width: max-content; max-width: min(calc(var(--r) * 38.4), calc(100% - var(--r) * 2)); /* 38.4r: what 34r of words and the padding came to before */ padding: calc(var(--r) * 1.6) calc(var(--r) * 2.2) calc(var(--r) * 1.7); background: rgba(7, 10, 17, 0.96); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.5); box-shadow: 0 calc(var(--r) * 1) calc(var(--r) * 3) rgba(0, 0, 0, 0.55); }
+.pz .msg p { font: 300 calc(var(--r) * 1.4)/1.4 var(--serif); color: var(--ink); margin: 0 0 calc(var(--r) * 1.2); overflow-wrap: anywhere; } /* any message stays inside its box: a word too long for a line (an address) breaks anywhere */
+.pz:not([data-phone]) .msg { left: calc(50% - var(--sheet, 0px) / 2); max-width: min(calc(var(--r) * 38.4), calc(100% - var(--sheet, 0px) - var(--r) * 2)); } /* beside the open panel it stands in the middle of the free scene, not across the panel's edge */
+.pz .msg .why { font: calc(var(--r) * 0.8)/1.5 var(--mono); color: var(--muted); margin-top: calc(var(--r) * -0.5); } /* what the engine itself said, small, under the screen's sentence */
+.pz .namewhy { color: var(--low); font-size: calc(var(--r) * 0.8125); white-space: nowrap; }
+
+/* ---------- the first screen: the place, his six in a row on the ground, one button ---------- */
+/* (`.pz > .first`: the first screen's own box. A plate's "faster" mark is a span of the same class further in, and must not be caught.) */
+.pz > .first { position: absolute; inset: 0; z-index: 4; pointer-events: none; display: none; }
+.pz[data-phase=first] > .first { display: block; }
+.pz[data-phase=first] .hud, .pz[data-phase=first] .corner, .pz[data-phase=first] .weather, .pz[data-phase=first] .hint, .pz[data-phase=first] .caption, .pz[data-phase=first] .chance, .pz[data-phase=first] .seat,
+.pz[data-phase=first] .slot, .pz[data-phase=first] .pad, .pz[data-phase=first] .world > .shadow, .pz[data-phase=first] .seed, .pz[data-phase=first] .hold, .pz[data-phase=first] .panes, .pz[data-phase=first] .spikes { display: none; }
+.pz[data-phase=first] .tray { transform: translateY(100%); opacity: 0; pointer-events: none; }
+.pz[data-phase=first] .sheet { bottom: 0; z-index: 8; }
+.pz .first .fh, .pz .fm > .nm, .pz .fm > .lab, .pz .first .vs { background: rgba(7, 10, 17, 0.78); border-radius: calc(var(--r) * 0.3); } /* words over the place stand on a back, as the plates do */
+.pz .first .fh { position: absolute; left: calc(50% * var(--free, 1)); top: calc(var(--r) * 5.4); transform: translateX(-50%); white-space: nowrap; padding: calc(var(--r) * 0.4) calc(var(--r) * 0.7); color: var(--text); }
+.pz[data-modal=open] .first .fh { visibility: hidden; } /* a panel stands where the label is */
+.pz .fm { position: absolute; width: var(--slot); pointer-events: auto; text-align: center; touch-action: manipulation; }
+.pz .fm > img { position: absolute; image-rendering: pixelated; height: auto; max-width: none; pointer-events: none; }
+.pz .fm > .sh { position: absolute; transform: translate(-50%, -50%); border-radius: 50%; background: rgba(6, 10, 12, 0.3); }
+.pz[data-hour=night] .fm > .sh { background: rgba(0, 0, 0, 0.5); }
+.pz .fm > .nm { position: absolute; left: 50%; bottom: calc(var(--r) * 1.5); transform: translateX(-50%); white-space: nowrap; padding: calc(var(--r) * 0.22) calc(var(--r) * 0.6); font: 300 calc(var(--r) * 1.15)/1.1 var(--serif); letter-spacing: 0.03em; color: var(--ink); }
+.pz .fm > .lab { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); white-space: nowrap; padding: calc(var(--r) * 0.25) calc(var(--r) * 0.5); color: var(--text); font-size: max(11px, calc(var(--r) * 0.6875)); }
+.pz .fm > .lead { position: absolute; left: 50%; bottom: calc(var(--r) * 3.35); transform: translateX(-50%); padding: calc(var(--r) * 0.2) calc(var(--r) * 0.45); border-radius: calc(var(--r) * 0.2); background: var(--amber); color: #1a1206; font-size: max(10px, calc(var(--r) * 0.625)); }
+.pz .fm:hover > .nm, .pz .fm:focus-visible > .nm, .pz .fm.open > .nm { color: var(--amber); }
+.pz .fm:focus-visible { outline: none; } .pz .fm:focus-visible > .nm { box-shadow: 0 0 0 1px rgba(255, 176, 96, 0.7); }
+.pz .fm > .card { display: none; position: absolute; left: 50%; bottom: var(--up); transform: translateX(-50%); width: calc(var(--r) * 17); z-index: 5; text-align: left; box-shadow: 0 calc(var(--r) * 0.5) calc(var(--r) * 2) rgba(0, 0, 0, 0.6); }
+.pz .fm:hover > .card, .pz .fm:focus-visible > .card, .pz .fm.open > .card { display: block; }
+.pz .first .go { position: absolute; left: calc(50% * var(--free, 1)); bottom: calc(var(--r) * 2); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: calc(var(--r) * 0.7); pointer-events: auto; }
+.pz .first .go .btn.primary { justify-content: center; min-width: calc(var(--r) * 15); padding: calc(var(--r) * 0.95) calc(var(--r) * 2.4); font-size: calc(var(--r) * 1.15); letter-spacing: 0.02em; }
+.pz .first .go .btn.primary:disabled { opacity: 0.45; }
+.pz .first .vs { padding: calc(var(--r) * 0.3) calc(var(--r) * 0.6); color: var(--text); }
+/* a model coming down: a strip above the button; his team can be read meanwhile */
+.pz .first .dlbox { position: absolute; left: calc(50% * var(--free, 1)); bottom: calc(var(--r) * 8.4); transform: translateX(-50%); pointer-events: auto; }
+.pz .dl { display: flex; align-items: center; gap: calc(var(--r) * 1); padding: calc(var(--r) * 0.6) calc(var(--r) * 0.7) calc(var(--r) * 0.6) calc(var(--r) * 1.1); background: rgba(7, 10, 17, 0.94); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.5); white-space: nowrap; font: calc(var(--r) * 0.875)/1 var(--sans); color: var(--text); }
+.pz .dl .nm { color: var(--ink); } .pz .dl .n { font: calc(var(--r) * 0.8125)/1 var(--mono); color: var(--text); min-width: calc(var(--r) * 8.5); } .pz .dl .n b { color: var(--ink); font-weight: 500; }
+.pz .pb { display: inline-block; width: calc(var(--r) * 14); height: calc(var(--r) * 0.4); border-radius: calc(var(--r) * 0.2); background: var(--hair); overflow: hidden; } .pz .pb i { display: block; height: 100%; background: var(--amber); }
+.pz .dl.failed .nm { color: var(--low); }
+/* the model's panels: an offer, or the list */
+.pz .modal { position: absolute; inset: 0; z-index: 10; display: none; } .pz[data-modal=open] .modal { display: block; }
+.pz .modal .shade { position: absolute; inset: 0; background: rgba(3, 5, 11, 0.6); } .pz .modal .shade.soft { background: rgba(3, 5, 11, 0.3); }
+.pz .offer, .pz .models { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.6); box-shadow: 0 calc(var(--r) * 1) calc(var(--r) * 4) rgba(0, 0, 0, 0.7); z-index: 9; }
+/* an offer stands in the sky, above his six, and the veil behind it is thin: all six stay readable under it */
+.pz .offer { top: calc(var(--r) * 5); transform: translateX(-50%); width: max(calc(var(--r) * 46), 730px); /* wide enough for the four facts on ONE row at every size (a score that is measured is the longest of them): a second row would stand the panel over his six */ max-width: calc(100% - var(--r) * 2); gap: calc(var(--r) * 0.7); padding: calc(var(--r) * 1.9) calc(var(--r) * 2.1) calc(var(--r) * 1.7); }
+.pz .offer .t, .pz .ml .t { font: 300 calc(var(--r) * 2.1)/1.05 var(--serif); letter-spacing: 0.03em; color: var(--ink); }
+.pz .offer .kept { margin: 0; font: calc(var(--r) * 0.875)/1.5 var(--sans); color: var(--muted); }
+.pz .offer .hd { display: flex; align-items: baseline; flex-wrap: wrap; gap: calc(var(--r) * 0.8); }
+/* a model is told by its facts: a figure and, under it, what it is */
+.pz .facts4 { display: flex; flex-wrap: wrap; gap: calc(var(--r) * 0.9) calc(var(--r) * 1.7); margin: calc(var(--r) * 0.5) 0 calc(var(--r) * 0.3); }
+.pz .facts4 .f { display: flex; flex-direction: column; gap: calc(var(--r) * 0.4); } .pz .facts4 .f b { font: 300 calc(var(--r) * 1.55)/1 var(--serif); letter-spacing: 0.02em; color: var(--ink); white-space: nowrap; }
+.pz .facts4 .f.dim b { font: calc(var(--r) * 0.9375)/1.65 var(--sans); color: var(--muted); } .pz .facts4 .f .lab { color: var(--text); font-size: max(11px, calc(var(--r) * 0.6875)); white-space: nowrap; }
+.pz .offer .ckl, .pz .ml .ckl { color: var(--net); text-transform: none; letter-spacing: 0.04em; font-size: max(11px, calc(var(--r) * 0.75)); } /* a checkpoint's title is said as its list writes it ("Gen 3 · Apr 2026 · 10M"), not in a label's capitals, and never under 11 px */
+.pz .offer .hd .pub { margin-left: auto; align-self: baseline; } /* on the offer it ends the name's own row: a line of its own would stand the panel over his six */
+.pz .offer .pub, .pz .ml .pub { display: block; width: fit-content; max-width: 100%; align-self: flex-start; font: max(12px, calc(var(--r) * 0.78))/1.3 var(--mono); letter-spacing: 0.02em; color: var(--text); text-decoration: none; overflow-wrap: anywhere; } /* a checkpoint's full public name, said once, on its model's panel */
+.pz .offer a.pub, .pz .ml a.pub { border-bottom: 1px dotted var(--muted); } .pz .offer a.pub:hover, .pz .ml a.pub:hover, .pz .offer a.pub:focus-visible, .pz .ml a.pub:focus-visible { color: var(--ink); border-bottom-color: var(--ink); }
+.pz .offer .acts { display: flex; flex-wrap: wrap; gap: calc(var(--r) * 0.7); margin-top: calc(var(--r) * 0.7); }
+.pz .lab.eg { align-self: flex-start; padding: calc(var(--r) * 0.25) calc(var(--r) * 0.5); border: 1px dashed rgba(255, 176, 96, 0.8); border-radius: calc(var(--r) * 0.25); color: var(--amber); }
+.pz .models { width: calc(var(--r) * 42); max-width: calc(100% - var(--r) * 2); max-height: calc(100% - var(--r) * 6); overflow: auto; padding: calc(var(--r) * 1.3) calc(var(--r) * 1.8) calc(var(--r) * 1.3); }
+.pz .models .hh { display: flex; align-items: center; margin-bottom: calc(var(--r) * 0.9); } .pz .models .hh .t { font: 300 calc(var(--r) * 1.3)/1 var(--serif); letter-spacing: 0.05em; color: var(--ink); margin-right: auto; }
+.pz .ml { display: grid; gap: calc(var(--r) * 0.5); padding: calc(var(--r) * 1.1) 0 calc(var(--r) * 1.1) calc(var(--r) * 1.1); border-top: 1px solid var(--hair); border-left: 2px solid transparent; }
+.pz .ml.on { border-left-color: var(--amber); }
+.pz .ml .t { font-size: calc(var(--r) * 1.5); } .pz .ml .hd { display: flex; align-items: baseline; flex-wrap: wrap; gap: calc(var(--r) * 0.8); } .pz .ml .facts4 .f b { font-size: calc(var(--r) * 1.3); } .pz .ml .facts4 .f.dim b { font-size: calc(var(--r) * 0.875); } .pz .ml .mst { margin-left: auto; color: var(--text); } .pz .ml .mst.kept { color: var(--ok); } .pz .ml .mst.newer { color: var(--amber); }
+.pz .ml .acts { display: flex; align-items: center; justify-content: flex-end; gap: calc(var(--r) * 0.6); } .pz .ml .using { color: var(--amber); padding: 0 calc(var(--r) * 0.6); }
+.pz .fine { margin: calc(var(--r) * 0.5) 0 0; font: calc(var(--r) * 0.78)/1.5 var(--sans); color: var(--muted); }
+.pz [data-el=modelBtn] .ck { color: var(--net); margin-left: calc(var(--r) * 0.4); } .pz [data-el=modelBtn].alone .ck { margin-left: 0; }
+
+/* ---------- the leaderboard: a sheet in the history's place, at any time ---------- */
+.pz[data-sheetkind=board] .sheet:not(.board), .pz:not([data-sheetkind=board]) .sheet.board { display: none; }
+.pz .bd { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; gap: calc(var(--r) * 0.6); padding: calc(var(--r) * 1) calc(var(--r) * 1.25) calc(var(--r) * 1.2); outline: none; }
+.pz .bd .lines { display: flex; flex-direction: column; gap: calc(var(--r) * 0.35); margin-bottom: calc(var(--r) * 0.3); }
+.pz .bd .lines .chip { flex-direction: column; align-items: flex-start; justify-content: center; gap: calc(var(--r) * 0.3); padding: calc(var(--r) * 0.5) calc(var(--r) * 0.8); text-transform: none; letter-spacing: 0; white-space: normal; text-align: left; }
+.pz .bd .lines .ln { font: 300 calc(var(--r) * 1.05)/1 var(--serif); letter-spacing: 0.03em; color: var(--ink); } .pz .bd .lines .lf { font: max(11px, calc(var(--r) * 0.72))/1.25 var(--mono); color: var(--text); }
+.pz .bd .none { color: var(--muted); font: calc(var(--r) * 0.9)/1.4 var(--sans); }
+.pz .bd .sum { display: flex; align-items: center; gap: calc(var(--r) * 0.9); } .pz .bd .sum > b { font: 300 calc(var(--r) * 2.7)/1 var(--serif); color: var(--net); }
+.pz .bd .sum .big { display: block; font: calc(var(--r) * 0.9375)/1.3 var(--sans); color: var(--ink); } .pz .bd .sum .seg { margin-left: auto; }
+.pz .bd .sum .ag { display: block; font: calc(var(--r) * 0.9375)/1.3 var(--sans); color: var(--text); } .pz .bd .sum .ag b { color: var(--ink); font-weight: 500; } .pz .bd .sum .ag b { white-space: nowrap; } /* a checkpoint's title is never broken: where the line is too short for it, it goes whole onto the next */ /* which checkpoint the games were against: read with the figure */
+.pz .bd .ct { display: flex; align-items: center; gap: calc(var(--r) * 0.5); margin-top: calc(var(--r) * 0.7); color: var(--text); font-size: max(11px, calc(var(--r) * 0.6875)); } .pz .bd .ct b { color: var(--net); font-weight: 500; letter-spacing: 0.04em; }
+.pz .bd .ct .key { margin-left: auto; display: inline-flex; align-items: center; gap: calc(var(--r) * 0.35); } .pz .bd .ct .key .g { width: calc(var(--r) * 0.6); height: calc(var(--r) * 0.6); margin-left: calc(var(--r) * 0.4); }
+.pz .bd .chart svg { display: block; width: 100%; height: auto; }
+.pz .bd .chart .grid { stroke: var(--hair); } .pz .bd .chart .half { stroke: var(--dim); stroke-dasharray: 3 4; } .pz .bd .chart .ax { fill: var(--muted); font: 12.5px var(--mono); }
+.pz .bd .chart .band { fill: rgba(111, 183, 201, 0.17); } .pz .bd .chart .rate { fill: none; stroke: var(--net); stroke-width: 2; stroke-linejoin: round; } .pz .bd .chart .few { fill: none; stroke: var(--net); stroke-width: 1.5; stroke-dasharray: 2 4; }
+.pz .bd .chart .now { fill: var(--net); } .pz .bd .chart .ck { stroke: var(--amber); stroke-dasharray: 2 3; } .pz .bd .chart .ckt { fill: var(--amber); font: 12.5px var(--mono); letter-spacing: 0.06em; }
+.pz .g { display: inline-block; box-sizing: border-box; aspect-ratio: 1; border-radius: 2px; background: var(--net); } .pz .g.v { background: var(--amber); } .pz .g.t { background: var(--dim); }
+.pz .g.b { background: none; border: 2px solid var(--net); } .pz .g.v.b { border-color: var(--amber); } .pz .g.t.b { border-color: var(--dim); } /* hollow: played in a browser */
+/* the last games, one row a game; a name is a press away from that player's games */
+.pz .bd .who-h { display: flex; align-items: center; gap: calc(var(--r) * 0.6); }
+.pz .bd .find { flex: 1; min-width: 0; height: var(--chip); padding: 0 calc(var(--r) * 0.8); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.45); background: rgba(13, 18, 29, 0.62); color: var(--ink); font: calc(var(--r) * 0.875)/1 var(--sans); } .pz .bd .find::placeholder { color: var(--muted); } .pz .bd .find:focus { outline: none; border-color: rgba(255, 176, 96, 0.7); }
+.pz .bd .games { display: flex; flex-direction: column; }
+.pz .bd .gh { margin-top: calc(var(--r) * 0.7); padding: calc(var(--r) * 0.35) 0; border-bottom: 1px solid var(--hair); color: var(--text); font-size: max(11px, calc(var(--r) * 0.6875)); } .pz .bd .gh:first-child { margin-top: 0; } .pz .bd .gh b { color: var(--amber); font-weight: 500; } /* which checkpoint the games under it were against */
+.pz .bd .gm { display: grid; grid-template-columns: calc(var(--r) * 5.9) minmax(0, 1fr) calc(var(--r) * 4.6) calc(var(--r) * 5.6) auto; align-items: center; gap: calc(var(--r) * 0.5); min-height: calc(var(--r) * 2); padding: calc(var(--r) * 0.2) 0; border-top: 1px solid var(--hair2); font: calc(var(--r) * 0.8125)/1.15 var(--sans); color: var(--text); }
+.pz .bd .gm:not(:has(.who)) { grid-template-columns: calc(var(--r) * 5.9) calc(var(--r) * 4.6) minmax(0, 1fr) auto; }
+.pz .bd .gm .at, .pz .bd .gm .tn, .pz .bd .gm .ck { font: max(11px, calc(var(--r) * 0.72))/1 var(--mono); color: var(--text); white-space: nowrap; } .pz .bd .gm .ck { color: var(--muted); }
+.pz .bd .gm .who { justify-self: start; max-width: 100%; text-align: left; color: var(--ink); font: inherit; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: var(--hair); text-underline-offset: 0.22em; } .pz .bd .gm .who:hover, .pz .bd .gm .who:focus-visible { color: var(--amber); text-decoration-color: var(--amber); outline: none; } .pz .bd .gm.you .who { color: var(--amber); }
+.pz .bd .gm .res { display: inline-flex; align-items: center; gap: calc(var(--r) * 0.4); white-space: nowrap; color: var(--ink); } .pz .bd .gm .res .g { width: calc(var(--r) * 0.62); height: calc(var(--r) * 0.62); flex: none; }
+.pz .bd .pname { font: 300 calc(var(--r) * 1.7)/1.1 var(--serif); letter-spacing: 0.03em; color: var(--ink); overflow-wrap: anywhere; margin-top: calc(var(--r) * 0.4); } .pz .bd .pname.you { color: var(--amber); }
+.pz .bd .prec { font: calc(var(--r) * 0.9375)/1.3 var(--sans); color: var(--text); }
+
+/* ---------- their bench, and slim plates (pz[data-foe]: the desktop's way; a phone keeps the six under the plate) ----------
+   The opposing six stand in a column of their own down the scene's far edge, read at a glance all battle as the
+   tray is for his. Each: its picture once seen, a hairline of its HP as last seen, a dot for its status; the one
+   that is in is ringed; a fainted one is spent. The trainer's name heads it and a rule of the other side's colour
+   runs down it, so that beside an open panel it reads as their bench and not as part of the panel. It keeps to
+   the scene that is free when the panel is open. A mark answers a pointer, a press and the keyboard with its card,
+   which stands by the mark. */
+.pz[data-foe] > .pips { position: absolute; z-index: 4; margin: 0; flex-direction: column; align-items: center; gap: calc(var(--r) * 0.2); right: calc(var(--r) * 1 + var(--sheet, 0px)); top: calc(var(--r) * 4.6); padding: calc(var(--r) * 0.5) calc(var(--r) * 0.5) calc(var(--r) * 0.45); border-radius: calc(var(--r) * 0.5); background: rgba(6, 9, 15, 0.78); border-left: 2px solid rgba(111, 183, 201, 0.6); transition: right 0.25s ease, opacity 0.25s ease; }
+.pz[data-foe] > .pips .bn { color: var(--net); max-width: calc(var(--r) * 4.4); text-align: center; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; margin-bottom: calc(var(--r) * 0.25); }
+.pz[data-foe] > .pips .pip { width: calc(var(--r) * 2.4); height: calc(var(--r) * 2.4); margin-bottom: calc(var(--r) * 0.45); cursor: default; }
+.pz[data-foe] > .pips .pip[data-mon]:focus-visible, .pz[data-foe] > .pips .pip.shown { outline: 2px solid var(--amber); outline-offset: 2px; }
+.pz[data-foe] > .pips .ph { position: absolute; left: 4%; right: 4%; top: calc(100% + var(--r) * 0.15); height: max(3px, calc(var(--r) * 0.22)); border-radius: 2px; background: rgba(244, 246, 250, 0.16); overflow: hidden; } .pz[data-foe] > .pips .ph > i { display: block; height: 100%; background: var(--ok); } .pz[data-foe] > .pips .ph.mid > i { background: var(--mid); } .pz[data-foe] > .pips .ph.low > i { background: var(--low); }
+.pz[data-foe] > .pips .ps { position: absolute; right: -6%; top: -6%; width: max(9px, calc(var(--r) * 0.68)); height: max(9px, calc(var(--r) * 0.68)); border-radius: 50%; box-shadow: 0 0 0 2px rgba(6, 9, 15, 0.9); }
+.pz[data-foe] > .pips .left { margin: 0; text-align: center; white-space: nowrap; color: var(--text); }
+.pz[data-foe][data-phase=load] > .pips, .pz[data-foe][data-phase=first] > .pips, .pz[data-foe][data-phase=over] > .pips, .pz[data-foe][data-cine=on] > .pips { opacity: 0; pointer-events: none; }
+.pz .pipcard { position: absolute; z-index: 9; width: calc(var(--r) * 17.5); display: none; pointer-events: none; box-shadow: 0 calc(var(--r) * 1) calc(var(--r) * 3) rgba(0, 0, 0, 0.6); }
+.pz[data-phase=load] .pipcard, .pz[data-phase=first] .pipcard, .pz[data-phase=over] .pipcard { display: none !important; }
+/* The plates slim: the name, the HP bar with its percent beside it, then one line for what it holds and its Speed.
+   Chips (stat changes, a changed type, what is on its side) take a line only when there are any. */
+.pz[data-foe] .hud { width: calc(var(--r) * 17.8); padding-right: calc(var(--r) * 0.8); } /* as wide inside as today's; the figures at its right edge keep clear of the back's edge */
+.pz[data-foe] .hud.backed::before, .pz[data-foe][data-terrain][data-weather]:not([data-weather=""]) .hud::before { top: calc(var(--r) * -0.6); bottom: calc(var(--r) * -0.7); }
+.pz[data-foe] .plate { display: flex; flex-wrap: wrap; align-items: center; column-gap: calc(var(--r) * 0.7); }
+.pz[data-foe] .plate::after { content: ""; flex: 0 0 100%; order: 2; height: 0; } /* a break: the item and Speed start a line of their own */
+.pz[data-foe] .plate .who { flex: 0 0 100%; order: 0; margin-bottom: calc(var(--r) * 0.35); }
+.pz[data-foe] .plate .nm { font-size: calc(var(--r) * 1.5); }
+.pz[data-foe] .plate .hp { flex: 1 1 0; order: 1; min-width: 35%; }
+.pz[data-foe] .plate .nums { flex: 0 0 auto; order: 1; margin-top: 0; min-height: 0; }
+.pz[data-foe] .plate .nums b { min-width: 0; }
+.pz[data-foe] .plate .kit { flex: 0 1 auto; order: 3; margin-top: calc(var(--r) * 0.45); font-size: max(13px, calc(var(--r) * 0.9375)); }
+.pz[data-foe] .plate .stats { flex: 0 0 auto; order: 3; margin-top: calc(var(--r) * 0.45); width: auto; align-items: baseline; }
+.pz[data-foe][data-stats=speed] .plate .s.spe b { font-size: max(16px, calc(var(--r) * 1.125)); }
+.pz[data-foe] .plate .mods { flex: 0 0 100%; order: 4; margin-top: calc(var(--r) * 0.4); } .pz[data-foe] .plate .mods:empty { display: none; }
+/* One line for what it holds and its Speed, by measure (view.js oneLine()): what does not fit is left to the card. */
+.pz[data-foe] .plate.fit1 .went, .pz[data-foe] .plate.fit1 .yet, .pz[data-foe] .plate.fit2 .stats .calc { display: none; }
+.pz[data-foe] .plate.fit2 .stats:has(.calc) .s.spe b { border-bottom: 1px dotted var(--muted); } /* worked out, not seen: its card says so in words */
+.pz[data-foe] .plate.fit3 .stats .s.spe:has(.first) > i { display: none; } /* "faster" beside the figure says what it is; the card names it */
+.pz[data-foe][data-sheet=open] .hud.net { left: calc(25% * var(--free, 1)); } /* a little further left: the far Pokemon stands between its plate and their bench (view.js layout()) */
+/* With the panel open his plate keeps its width: slim, it is clear of both Pokemon (the proof holds every species to it). */
+.pz[data-foe][data-sheet=open] .hud.you { width: calc(var(--r) * 17.8); }
+.pz .card .kv .bl { display: flex; flex-wrap: wrap; gap: calc(var(--r) * 0.15) calc(var(--r) * 0.55); font: calc(var(--r) * 0.75)/1.2 var(--mono); } .pz .card .kv .bl .up { color: var(--ok); } .pz .card .kv .bl .down { color: var(--low); }
+
+/* ---------- the side panel's tabs ----------
+   One panel at the scene's right, docked: History and (where a page has one) Leaderboard are its tabs. It stays
+   open while he plays, through the end of a battle and into the next, until he closes it. */
+/* where the bot runs, beside the game's name: quiet on a visitor's page, a plain mark on a development one */
+.pz .top .runs { white-space: nowrap; color: var(--muted); font-size: max(11px, calc(var(--r) * 0.75)); } .pz .top .runs.dev { color: var(--amber); border: 1px solid rgba(255, 176, 96, 0.6); border-radius: calc(var(--r) * 0.25); padding: calc(var(--r) * 0.2) calc(var(--r) * 0.45); }
+.pz [data-el=modelBtn]:disabled { opacity: 1; border-color: transparent; background: none; cursor: default; padding-left: 0; }
+.pz .tabs { display: flex; align-items: stretch; gap: 0; padding: calc(var(--r) * 0.7) calc(var(--r) * 1.25) 0; border-bottom: 1px solid var(--hair); }
+.pz .tabs .tab { display: inline-flex; align-items: center; padding: calc(var(--r) * 0.55) calc(var(--r) * 0.9) calc(var(--r) * 0.7); margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; font: 300 calc(var(--r) * 1.15)/1 var(--serif); letter-spacing: 0.05em; color: var(--muted); cursor: pointer; }
+.pz .tabs .tab:first-child { padding-left: 0; } .pz .tabs .tab.on { color: var(--ink); border-bottom-color: var(--amber); } .pz .tabs .tab:hover { color: var(--text); } .pz .tabs .tab:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+.pz .tabs > .chip { margin-left: auto; align-self: center; margin-bottom: calc(var(--r) * 0.4); }
+.pz .tabs + .hist-h { padding-top: calc(var(--r) * 0.6); padding-bottom: calc(var(--r) * 0.6); border-bottom: 0; }
+.pz .hist:empty::before { content: "Nothing yet."; display: block; padding: calc(var(--r) * 1.2) 0; color: var(--muted); font-size: calc(var(--r) * 0.875); }
+/* the end frame stands beside the open panel, whole */
+.pz[data-sheet=open] .over { left: calc((100% - var(--sheet, 0px)) / 2); width: min(calc(var(--r) * 66), calc((100% - var(--sheet, 0px)) * 0.92)); }
+
+/* The play breakdown on the end screen (breakdown.js): the marks, the counts beside the chart's heading, the four cells
+   under the chart, the band over the open turn. A chance to win is a large figure with a bar; how often the network
+   plays an option is the small muted figure by its bar in the lists. */
+.pz .rvm { width: calc(var(--r) * 0.8); height: calc(var(--r) * 0.8); flex: none; }
+.pz .rk { display: inline-flex; align-items: center; gap: calc(var(--r) * 0.35); white-space: nowrap; }
+.pz .rk.same .rvm, .pz .rk.close .rvm { color: #aeb7c8; } .pz .rk.below .rvm { color: var(--net); } .pz .rk.above .rvm { color: var(--amber); } .pz .rk.luck .rvm { color: var(--ink); }
+.pz .over-h .agree[hidden] { display: none; } .pz .over-h .agree { margin-left: auto; } .pz .over-h .rvs:empty { display: none; }
+.pz .over-h .rvs { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: calc(var(--r) * 0.3) calc(var(--r) * 1.2); color: var(--text); min-width: 0; }
+.pz .rvsum { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: calc(var(--r) * 0.3) calc(var(--r) * 1.1); } .pz .rvsum b, .pz .rvw b { font-weight: 400; color: var(--ink); }
+.pz .rvw { display: inline-flex; align-items: center; gap: calc(var(--r) * 0.5); white-space: nowrap; } .pz .rvw .br { width: calc(var(--r) * 9); margin-left: calc(var(--r) * 0.5); }
+.pz .br { position: relative; display: inline-block; width: calc(var(--r) * 3.2); height: calc(var(--r) * 0.3); background: rgba(250, 225, 195, 0.16); border-radius: 2px; flex: none; }
+.pz .br u { position: absolute; top: 0; bottom: 0; left: 0; background: var(--amber); border-radius: 2px; text-decoration: none; }
+.pz .br.sg { width: calc(var(--r) * 4); } .pz .br.sg::after { content: ""; position: absolute; left: 50%; top: calc(var(--r) * -0.2); bottom: calc(var(--r) * -0.2); width: 1px; background: rgba(244, 246, 250, 0.6); } .pz .br.sg u { left: auto; background: var(--ink); }
+.pz .tp.rv .k { gap: calc(var(--r) * 0.4); } .pz .tp.rv .k .rk { min-width: 0; } .pz .tp.rv .p .lab { margin-right: calc(var(--r) * 0.3); }
+.pz .tp.rv .wide { grid-column: 1 / -1; min-height: calc(var(--r) * 4.94); box-sizing: border-box; margin: 0; justify-content: center; align-items: center; display: flex; font: max(10px, calc(var(--r) * 0.6875))/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); border: 1px solid var(--hair2); border-radius: calc(var(--r) * 0.45); }
+.pz .detail .dh .rk { margin-left: calc(var(--r) * -0.3); }
+.pz .rvb { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: calc(var(--r) * 1.3); min-height: calc(var(--r) * 2.5); margin-bottom: calc(var(--r) * 0.7); flex: none; align-items: start; }
+.pz .rvb .c { min-width: 0; } .pz .rvb .lab { display: block; margin-bottom: calc(var(--r) * 0.35); white-space: nowrap; }
+.pz .rvb .v { display: flex; align-items: center; flex-wrap: wrap; gap: calc(var(--r) * 0.2) calc(var(--r) * 0.55); font-size: calc(var(--r) * 0.875); line-height: 1.2; color: var(--ink); }
+.pz .rvb .v b { font: 400 calc(var(--r) * 1.05)/1 var(--serif); color: var(--amber); } .pz .rvb .v b.up { color: var(--amber); } .pz .rvb .v b.dn { color: var(--net); } .pz .rvb .why, .pz .rvb .wait { color: var(--text); white-space: nowrap; } .pz .rvb .wait { color: var(--muted); } .pz .rvb .pm { color: var(--muted); font-size: calc(var(--r) * 0.75); margin-left: calc(var(--r) * -0.3); }
+/* its small capitals are never under 10 px */
+.pz .over-h .rvs, .pz .rvb .lab, .pz .detail .dh .rk .lab, .pz .tp.rv .lab, .pz .detail .then .rvt .lab { font-size: max(10px, calc(var(--r) * 0.6875)); }
+.pz .detail .then .rvt { display: inline-flex; align-items: baseline; gap: calc(var(--r) * 0.4); white-space: nowrap; margin-left: calc(var(--r) * 0.6); color: var(--text); } .pz .detail .then .rvt .lab { margin-right: 0; } .pz .detail .then .rvt b { font-weight: 400; color: var(--amber); } .pz .detail .then .rvt b.dn { color: var(--net); } .pz .detail .then .rvt .rk { align-self: center; }
+.pz .over.rv .detail .opt > b { font: normal max(10px, calc(var(--r) * 0.72))/1 var(--mono); color: var(--muted); } .pz .over.rv .detail .opt.c > b { color: var(--text); } /* how often it plays each: a small figure by its bar, where his chance to win is the band's large one */
+.pz .tp.rv .tn { display: none; } .pz .over.tight .tp.rv .tn { display: inline; } .pz .over.tight .tp.rv button .p { display: none; } .pz .over.tight .tp.rv .k { margin-bottom: 0; } .pz .over.tight .tp.rv .wide { min-height: calc(var(--r) * 2.25); }
+.pz .over.rv .detail { height: calc(var(--r) * 17.7); } .pz[data-sheet=open] .over.rv .detail:not(.wide) { height: calc(var(--r) * 25.2); }

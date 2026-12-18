@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>PokeZero, in this browser</title>
+<link rel="stylesheet" href="local.css">
+<!-- A battle in hand: the page goes straight back into it. Said before the first paint, so the name box is never drawn. -->
+<script>try { var k = JSON.parse(sessionStorage.getItem('pz-in-hand-local') || localStorage.getItem('pz-in-hand-local')), b = JSON.parse(localStorage.getItem('pz-browser-battle')); if ((k && k.v === 1 && (!k.over || k.events)) || (b && b.v === 1 && b.input) || localStorage.getItem('pz-first-local') === '1') document.documentElement.classList.add('pz-hand'); } catch (e) { /* no storage: nothing is in hand */ }</script>
+<main id="app">
+	<header><h1>PokeZero</h1><p>The network plays in this browser. No server is in the battle.</p></header>
+	<section id="get" hidden>
+		<p id="get-line"></p>
+		<button id="get-button" type="button">Download</button>
+	</section>
+	<section id="load" hidden>
+		<progress id="load-bar" max="1" value="0"></progress>
+		<p id="load-line" role="status"></p>
+	</section>
+	<section id="name" hidden>
+		<label>Name <input id="name-field" maxlength="18" autocomplete="off" spellcheck="false"></label>
+		<button id="play" type="button">Play</button>
+		<p id="name-line" role="status"></p>
+	</section>
+	<section id="battle" hidden></section>
+	<div id="measure" role="status" hidden></div>
+	<div id="filing" role="status" hidden></div>
+	<footer id="testing" hidden>
+		<span id="kept"></span>
+		<button id="forget" type="button">Forget the model</button>
+		<span id="pace" hidden>Connection <button data-mbit="5" type="button">5</button><button data-mbit="20" type="button">20</button><button data-mbit="100" type="button">100</button> Mbit/s</span>
+		<span id="memory">While it plays, this tab uses about 650 MB of memory.</span>
+	</footer>
+</main>
+<script type="module" src="local.js"></script>
+</html>

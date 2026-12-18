@@ -1,0 +1,664 @@
+/* phone.css: the Stage on a phone. Link it after stage.css. Until it is linked the screen is the desktop's at
+   every size (phone.js looks for --pz-phone before it sets a phone layout).
+
+   Two arrangements, set by the screen from its own box as data-phone on .pz (phone.js):
+     tall   upright: the scene is a box at the top, the caption and the chips a strip under it, then the tray
+     wide   sideways, or any short window: the desktop's arrangement with one thin tray row
+   Every rule here is under .pz.pz[data-phone...], so the desktop's rules are untouched and these win over them.
+   Text is never under 12 px and nothing pressed is under 44 px. */
+.pz { --pz-phone: 1; --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); }
+
+/* ---------- both arrangements ---------- */
+.pz.pz[data-phone] { --pad: calc(var(--r) * 0.75); --bar-h: calc(var(--r) * 3); touch-action: pinch-zoom; overscroll-behavior: none; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+.pz.pz[data-phone] .hist, .pz.pz[data-phone] .teamp, .pz.pz[data-phone] .over, .pz.pz[data-phone] .detail { touch-action: pan-y pinch-zoom; overscroll-behavior: contain; }
+/* nothing under 12 px */
+.pz.pz[data-phone] .lab, .pz.pz[data-phone] .plate .lv { font-size: max(12px, calc(var(--r) * 0.6875)); letter-spacing: 0.08em; }
+.pz.pz[data-phone] .st, .pz.pz[data-phone] .mod, .pz.pz[data-phone] .row .tags, .pz.pz[data-phone] .tp .k i, .pz.pz[data-phone] .s i, .pz.pz[data-phone] .s .first, .pz.pz[data-phone] .plate .calc, .pz.pz[data-phone] .card .calc, .pz.pz[data-phone] .card .why { font-size: 12px; }
+.pz.pz[data-phone] .tp .k i { width: 18px; height: 18px; line-height: 16px; }
+.pz.pz[data-phone] .chip, .pz.pz[data-phone] .tip, .pz.pz[data-phone] .card .hpl, .pz.pz[data-phone] .row .num, .pz.pz[data-phone] .opt b { font-size: max(12px, calc(var(--r) * 0.75)); }
+.pz.pz[data-phone] .plate .s.spe i { font-size: 12px; } /* (the screen's own rule for the Speed's name is 11 px at the smallest) */
+.pz.pz[data-phone] svg.pz-chart text { font-size: 12px; } .pz.pz[data-phone] svg.pz-chart text:not([text-anchor]):not(.n) { transform: translateX(3px); }
+.pz.pz[data-phone] .keycap, .pz.pz[data-phone] .move .k, .pz.pz[data-phone] .kb, .pz.pz[data-phone] .hint .lab, .pz.pz[data-phone] .pips .left { display: none; }
+.pz.pz[data-phone] .bar { height: calc(var(--letter) * var(--sc-k, 1)); }
+.pz.pz[data-phone=tall] .fx .dmg { font-size: calc(var(--r) * 2.2); } .pz.pz[data-phone=tall] .fx .dmg.small { font-size: calc(var(--r) * 1.4); }
+
+/* the bar: the name of the place, the turn, the number, and one chip for what there is no room for */
+.pz.pz[data-phone] .top { height: calc(var(--sat) + var(--bar-h)); padding: var(--sat) calc(var(--pad) + var(--sar)) 0 calc(var(--pad) + var(--sal)); gap: calc(var(--r) * 0.6); }
+.pz.pz[data-phone] .top .title { font-size: calc(var(--r) * 1.15); }
+.pz.pz[data-phone] .top span.me { display: none; }
+.pz.pz[data-phone] .top input.me { font-size: 16px; flex: 1 1 0; width: 0; min-width: 0; max-width: calc(var(--r) * 14); } /* 16 px: a phone does not zoom to it */
+.pz.pz[data-phone] .top .chance { margin: 0; gap: calc(var(--r) * 0.5); justify-content: flex-end; }
+.pz.pz[data-phone] .top .chance .n { font-size: calc(var(--r) * 1.35); min-width: 0; text-align: right; }
+.pz.pz[data-phone] .top .chance .band { min-width: 0; font-size: 12px; }
+.pz.pz[data-phone] .top .chance .n:not(:empty) + .band { display: none; }
+.pz.pz[data-phone][data-phase=over] .top .chance { display: none; }
+.pz.pz[data-phone] .top .chip + .chip { margin-left: 0; }
+.pz.pz[data-phone] .top [data-el=more] { padding: 0 calc(var(--r) * 0.8); } /* it says Menu, as the other chips say what they are */
+.pz.pz[data-phone] .top [data-el=sound], .pz.pz[data-phone] .top [data-el=fast], .pz.pz[data-phone] .top [data-el=forfeit] { display: none; position: absolute; right: calc(var(--pad) + var(--sar)); top: calc(var(--sat) + var(--bar-h) + 2px); width: calc(var(--r) * 13.5); justify-content: flex-start; background: var(--card); opacity: 1; z-index: 3; box-shadow: 0 calc(var(--r) * 0.5) calc(var(--r) * 1.5) rgba(0, 0, 0, 0.6); }
+.pz.pz[data-phone] .top [data-el=fast] { top: calc(var(--sat) + var(--bar-h) + 2px + var(--chip) + 6px); }
+.pz.pz[data-phone] .top [data-el=forfeit] { top: calc(var(--sat) + var(--bar-h) + 2px + (var(--chip) + 6px) * 2); }
+.pz.pz[data-phone][data-more=open] .top [data-el=sound]:not([hidden]), .pz.pz[data-phone][data-more=open] .top [data-el=fast]:not([hidden]), .pz.pz[data-phone][data-more=open] .top [data-el=forfeit]:not([hidden]) { display: inline-flex; } /* only what is not hidden: at the end Fast and Forfeit are */
+.pz.pz[data-phone] .corner.l { z-index: 6; white-space: nowrap; }
+.pz.pz[data-phone=wide] .corner.l { left: calc(var(--pad) + var(--sal) + var(--r) * 5.9); top: var(--sat); bottom: auto; height: var(--bar-h); }
+
+/* The plates and the other side's six. On a phone a plate is about the size of the games' own: its name and level on
+   one line (its status beside them), the HP bar with its percent, then one line for what it holds and its Speed, the
+   faster one's marked FASTER where the other's says SPE (which is faster, never who moves first). What else is on it (a stage change, a changed type, a screen's turns) takes a
+   line under these only when there is any. No wider than half the scene and about a fifth of it tall (phone.js gives
+   the widths). His own HP in numbers, the other stats and the ability are one tap away, in the card. The six marks are
+   one row of small ones close under the plate, each 44 px tall to a finger. */
+.pz.pz[data-phone] .hud { padding-left: 0; border-left: 0; } .pz.pz[data-phone] .hud.net { --side: rgba(111, 183, 201, 0.75); } .pz.pz[data-phone] .hud.you { --side: rgba(255, 176, 96, 0.8); }
+.pz.pz[data-phone] .plate { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 5px; padding: 3px 6px 4px 5px; border-left: 2px solid var(--side); border-radius: 0 3px 3px 0; }
+.pz.pz[data-phone] .plate .who { grid-column: 1 / -1; margin: 0 0 3px; gap: 2px 6px; flex-wrap: wrap; }
+.pz.pz[data-phone] .plate .nm { font-size: calc(var(--r) * 1.0625); line-height: 1.05; }
+.pz.pz[data-phone] .plate .hp { grid-column: 1 / span 2; height: 5px; margin: 0; }
+.pz.pz[data-phone] .plate .nums { grid-column: 3; margin: 0; min-height: 0; gap: 0; font-size: 12px; line-height: 1; }
+.pz.pz[data-phone] .plate .nums b { min-width: 0; } .pz.pz[data-phone] .plate .nums span { display: none; }
+.pz.pz[data-phone] .plate .kit { grid-column: 1; display: block; min-width: 0; height: 14px; margin: 4px 0 0; font-size: 12px; line-height: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pz.pz[data-phone] .hud.net .plate .kit .it > .how:only-child { font-size: 0; } .pz.pz[data-phone] .hud.net .plate .kit .it > .how:only-child::before { content: "item ?"; font-size: 12px; } /* not seen yet: the card says so in words */
+.pz.pz[data-phone] .plate .kit .it s + .how { display: none; } /* an item gone is struck through; how it went is in the card */
+.pz.pz[data-phone] .plate .stats { grid-column: 2 / span 2; display: flex; flex-wrap: nowrap; width: auto; height: 14px; justify-self: end; align-items: center; margin: 4px 0 0; gap: 0; line-height: 14px; }
+.pz.pz[data-phone] .plate .s.spe { gap: 4px; align-items: center; font-size: 12px; height: 14px; } .pz.pz[data-phone] .plate .s.spe b { font-size: 13px; line-height: 14px; }
+/* The faster one's mark stands where the label does: "FASTER 192" beside the other's "SPE 180" (a tie: "TIE" on both). The word is the desktop's; after the number it would take the room the item's name needs. */
+.pz.pz[data-phone] .plate .s.spe:has(.first) > i { display: none; }
+.pz.pz[data-phone] .plate .s .first { order: -1; display: inline-flex; align-items: center; font-size: 0; letter-spacing: 0; margin-left: 0; padding: 0 4px; border-radius: 3px; height: 14px; } .pz.pz[data-phone] .plate .s .first::before { content: "faster"; font: 500 12px/14px var(--mono); letter-spacing: 0.02em; } .pz.pz[data-phone] .plate .s .first.tie::before { content: "tie"; }
+.pz.pz[data-phone] .plate .mods { grid-column: 1 / -1; margin: 3px 0 0; gap: 3px; } .pz.pz[data-phone] .plate .mods:empty { display: none; } .pz.pz[data-phone] .plate .mod { padding: 1px 4px; letter-spacing: 0.02em; line-height: 13px; white-space: nowrap; flex: none; }
+/* The other side's chips keep to one line (its plate stands over his picture's column); his own, which grows upward,
+   may take two. What it is now (its types, when they have changed) comes first, then its stage changes and the rest,
+   a screen's turns last (the scene shows the screens); what does not fit fades out at the edge and is in its card. "Transformed" is left to the card, which says into what: the name is still its own and the picture and
+   the types are the other's. */
+.pz.pz[data-phone] .hud.net .plate .mods { flex-wrap: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 8px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 8px), transparent); }
+.pz.pz[data-phone] .hud.you .plate .mods { max-height: 37px; overflow: hidden; } /* his own plate grows upward: two lines at most (a chip is 17 px with its rule, 3 px between: at 33 px the second line lost its foot, seen on "Held: Arena Trap") */
+.pz.pz[data-phone] .plate .mod.type { order: -3; } .pz.pz[data-phone] .plate .mod.side { order: 2; } .pz.pz[data-phone] .plate .mods .mod.copy { display: none; }
+.pz.pz[data-phone=tall][data-squeeze] .hud.net .plate .mods, .pz.pz[data-phone=tall][data-squeeze="2"] .hud.net .plate .who .next, .pz.pz[data-phone=tall][data-squeeze-you] .hud.you .plate .mods, .pz.pz[data-phone=wide][data-squeeze-you] .hud.you .plate .mods { display: none; } /* phone.js, phoneRoom: it gives way before it would lie over his picture */
+/* a plate carries what it holds and its Speed, with who is faster; the other stats and the ability are in the card */
+.pz.pz[data-phone] .plate .stats .s:not(.spe), .pz.pz[data-phone] .plate .stats .br, .pz.pz[data-phone] .plate .kit .ab, .pz.pz[data-phone] .plate .calc { display: none; }
+/* a card here is a panel elsewhere in the scene, so it does not stand in its plate's place: the plate stays */
+.pz.pz[data-phone] .hud.covered .plate, .pz.pz[data-phone] .hud.covered .pips { visibility: visible; }
+.pz.pz[data-phone] .pips { display: flex; flex-wrap: nowrap; gap: 0; width: auto; margin: -11px 0 0; position: relative; }
+.pz.pz[data-phone] .pip { width: auto; flex: 1 1 0; min-width: 0; height: 44px; border-radius: 0; background: none; overflow: visible; } /* a sixth of the plate wide and 44 px tall to a finger, its picture small in the middle; its card opens on a tap */
+.pz.pz[data-phone] .pip .pic { border-radius: 0; overflow: visible; } /* the picture's own box (the screen's, which clips it to a circle on the desktop): on a phone a mark is a narrow cell and its picture may be wider than it */
+.pz.pz[data-phone] .pip img { transform: translate(-50%, -50%) scale(0.36); }
+.pz.pz[data-phone] .pip.on { box-shadow: none; } .pz.pz[data-phone] .pip.on::before { content: ""; position: absolute; left: 50%; top: 50%; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%; box-shadow: 0 0 0 1px var(--net); }
+.pz.pz[data-phone] .pip.out::after { left: 50%; right: auto; width: 20px; margin-left: -10px; }
+.pz.pz[data-phone] .pip.q { border: 0; } .pz.pz[data-phone] .pip.q .ball { width: 16px; height: 16px; max-width: none; flex: none; } /* one of theirs not yet seen: the screen's ball (it was a ring of this sheet's own), round at 16 px in the middle of its narrow cell, inside a mark's 22 px disc */
+/* a card opened from a Pokemon, its plate, a mark or the bench: a panel of two columns, what it is at the left and
+   its moves at the right (phone.js places the first three) */
+.pz.pz[data-phone] .hud > .card, .pz.pz[data-phone] .sw > .card { width: min(calc(var(--pz-w) - var(--pad) * 2 - var(--sal) - var(--sar)), calc(var(--r) * 27)); padding: calc(var(--r) * 0.7) calc(var(--r) * 0.8); }
+.pz.pz[data-phone] .hud > .card[data-of]:not([data-of=""]) { display: grid !important; }
+.pz.pz[data-phone] .sw.open > .card, .pz.pz[data-phone] .sw:focus-visible > .card { display: grid; }
+.pz.pz[data-phone] .hud > .card, .pz.pz[data-phone] .sw > .card, .pz.pz[data-phone=wide] .teamp .card { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-auto-flow: row dense; column-gap: calc(var(--r) * 1.1); align-items: start; }
+.pz.pz[data-phone] .hud > .card > .hd, .pz.pz[data-phone] .sw > .card > .hd, .pz.pz[data-phone=wide] .teamp .card > .hd { grid-column: 1; grid-row: 1 / span 2; }
+.pz.pz[data-phone] .hud > .card > .hpl, .pz.pz[data-phone] .sw > .card > .hpl, .pz.pz[data-phone=wide] .teamp .card > .hpl { grid-column: 1; grid-row: 3; margin: 0; padding: 3px 0 calc(var(--r) * 0.75); }
+.pz.pz[data-phone] .hud > .card > .hp, .pz.pz[data-phone] .sw > .card > .hp, .pz.pz[data-phone=wide] .teamp .card > .hp { grid-column: 1; grid-row: 3; align-self: end; margin-bottom: 3px; }
+.pz.pz[data-phone] .hud > .card > .sg, .pz.pz[data-phone] .sw > .card > .sg, .pz.pz[data-phone=wide] .teamp .card > .sg { grid-column: 1; grid-row: 4; margin-top: calc(var(--r) * 0.2); }
+.pz.pz[data-phone] .hud > .card > .why, .pz.pz[data-phone] .sw > .card > .why, .pz.pz[data-phone=wide] .teamp .card > .why { grid-column: 1; grid-row: 5; }
+.pz.pz[data-phone] .hud > .card > .kv, .pz.pz[data-phone] .sw > .card > .kv, .pz.pz[data-phone=wide] .teamp .card > .kv { grid-column: 1; grid-row: 6 / span 3; margin: calc(var(--r) * 0.6) 0 0; }
+.pz.pz[data-phone] .hud > .card > .mv, .pz.pz[data-phone] .sw > .card > .mv, .pz.pz[data-phone=wide] .teamp .card > .mv, .pz.pz[data-phone] .hud > .card > .none, .pz.pz[data-phone] .sw > .card > .none, .pz.pz[data-phone=wide] .teamp .card > .none { grid-column: 2; min-height: calc(var(--r) * 1.9); }
+.pz.pz[data-phone] .sw > .card > .go, .pz.pz[data-phone=wide] .teamp .card > .go { grid-column: 1 / -1; grid-row: 9; margin-top: calc(var(--r) * 0.7); } /* under everything: the left column ends at row 8 */
+/* by touch the whole team's cards carry the switch too, as the bench's do: a card is read before it is pressed */
+.pz.pz[data-phone][data-input=touch] .teamp .card .go { display: flex; align-items: center; justify-content: center; min-height: var(--chip); margin-top: calc(var(--r) * 0.7); border-radius: calc(var(--r) * 0.375); background: var(--amber); color: #1a1206; font: 500 calc(var(--r) * 0.875)/1 var(--sans); }
+.pz.pz[data-phone][data-input=touch] .teamp .hh .lab { display: none; }
+.pz.pz[data-phone] .card .hd { flex-wrap: wrap; row-gap: calc(var(--r) * 0.2); } .pz.pz[data-phone] .card .hd > img + span { flex: 1 1 0; min-width: 0; } .pz.pz[data-phone] .card .ty { flex-wrap: wrap; white-space: normal; row-gap: calc(var(--r) * 0.2); } .pz.pz[data-phone] .card .hd::after { content: ""; flex-basis: 100%; order: 1; } .pz.pz[data-phone] .card .tag { order: 2; margin-left: 0; white-space: nowrap; } /* the tag (in battle, a status, fainted) has a line of its own under the name */ .pz.pz[data-phone] .card .nm { white-space: normal; }
+.pz.pz[data-phone] .sw, .pz.pz[data-phone] .bench { position: static; } /* a bench card and the bench's reason are placed in the tray's box */
+.pz.pz[data-phone][data-phase=sent] .sw > .card, .pz.pz[data-phone][data-phase=play] .sw.open > .card, .pz.pz[data-phone][data-phase=sent] .sw.open > .card { display: none; } /* chosen: the card that carried the switch goes; the tray stays, dimmed */
+.pz.pz[data-phone] .msg { width: max-content; max-width: calc(100% - var(--pad) * 2 - var(--sal) - var(--sar)); padding: calc(var(--r) * 1.3) calc(var(--r) * 1.2) calc(var(--r) * 1.4); } /* the screen's panel, with less at its sides: a phone is narrow */
+.pz.pz[data-phone] .msg button { min-height: var(--chip); }
+.pz.pz[data-phone] .msg .why { font-size: max(12px, calc(var(--r) * 0.8)); } /* what the engine said, under the sentence: never under 12 px on a phone */
+.pz.pz[data-phone] .msg { max-height: calc(var(--pz-h, 100vh) * 0.8); overflow-y: auto; } /* a guard: the box stands at 42% of the height, so four fifths of it at most keeps it in the window */
+.pz.pz[data-phone] .toast { white-space: normal; width: max-content; max-width: calc(100% - var(--pad) * 2); text-align: center; }
+
+/* the whole team: the whole window */
+.pz.pz[data-phone] .shade { z-index: 12; background: var(--ground); }
+.pz.pz[data-phone] .teamp { z-index: 12; left: 0; top: 0; transform: none; width: 100%; max-width: none; height: 100%; overflow-y: auto; padding: calc(var(--sat) + var(--r) * 0.4) calc(var(--pad) + var(--sar)) calc(var(--sab) + var(--pad)) calc(var(--pad) + var(--sal)); }
+.pz.pz[data-phone] .teamp .hh { margin-bottom: calc(var(--r) * 0.5); gap: calc(var(--r) * 0.6); }
+.pz.pz[data-phone] .teamp .grid { gap: calc(var(--r) * 0.5); }
+.pz.pz[data-phone] .teamp .card { padding: calc(var(--r) * 0.6) calc(var(--r) * 0.7); min-width: 0; }
+
+/* ---------- tall: upright ---------- */
+.pz.pz[data-phone=tall] { --line-h: calc(var(--r) * 1.75); --strip-h: clamp(calc(var(--r) * 3), calc(var(--pz-h, 100vh) - var(--r) * 36.25 - var(--sat) - var(--sab)), calc(var(--r) * 4)); /* [short] 4r where there is room; in a short window (a small phone's page with 18 px taken by its small print: 360 x 626) the strip gives up to 1r, its chips being 44 px, so that the scene keeps 18.5r and his picture its size */ --tray-h: calc(var(--r) * 13 + var(--sab)); --sc-top: calc(var(--sat) + var(--bar-h) + var(--line-h)); --sc-bot: calc(var(--tray-h) + var(--strip-h)); }
+.pz.pz[data-phone=tall] .scene { top: var(--sc-top); bottom: var(--sc-bot); }
+.pz.pz[data-phone=tall][data-phase=over] .scene { top: 0; bottom: 0; }
+.pz.pz[data-phone=tall] .bar.t { top: var(--sc-top); } .pz.pz[data-phone=tall] .bar.b { bottom: var(--sc-bot); }
+.pz.pz[data-phone=tall] .floorwrap { perspective: calc(var(--r) * 26); }
+/* Upright he stands at the scene's left edge, and his plate at its lower right: his three lie in a row of small ones
+   under his plate, on the scene's foot (phone.js: --spk-x, the first one's place from his middle). */
+.pz.pz[data-phone=tall] .spikes.you img { top: -12px; left: calc(var(--spk-x, 100px) + var(--i, 0) * 40px); } .pz.pz[data-phone=tall] .spikes.you img:nth-child(2) { --i: 1; } .pz.pz[data-phone=tall] .spikes.you img:nth-child(3) { --i: 2; }
+.pz.pz[data-phone=tall] .spikes.you { --m: 1 !important; } /* the picture's own size, 40 px: on a real phone twice that stood in the foreground like a second Pokemon */
+/* and the other side's stands close to the scene's right edge, so its second and third pieces are drawn in */
+.pz.pz[data-phone=tall] .spikes.net img:nth-child(2) { --x: 2 !important; } .pz.pz[data-phone=tall] .spikes.net img:nth-child(3) { --x: 15 !important; }
+/* Leech Seed's sprouts at a size for the smaller pictures; upright his feet are in view, so they stand at them. */
+.pz.pz[data-phone] .seed.net { --m: 2; } .pz.pz[data-phone=tall] .seed.you { --m: 3; --y: -3; } .pz.pz[data-phone=wide] .seed.you { --m: 2; }
+/* The screens' panes stand in front of their Pokemon and never over a plate's words. The phone's plates are not where
+   the desktop's are, so the panes are stepped aside here: upright the far side's begin where its plate ends and his
+   own end where his plate begins; sideways the far side's keep right of his plate. Light Screen's step off goes the
+   way that keeps it clear too. */
+.pz.pz[data-phone=tall] .panes.net { --px: -3.5; --w: 42; --sx: 5; } .pz.pz[data-phone=tall] .panes.you { --px: 0.3; --w: 32; --sx: 0; --sy: -4; } /* narrower: the other side's between its plate and the scene's right edge, his own between the left edge and his plate, at 360 px wide and at 412 */
+.pz.pz[data-phone=wide] .panes.net { --px: 8; --py: -1; --sx: 5; } .pz.pz[data-phone=wide] .panes.you { --px: 9; --sx: 0; --sy: -4; }
+/* Held in: upright the other side's ring is narrower (it stands by the scene's right edge), and his own is round his feet. */
+.pz.pz[data-phone=tall] .hold.net { width: calc(var(--kn) * 44px); height: calc(var(--kn) * 10px); }
+/* Held in: upright the ring is round his feet (no tray lies over them) and keeps inside the scene's left edge. */
+.pz.pz[data-phone=tall] .hold.you { top: calc(var(--you-y) - var(--ky) * 5px); width: calc(var(--ky) * 32px); height: calc(var(--ky) * 7px); }
+/* "Your chance": the number in the bar, the hairline under it across the window */
+.pz.pz[data-phone=tall] .top .chance .lab { position: absolute; left: calc(var(--pad) + var(--sal)); top: calc(var(--sat) + var(--bar-h)); line-height: var(--line-h); }
+.pz.pz[data-phone=tall] .top .chance .line { position: absolute; left: calc(var(--pad) + var(--sal) + var(--r) * 7.4); right: calc(var(--pad) + var(--sar)); top: calc(var(--sat) + var(--bar-h)); height: var(--line-h); flex: none; }
+/* the plates: the other side's at the top left with its six under it, his own at the bottom right */
+/* its plate ends where its drawing may begin, and is no wider than half the scene (phone.js: --plate-net) */
+.pz.pz[data-phone=tall] .hud.net { left: calc(var(--pad) + var(--sal)); top: calc(var(--sc-top) + 4px); width: var(--plate-net, 46%); }
+/* His own plate stands at the scene's lower right, its foot on the scene's edge, right of where his picture may reach,
+   so the ground between the two is bare. When Spikes lie on his side (a row of small ones under his plate) it stands
+   just above them; a knockout's lower bar lifts it too. */
+.pz.pz[data-phone=tall] .hud.you { left: auto; right: calc(var(--pad) + var(--sar)); top: auto; bottom: calc(var(--sc-bot) + 6px); width: var(--plate-you, 44%); transition: bottom 0.3s ease, opacity 0.25s ease; }
+.pz.pz[data-phone=tall][data-cine=on] .hud.you { bottom: calc(var(--sc-bot) + var(--pz-h) * var(--sc-k) * 0.11 + 6px); }
+.pz.pz[data-phone=tall]:has(.spikes.you:is([data-n="1"], [data-n="2"], [data-n="3"])) .hud.you { bottom: calc(var(--sc-bot) + 6px + 36px); }
+/* Upright the plate is narrow. It keeps what is on the Pokemon (its status and what bad poison takes next, stage
+   changes, why it cannot switch, a screen's turns) and leaves out what the scene already shows whole: Spikes lie
+   on the ground, one piece a layer; a substitute's doll stands in front; Leech Seed's sprouts are at its feet.
+   Sideways there is room, and all of it stays. */
+.pz.pz[data-phone=tall] .plate .mods .mod.side[data-c=spikes], .pz.pz[data-phone=tall] .plate .mods .mod.vol[data-v=substitute], .pz.pz[data-phone=tall] .plate .mods .mod.vol[data-v=leechseed] { display: none; }
+.pz.pz[data-phone=tall][data-cine=on] .hud.net { top: calc(var(--sc-top) + var(--pz-h) * var(--sc-k) * 0.11 + 4px); } .pz.pz[data-phone=tall][data-cine=on] .hud.net .pips, .pz.pz[data-phone=tall][data-cine=on] .hud.net .plate .mods { display: none; } /* a knockout's upper bar closes over where the plate stands: it steps down under it */
+.pz.pz[data-phone=tall] .weather { left: auto; right: calc(var(--pad) + var(--sar)); transform: none; top: calc(var(--sc-top) + var(--r) * 0.2); }
+/* [weather] the label never under or over a plate (seen on the real page at 360 x 644: "HARSH SUNLIGHT DOES NOT END" began under the far plate's right edge): upright it has the room right of the far plate and no more, and "does not end" stands on a line of its own under the weather's name */
+.pz.pz[data-phone=tall] .weather { max-width: calc(var(--pz-w, 100vw) - var(--pad) * 2 - var(--sal) - var(--sar) - var(--plate-net, 168px) - 8px); flex-wrap: wrap; justify-content: flex-end; row-gap: 2px; } .pz.pz[data-phone=tall] .weather .w { white-space: nowrap; } .pz.pz[data-phone=tall] .weather .t { flex-basis: 100%; text-align: right; white-space: nowrap; }
+.pz.pz[data-phone=tall] .weather .n:not([hidden]) + .t { display: none; } /* the weather's name and its number: "turns left" is left to the number */
+/* the strip under the scene: what just happened, and the chips (History and Team while he chooses, Skip while a turn plays) */
+.pz.pz[data-phone=tall] .corner.l { left: calc(var(--pad) + var(--sal)); top: auto; bottom: var(--tray-h); height: var(--strip-h); display: flex; align-items: center; }
+.pz.pz[data-phone=tall][data-phase=play] .corner.l, .pz.pz[data-phone=tall][data-phase=sent] .corner.l { opacity: 0; }
+.pz.pz[data-phone=tall][data-phase=choose] .caption { left: calc(var(--pad) + var(--sal) + var(--r) * 5.6); }
+.pz.pz[data-phone=tall] .caption { left: calc(var(--pad) + var(--sal)); right: calc(var(--pad) + var(--sar) + var(--r) * 11.4); bottom: var(--tray-h); height: var(--strip-h); display: flex; flex-direction: column; justify-content: center; text-align: left; transition: none; z-index: 6; }
+.pz.pz[data-phone=tall] .caption .main { font-size: calc(var(--r) * 1.06); line-height: 1.25; text-shadow: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.pz.pz[data-phone=tall] .caption .subl { margin-top: calc(var(--r) * 0.3); min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pz.pz[data-phone=tall] .caption .subl:empty { display: none; }
+.pz.pz[data-phone=tall][data-phase=play] .caption { right: calc(var(--pad) + var(--sar) + var(--r) * 5); }
+.pz.pz[data-phone=tall][data-phase=play] .caption .main { font-size: calc(var(--r) * 1.15); }
+.pz.pz[data-phone=tall] .corner.r { right: calc(var(--pad) + var(--sar)); bottom: calc(var(--tray-h) + (var(--strip-h) - var(--chip)) / 2); gap: calc(var(--r) * 0.5); z-index: 7; transition: opacity 0.2s ease; }
+.pz.pz[data-phone=tall][data-phase=play] .corner.r { opacity: 0; pointer-events: none; }
+.pz.pz[data-phone=tall][data-cine=on] .hint { opacity: 1; }
+.pz.pz[data-phone=tall] .hint { left: auto; right: calc(var(--pad) + var(--sar)); bottom: calc(var(--tray-h) + (var(--strip-h) - var(--chip)) / 2); z-index: 7; }
+.pz.pz[data-phone=tall] .toast { bottom: calc(var(--sc-bot) + var(--r) * 0.6); }
+/* the tray: four moves two by two, then the bench as pictures. It keeps its place while a turn plays, so the scene never jumps. */
+.pz.pz[data-phone=tall] .tray { height: var(--tray-h); padding: calc(var(--r) * 0.25) calc(var(--pad) + var(--sar)) calc(var(--r) * 0.75 + var(--sab)) calc(var(--pad) + var(--sal)); flex-direction: column; gap: calc(var(--r) * 0.5); background: var(--ground); }
+.pz.pz[data-phone=tall][data-phase=play] .tray { transform: none; opacity: 0.28; pointer-events: none; }
+.pz.pz[data-phone=tall][data-phase=over] .tray, .pz.pz[data-phone=tall][data-phase=load] .tray { transform: none; opacity: 0; pointer-events: none; }
+.pz.pz[data-phone=tall] .tray .moves { flex: none; height: calc(var(--r) * 7.5); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); gap: calc(var(--r) * 0.5); }
+.pz.pz[data-phone=tall] .tray .say { flex: none; height: calc(var(--r) * 7.5); justify-content: center; padding: 0; }
+.pz.pz[data-phone=tall] .tray .sep { display: none; }
+.pz.pz[data-phone=tall] .tray .bench { flex: none; height: calc(var(--r) * 4); gap: 6px; }
+.pz.pz[data-phone=tall] .move { padding: calc(var(--r) * 0.5) calc(var(--r) * 0.8) calc(var(--r) * 0.45) calc(var(--r) * 0.9); display: flex; flex-direction: column; justify-content: center; }
+.pz.pz[data-phone=tall] .move .d { margin-top: calc(var(--r) * 0.4); }
+.pz.pz[data-phone=tall] .tip { max-width: calc(var(--pz-w) - var(--pad) * 2 - var(--sal) - var(--sar)); }
+.pz.pz[data-phone=tall] .move:nth-child(even) .tip { left: auto; right: -1px; }
+.pz.pz[data-phone=wide] .tip { max-width: calc(var(--pz-w) - 16px - var(--sal) - var(--sar)); } .pz.pz[data-phone=wide] .move:nth-child(n+3) .tip { left: auto; right: -1px; } /* sideways the held card of the third and fourth moves ran past the window's right edge (431 to 739 in 644, measured): theirs hangs from the chip's right edge */
+.pz.pz[data-phone=tall] .sw { flex-direction: column; justify-content: center; gap: 3px; padding: 2px 6px 6px; border-color: var(--hair); }
+.pz.pz[data-phone=tall] .sw.out { flex: 1 1 0; padding: 2px 6px 6px; }
+.pz.pz[data-phone=tall] .sw .spr { width: 100%; height: calc(var(--r) * 2.75); }
+.pz.pz[data-phone=tall] .sw .t { flex: none; width: 100%; } .pz.pz[data-phone=tall] .sw .n { display: none; }
+/* why the bench is shut, or may be: one line over the bench, which gives it the room */
+.pz.pz[data-phone=tall] .bench .why { left: calc(var(--pad) + var(--sal)); right: calc(var(--pad) + var(--sar)); top: calc(var(--r) * 8.3); bottom: auto; line-height: 1; overflow: hidden; text-overflow: ellipsis; }
+.pz.pz[data-phone=tall] .tray .bench.heldin, .pz.pz[data-phone=tall] .tray .bench.maybe { padding-top: calc(var(--r) * 1.1); }
+.pz.pz[data-phone=tall] .bench.heldin .sw .spr, .pz.pz[data-phone=tall] .bench.maybe .sw .spr { height: calc(var(--r) * 1.8); }
+.pz.pz[data-phone=tall] .sw > .card { left: calc(var(--pad) + var(--sal)); right: calc(var(--pad) + var(--sar)); width: auto; bottom: calc(var(--r) * 5.25 + var(--sab)); }
+/* the history: the whole window, up from the foot */
+.pz.pz[data-phone=tall] .sheet { left: 0; top: 0; bottom: 0; width: auto; z-index: 11; border: 0; background: #070a11; padding: var(--sat) var(--sar) var(--sab) var(--sal); transform: translateY(100%); }
+.pz.pz[data-phone=tall][data-sheet=open] .sheet { transform: none; }
+.pz.pz[data-phone=tall] .hist-h { padding: calc(var(--r) * 0.5) var(--pad); gap: calc(var(--r) * 0.6); }
+.pz.pz[data-phone=tall] .hist { padding: 0 calc(var(--pad) - var(--r) * 0.4) calc(var(--r) * 0.8) var(--pad); }
+.pz.pz[data-phone=tall] .row { font-size: calc(var(--r) * 0.875); padding-top: calc(var(--r) * 0.3); padding-bottom: calc(var(--r) * 0.3); }
+.pz.pz[data-phone=tall] .teamp .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.pz.pz[data-phone=tall] .teamp .card .hd { flex-wrap: wrap; gap: calc(var(--r) * 0.2) calc(var(--r) * 0.4); }
+.pz.pz[data-phone=tall] .teamp .card .hd img { width: 48px; height: 48px; margin: -6px 0 -2px -6px; }
+.pz.pz[data-phone=tall] .teamp .card .nm { font-size: calc(var(--r) * 1.1); white-space: normal; }
+.pz.pz[data-phone=tall] .teamp .card .kv { grid-template-columns: auto minmax(0, 1fr); gap: calc(var(--r) * 0.25) calc(var(--r) * 0.5); margin: calc(var(--r) * 0.6) 0; }
+/* the end: one column, which scrolls inside itself if the window is short: who won, the chart, the turning points, one turn */
+.pz.pz[data-phone=tall][data-phase=over] .top { height: calc(var(--sat) + var(--bar-h)); z-index: 7; } .pz.pz[data-phone=wide][data-phase=over] .top { z-index: 7; } /* sideways too: the end frame (6, later in the page) lay over Menu's Sound, which could not be pressed there */ /* over the end frame (6), which scrolls under the mark of where the bot runs and under Menu's chips; under a sheet (11) */
+.pz.pz[data-phone=tall][data-phase=over] .top .title { display: none; }
+.pz.pz[data-phone=tall][data-phase=over] .top input.me { max-width: none; }
+.pz.pz[data-phone=tall] .top [data-el=again], .pz.pz[data-phone=tall] .top [data-el=board] { position: absolute; top: calc(var(--pz-h) - var(--sab) - var(--pad) - var(--chip)); justify-content: center; }
+.pz.pz[data-phone=tall] .top [data-el=again] { left: calc(var(--pad) + var(--sal)); width: calc(58% - var(--pad) - var(--sal)); }
+.pz.pz[data-phone=tall] .top [data-el=board] { left: calc(58% + var(--pad) * 0.5); right: calc(var(--pad) + var(--sar)); }
+.pz.pz[data-phone=tall] .top:not(:has([data-el=board]:not([hidden]))) [data-el=again] { width: auto; right: calc(var(--pad) + var(--sar)); }
+.pz.pz[data-phone=tall] .namewhy { position: absolute; left: calc(var(--pad) + var(--sal)); right: calc(var(--pad) + var(--sar)); top: calc(var(--sat) + var(--bar-h) + 2px); white-space: normal; }
+/* Before a battle the place, not the dark end frame, is under the bar: the reason a name was refused stands on a back
+   of its own there, as every word over the place does. */
+.pz.pz[data-phone=tall][data-phase=first] .namewhy:not(:empty) { right: auto; max-width: calc(100% - var(--pad) * 2 - var(--sal) - var(--sar)); top: calc(var(--sat) + var(--bar-h) + 5px); padding: 3px 7px; background: rgba(7, 10, 17, 0.86); border-radius: 4px; }
+.pz.pz[data-phone=tall] .over { left: calc(var(--pad) + var(--sal) - 10px); right: calc(var(--pad) + var(--sar) - 10px); padding: 0 10px; width: auto; transform: none; top: calc(var(--sat) + var(--bar-h) + var(--r) * 0.4); bottom: calc(var(--sab) + var(--pad) + var(--chip) + var(--r) * 0.6); display: block; overflow-y: auto; }
+.pz.pz[data-phone=tall] .over .head { display: block; margin-bottom: calc(var(--r) * 0.7); }
+.pz.pz[data-phone=tall] .over h1 { font-size: calc(var(--r) * 2.1); margin-top: calc(var(--r) * 0.3); }
+.pz.pz[data-phone=tall] .over p.sub { margin-top: calc(var(--r) * 0.3); font-size: calc(var(--r) * 0.875); }
+.pz.pz[data-phone=tall] .final { margin-top: calc(var(--r) * 0.6); grid-template-columns: auto minmax(0, 1fr); gap: 0 calc(var(--r) * 0.6); }
+.pz.pz[data-phone=tall] .final .m { width: 42px; height: 42px; flex: none; } .pz.pz[data-phone=tall] .final .m img { flex: none; transform: scale(0.75); }
+.pz.pz[data-phone=tall] .over .big { height: calc(var(--r) * 9); min-height: 0; }
+.pz.pz[data-phone=tall] .tp { gap: calc(var(--r) * 0.4); margin-top: calc(var(--r) * 0.5); }
+.pz.pz[data-phone=tall] .tp button { padding: calc(var(--r) * 0.4) calc(var(--r) * 0.45); min-height: var(--chip); }
+.pz.pz[data-phone=tall] .tp .p { display: none; }
+.pz.pz[data-phone=tall] .tp .k { margin: 0; gap: calc(var(--r) * 0.3); flex-wrap: wrap; } .pz.pz[data-phone=tall] .tp .k b { font-size: calc(var(--r) * 1.15); flex: 1 0 100%; text-align: right; }
+.pz.pz[data-phone=tall] .detail { height: auto; margin-top: calc(var(--r) * 0.7); padding-top: calc(var(--r) * 0.4); display: block; }
+.pz.pz[data-phone=tall] .detail .dh { height: var(--chip); margin-bottom: calc(var(--r) * 0.3); gap: calc(var(--r) * 0.5); }
+.pz.pz[data-phone=tall] .detail .dh .t { font-size: calc(var(--r) * 1.15); white-space: nowrap; }
+.pz.pz[data-phone=tall] .detail .dh .t + .lab { flex: none; white-space: nowrap; line-height: 1.3; } .pz.pz[data-phone=tall] .detail .dh .t + .lab > .swing { display: block; color: var(--ink); } /* the open turn's head: "Your chance" over its two figures, both whole (it was one line cut short with an ellipsis) */
+.pz.pz[data-phone=tall] .detail .dh .chip + .lab { display: none; }
+.pz.pz[data-phone=tall] .detail .cols { display: block; }
+.pz.pz[data-phone=tall] .detail .lines { overflow: visible; }
+.pz.pz[data-phone=tall] .detail.wide .lines { columns: 1; }
+.pz.pz[data-phone=tall] .detail .think { overflow: visible; padding: calc(var(--r) * 0.6) 0 0; margin-top: calc(var(--r) * 0.6); border-left: 0; border-top: 1px solid var(--hair2); }
+.pz.pz[data-phone=tall] .opts { gap: 0 calc(var(--r) * 1); grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--r) * 12.5)), 1fr)); } /* two columns only where each holds the longest name whole ("\2192  Deoxys-Defense" with its bar and figure: 200 px); on a phone upright that is one column */
+.pz.pz[data-phone=tall] .opt { height: auto; min-height: calc(var(--r) * 1.75); grid-template-columns: minmax(0, 1fr) calc(var(--r) * 1.9) calc(var(--r) * 2.2); gap: calc(var(--r) * 0.35); }
+
+/* The place the battle stands in (terrain.js), when it is drawn. Upright the bar and the tray are not over the scene,
+   so the fades the desktop lays under them are not wanted, and the caption, in its own strip, needs no back. */
+.pz.pz[data-phone=tall][data-terrain] .scene::before, .pz.pz[data-phone=tall][data-terrain] .scene::after { display: none; }
+.pz.pz[data-phone=tall][data-terrain] .caption .main:not(:empty) { display: -webkit-box; padding: 0; background: none; border-radius: 0; }
+
+/* A plate's dark back on the drawn place. The screen measures the picture behind each plate and gives the figure
+   as --behind (the lightness of its lightest tenth, 0 to 1). On a phone's small scene the back is only as large as
+   the words and only as dark as the picture needs: nothing on a dark one (a night sky is 0.01 to 0.02), growing
+   quickly to 0.74 at 0.055 and beyond (day is 0.24 to 0.58). On a clear night that leaves the other side's plate
+   bare on the sky, and gives his own a soft back where the pool of light under his Pokemon lies behind it (0.04 to
+   0.08: the pool is dithered, and its bright pixels are far lighter than the figure). While a weather is up the
+   back is at its most at every hour: rain, hail and sand are light and cross the words. The words that were grey
+   are lighter, so that every one keeps 4.5 to 1 with what lies behind (the phone proof measures it on every place,
+   hour and weather). The six marks stand outside the back on the scene, each on a small disc of the same darkness. */
+.pz.pz.pz[data-phone] .hud::before { display: none; } /* the screen's block (on a light picture, and under every weather): the phone draws its own back, below */
+.pz.pz[data-phone][data-terrain] .hud { --a: clamp(0, calc((var(--behind, 0) - 0.025) * 25), 0.74); --back: rgba(6, 9, 15, var(--a)); }
+.pz.pz[data-phone][data-terrain][data-weather]:not([data-weather=""]) .hud { --a: 0.74; }
+.pz.pz[data-phone][data-terrain] .hud .plate { --muted: #b3bccd; --low: #f59a8b; background: var(--back); }
+.pz.pz[data-phone][data-terrain] .hud .pip { --disc: min(22px, calc(100% - 3px)); background: radial-gradient(circle closest-side, var(--back) 0, var(--back) 94%, transparent 100%) center / var(--disc) var(--disc) no-repeat; }
+
+/* ---------- wide: sideways, or any short window ---------- */
+/* Sideways the bar is thin and the tray one row: the fades under them are as deep as those, and his own Pokemon's line
+   is the upper edge of the tray's band (phone.js: --band). */
+.pz.pz[data-phone=wide][data-terrain] .scene::before { height: calc(var(--sat) + var(--bar-h) + var(--r) * 1.5); }
+.pz.pz[data-phone=wide][data-terrain] .scene::after { height: calc(var(--band, 70px) / 0.86); }
+.pz.pz[data-phone=wide][data-terrain] .caption .main:not(:empty) { padding: 0; background: none; } /* the caption lies on the tray's dark band here and needs no back of its own */
+.pz.pz[data-phone=wide] { --tray-h: calc(var(--chip) + var(--r) * 0.45 + var(--sab)); }
+.pz.pz[data-phone=wide] .top .title { margin-right: calc(var(--r) * 5.2); }
+.pz.pz[data-phone=wide] .top .chip[data-el=more] { margin-left: calc(var(--r) * 11.6); }
+.pz.pz[data-phone=wide][data-phase=over] .top .title { margin-right: 0; } .pz.pz[data-phone=wide][data-phase=over] .top .chip[data-el=more] { margin-left: 0; }
+.pz.pz[data-phone=wide] .chance .line { height: calc(var(--r) * 2.2); }
+.pz.pz[data-phone=wide] .corner.r { top: calc(var(--sat) + (var(--bar-h) - var(--chip)) / 2); bottom: auto; right: calc(var(--pad) + var(--sar) + var(--chip) + var(--r) * 0.6); gap: calc(var(--r) * 0.5); z-index: 7; }
+.pz.pz[data-phone=wide] .weather { left: auto; right: calc(var(--pad) + var(--sar) + var(--sheet, 0px)); transform: none; top: calc(var(--sat) + var(--bar-h)); transition: right 0.3s ease, opacity 0.3s ease; }
+.pz.pz[data-phone=wide] .hud.net { width: calc(var(--r) * 11.5); left: max(calc(var(--pad) + var(--sal)), calc(var(--net-x) - var(--kn) * 32px - var(--r) * 12.5)); top: calc(var(--sat) + var(--bar-h) + var(--r) * 0.4); }
+.pz.pz[data-phone=wide][data-sheet=open] .pips { display: none; }
+.pz.pz[data-phone=wide] .hud.you { left: calc(var(--you-x) + var(--ky) * 30px + var(--r) * 0.5); top: auto; bottom: calc(var(--band, 70px) / 0.86 + var(--r) * 0.4); width: var(--you-w, calc(var(--r) * 11.5)); } /* its foot above the dark band the tray lies on (the band would cover its last line) */
+.pz.pz[data-phone=wide] .caption { bottom: calc(var(--tray-h) + var(--r) * 0.5); }
+.pz.pz[data-phone=wide] .caption .main { font-size: calc(var(--r) * 1.1); } .pz.pz[data-phone=wide] .caption .subl { margin-top: calc(var(--r) * 0.2); }
+.pz.pz[data-phone=wide][data-phase=play] .caption { bottom: calc(var(--sab) + var(--r) * 0.9); left: calc(var(--r) * 6 + var(--sal)); right: calc(var(--r) * 6 + var(--sar) + var(--sheet, 0px)); } .pz.pz[data-phone=wide][data-phase=play] .caption .main { font-size: calc(var(--r) * 1.3); }
+.pz.pz[data-phone=wide][data-cine=on] .caption { bottom: calc(var(--sab) + var(--r) * 0.5); }
+.pz.pz[data-phone=wide][data-phase=load] .caption { bottom: 46%; }
+.pz.pz[data-phone=wide] .hint { left: calc(var(--pad) + var(--sal)); bottom: calc(var(--sab) + var(--r) * 0.45); }
+.pz.pz[data-phone=wide] .toast { bottom: calc(var(--tray-h) + var(--r) * 2.6); }
+/* the tray: one row, the moves by name and the bench by picture */
+.pz.pz[data-phone=wide] .tray { padding: calc(var(--r) * 1.6) calc(var(--pad) + var(--sar)) calc(var(--r) * 0.45 + var(--sab)) calc(var(--pad) + var(--sal)); gap: calc(var(--r) * 0.4); }
+.pz.pz[data-phone=wide][data-sheet=open]:not([data-phase=play], [data-phase=over], [data-phase=load], [data-phase=first]) .tray { opacity: 0.3; pointer-events: none; } /* (only while the tray is up: where it is put away it stays unseen) */
+.pz.pz[data-phone=wide] .tray .moves { flex: 5 1 0; gap: calc(var(--r) * 0.4); } .pz.pz[data-phone=wide] .tray .bench { flex: 4 1 0; gap: calc(var(--r) * 0.4); }
+.pz.pz[data-phone=wide] .tray .say { flex: 2 1 0; font-size: calc(var(--r) * 1.15); }
+.pz.pz[data-phone=wide] .sep { margin: calc(var(--r) * 0.2) calc(var(--r) * 0.2); }
+.pz.pz[data-phone=wide] .move { min-height: var(--chip); padding: 0 calc(var(--r) * 0.6) 0 calc(var(--r) * 0.8); display: flex; align-items: center; }
+.pz.pz[data-phone=wide] .move .n { font-size: calc(var(--r) * 0.95); } .pz.pz[data-phone=wide] .move .d { display: none; }
+.pz.pz[data-phone=wide] .move[aria-label^="Hidden Power"] { flex-direction: column; align-items: stretch; justify-content: center; padding-right: calc(var(--r) * 0.3); } .pz.pz[data-phone=wide] .move[aria-label^="Hidden Power"] .n { font-size: calc(var(--r) * 0.84); }
+.pz.pz[data-phone=wide] .move[aria-label^="Hidden Power"] .d { display: flex; margin-top: 2px; } .pz.pz[data-phone=wide] .move[aria-label^="Hidden Power"] .d .lab + .lab { display: none; }
+.pz.pz[data-phone=wide] .move::before { top: calc(var(--r) * 0.5); bottom: calc(var(--r) * 0.5); }
+.pz.pz[data-phone=wide] .sw { min-height: var(--chip); flex-direction: column; justify-content: center; gap: 2px; padding: 1px 6px 5px; border-color: var(--hair); }
+.pz.pz[data-phone=wide] .sw.out { flex: 1 1 0; padding: 1px 6px 5px; }
+.pz.pz[data-phone=wide] .sw .spr { width: 100%; height: 32px; } .pz.pz[data-phone=wide] .sw .spr img { transform: translate(-50%, -50%) scale(0.75); }
+.pz.pz[data-phone=wide] .sw .t { flex: none; width: 100%; } .pz.pz[data-phone=wide] .sw .n { display: none; }
+.pz.pz[data-phone=wide] .bench .why { left: auto; right: calc(var(--pad) + var(--sar)); bottom: calc(var(--chip) + var(--r) * 0.75 + var(--sab)); }
+.pz.pz[data-phone=wide] .sw > .card { left: auto; right: calc(var(--pad) + var(--sar)); bottom: calc(100% - var(--r) * 1.2); }
+/* the history: the right-hand sheet, half the window, down to the foot */
+.pz.pz[data-phone=wide] .sheet { top: calc(var(--sat) + var(--bar-h)); bottom: 0; width: min(calc(var(--r) * 28), 50%); z-index: 8; padding: 0 var(--sar) var(--sab) 0; }
+.pz.pz[data-phone=wide] .hist-h { padding: calc(var(--r) * 0.4) var(--pad); }
+.pz.pz[data-phone=wide] .teamp .grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.pz.pz[data-phone=wide] .teamp .card { display: grid; }
+/* the end: two columns. Who won, the chart and the turning points at the left; one turn at the right. */
+.pz.pz[data-phone=wide] .over { left: calc(var(--pad) + var(--sal)); right: calc(var(--pad) + var(--sar)); width: auto; transform: none; top: calc(var(--sat) + var(--bar-h)); bottom: calc(var(--sab) + var(--r) * 0.5); display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; column-gap: calc(var(--r) * 1.4); }
+.pz.pz[data-phone=wide] .over > * { grid-column: 1; }
+/* the head: the headline with the game's facts after it on one line, and the two sixes under it, all inside the left
+   column. (The sixes stood beside the headline, and at 644 wide the last of each lay over the open turn's head; a
+   longer headline, "PokeZero won.", pushed them further.) */
+.pz.pz[data-phone=wide] .over .head { display: block; margin-bottom: calc(var(--r) * 0.3); }
+.pz.pz[data-phone=wide] .over .head > div:first-child { display: flex; align-items: baseline; gap: calc(var(--r) * 0.7); min-width: 0; }
+.pz.pz[data-phone=wide] .over .head > div:first-child > .lab { order: 1; white-space: nowrap; }
+.pz.pz[data-phone=wide] .over h1 { font-size: calc(var(--r) * 1.5); margin: 0; white-space: nowrap; }
+.pz.pz[data-phone=wide] .over p.sub { display: none; }
+.pz.pz[data-phone=wide] .final { grid-template-columns: auto minmax(0, 1fr); gap: 0 calc(var(--r) * 0.5); margin-top: calc(var(--r) * 0.15); }
+.pz.pz[data-phone=wide] .final .m { width: 30px; height: 22px; flex: none; } .pz.pz[data-phone=wide] .final .m img { flex: none; transform: scale(0.5); } .pz.pz[data-phone] .final .m.q .ball { width: auto; flex: none; max-height: 70%; }
+.pz.pz[data-phone=wide] .over .big { min-height: 0; margin-top: 0; }
+.pz.pz[data-phone=wide] .tp { gap: calc(var(--r) * 0.4); margin-top: calc(var(--r) * 0.3); }
+.pz.pz[data-phone=wide] .tp button { padding: calc(var(--r) * 0.3) calc(var(--r) * 0.45); min-height: var(--chip); }
+.pz.pz[data-phone=wide] .tp .p { display: none; } .pz.pz[data-phone=wide] .tp .k { margin: 0; gap: calc(var(--r) * 0.3); } .pz.pz[data-phone=wide] .tp .k .lab { white-space: nowrap; } .pz.pz[data-phone=wide] .tp .k b { font-size: calc(var(--r) * 1.1); }
+/* a cell is a quarter of half the window: its flag and its figure on one line, its turn under them (on one line the figure lay over the next cell's flag at 644 wide) */
+.pz.pz[data-phone=wide] .tp .k { flex-wrap: wrap; row-gap: calc(var(--r) * 0.2); } .pz.pz[data-phone=wide] .tp .k > .lab { order: 3; flex: 1 0 100%; letter-spacing: 0.04em; } .pz.pz[data-phone=wide] .tp .k b { margin-left: auto; }
+.pz.pz[data-phone=wide] .over .detail { grid-column: 2; grid-row: 1 / -1; height: auto; margin: 0; padding: 0 0 0 calc(var(--r) * 1.4); border-top: 0; border-left: 1px solid var(--hair); display: block; overflow-y: auto; }
+.pz.pz[data-phone=wide] .detail .dh { height: var(--chip); margin-bottom: calc(var(--r) * 0.2); gap: calc(var(--r) * 0.5); }
+.pz.pz[data-phone=wide] .detail .dh .t { font-size: calc(var(--r) * 1.15); white-space: nowrap; }
+.pz.pz[data-phone=wide] .detail .dh .t + .lab { flex: none; white-space: nowrap; line-height: 1.3; } .pz.pz[data-phone=wide] .detail .dh .t + .lab > .swing { display: block; color: var(--ink); } /* the open turn's head: "Your chance" over its two figures, both whole (it was one line cut short with an ellipsis) */
+.pz.pz[data-phone=wide] .detail .dh .chip + .lab { display: none; }
+.pz.pz[data-phone=wide] .detail .cols { display: block; }
+.pz.pz[data-phone=wide] .detail .lines { overflow: visible; } .pz.pz[data-phone=wide] .detail.wide .lines { columns: 1; }
+.pz.pz[data-phone=wide] .detail .think { overflow: visible; padding: calc(var(--r) * 0.5) 0 0; margin-top: calc(var(--r) * 0.5); border-left: 0; border-top: 1px solid var(--hair2); }
+.pz.pz[data-phone=wide] .opts { gap: 0 calc(var(--r) * 1); grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--r) * 12.5)), 1fr)); } /* sideways too, two columns only where each holds the longest name whole (at 644 wide they did not: one column there) */
+.pz.pz[data-phone=wide] .opt { height: auto; min-height: calc(var(--r) * 1.6); grid-template-columns: minmax(0, 1fr) calc(var(--r) * 1.9) calc(var(--r) * 2.2); gap: calc(var(--r) * 0.35); }
+
+/* [types] A Pokemon that is not what its species says (Color Change, Transform, Forecast): its types stand on the
+   plate at 12 px. Upright the word "Transformed" is left to the card, which says into what: the plate has one row
+   to spare, and the types are what is asked for. The card's "was Normal" keeps the 12 px floor. */
+.pz.pz[data-phone] .card .ty .how { font-size: 12px; }
+
+/* [seat] What PokeZero would have played in his place (the screen's .seat line, its chip and the end's third
+   column). On a phone the line is short: "PokeZero: Psychic 54%  you: Earthquake 22%", with "Turn 7" before it
+   once the next choice is up. The screen's words ("would have played", "would have switched to", "would have
+   sent in") stay in the page for a reader that speaks them; a switch has the arrow the tray's own has. */
+.pz.pz[data-phone] .seat { font-size: 12px; line-height: 1.25; gap: 2px calc(var(--r) * 0.4); }
+.pz.pz[data-phone] .seat .lab, .pz.pz[data-phone] .seat .p { font-size: 12px; }
+.pz.pz[data-phone] .seat > .lab:not(.when) { font-size: 0; letter-spacing: 0; }
+.pz.pz[data-phone] .seat > .lab:not(.when)::before { content: "PokeZero:"; font: 12px/1.25 var(--sans); letter-spacing: 0; text-transform: none; color: var(--muted); }
+.pz.pz[data-phone] .seat[data-kind=switch] .pick b::before { content: "\2192\00a0"; }
+/* Its chip goes under the one chip with Sound and Fast, above Forfeit. */
+.pz.pz[data-phone] .top [data-el=pick] { display: none; position: absolute; right: calc(var(--pad) + var(--sar)); top: calc(var(--sat) + var(--bar-h) + 2px + (var(--chip) + 6px) * 2); width: calc(var(--r) * 13.5); justify-content: flex-start; background: var(--card); opacity: 1; z-index: 3; box-shadow: 0 calc(var(--r) * 0.5) calc(var(--r) * 1.5) rgba(0, 0, 0, 0.6); }
+.pz.pz[data-phone][data-more=open] .top [data-el=pick]:not([hidden]) { display: inline-flex; }
+.pz.pz[data-phone] .top:has([data-el=pick]:not([hidden])) [data-el=forfeit] { top: calc(var(--sat) + var(--bar-h) + 2px + (var(--chip) + 6px) * 3); }
+/* Upright it is one row of its own between the strip and the tray, under the picture like the caption. The row's
+   height is taken from the tray (its move rows 48 px, not 56), and only while the engine gives a pick during play,
+   so the scene and both Pokemon keep their size. A long one cuts "you: ..." short before anything else. */
+.pz.pz[data-phone=tall] { --seat-h: 0px; }
+.pz.pz[data-phone=tall]:has(.top [data-el=pick]:not([hidden])) { --seat-h: calc(var(--r) * 1.125); }
+.pz.pz.pz[data-phone=tall] .tray { height: calc(var(--tray-h) - var(--seat-h)); }
+.pz.pz[data-phone=tall]:has(.top [data-el=pick]:not([hidden])) .tray .moves, .pz.pz[data-phone=tall]:has(.top [data-el=pick]:not([hidden])) .tray .say { height: calc(var(--r) * 6.5); }
+.pz.pz[data-phone=tall]:has(.top [data-el=pick]:not([hidden])) .tray .bench { height: calc(var(--r) * 3.875); }
+.pz.pz[data-phone=tall]:has(.top [data-el=pick]:not([hidden])) .move { padding-top: calc(var(--r) * 0.25); padding-bottom: calc(var(--r) * 0.25); }
+.pz.pz[data-phone=tall]:has(.top [data-el=pick]:not([hidden])) .move .d { margin-top: calc(var(--r) * 0.2); }
+.pz.pz[data-phone=tall]:has(.top [data-el=pick]:not([hidden])) .bench .why { top: calc(var(--r) * 7.3); }
+.pz.pz[data-phone=tall] .seat { left: calc(var(--pad) + var(--sal)); right: calc(var(--pad) + var(--sar)); top: auto; bottom: calc(var(--tray-h) - var(--seat-h)); height: var(--seat-h); max-width: none; padding: 0; border-radius: 0; background: none; flex-wrap: nowrap; align-items: center; overflow: hidden; z-index: 7; }
+.pz.pz[data-phone=tall] .seat > * { flex: none; } .pz.pz[data-phone=tall] .seat .diff { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Sideways it is a small block at the scene's lower right, beside the other side's ground and above the band the
+   tray lies on, on the screen's dark back; it keeps its place while a turn plays. With the history open there is
+   no room at the right, and it waits. */
+.pz.pz[data-phone=wide] .seat { left: calc(var(--net-x) + var(--kn) * 32px + var(--r) * 0.5); right: calc(var(--pad) + var(--sar)); top: auto; bottom: calc(var(--band, 70px) / 0.86 + var(--r) * 0.4); max-width: none; padding: calc(var(--r) * 0.35) calc(var(--r) * 0.6); align-content: flex-start; }
+.pz.pz[data-phone=wide][data-sheet=open] .seat { display: none; }
+/* The end: the chart's label and "You played its pick N of M times" go onto two rows when one is too narrow, and
+   the label over his own options does too. The three parts of a turn stand one under another, as the two did. */
+.pz.pz[data-phone] .over-h { flex-wrap: wrap; gap: calc(var(--r) * 0.3) calc(var(--r) * 1); }
+.pz.pz[data-phone] .detail .think > .lab2 { flex-wrap: wrap; white-space: normal; row-gap: calc(var(--r) * 0.3); }
+
+/* ---------- [first] the first screen, the model's panels and the leaderboard on a phone ----------
+   Before a battle there is no tray and no strip: the scene runs from under the bar to the foot of the screen, his six
+   stand in it (phone.js: two rows of three upright, one row sideways) and Play is under them. The bar holds his
+   name and Menu; the models' chip and Leaderboard are under Menu with Sound. A Pokemon's card, the model's offer
+   and the list of models are sheets from the foot, as a bench Pokemon's card is. */
+.pz.pz[data-phone=tall][data-phase=first] { --line-h: 0px; --sc-bot: 0px; }
+.pz.pz[data-phone=tall][data-phase=first] > .first { top: var(--sc-top); }
+.pz.pz[data-phone][data-phase=first] .top .title { display: none; } .pz.pz[data-phone][data-phase=first] .top input.me { max-width: none; flex: 1 1 auto; min-width: 0; }
+.pz.pz[data-phone] .top [data-el=modelBtn], .pz.pz[data-phone][data-phase=first] .top [data-el=board] { display: none; position: absolute; left: auto; right: calc(var(--pad) + var(--sar)); top: calc(var(--sat) + var(--bar-h) + 2px + var(--chip) + 6px); width: calc(var(--r) * 13.5); height: var(--chip); min-height: var(--chip); padding: 0 calc(var(--r) * 0.9); justify-content: flex-start; align-items: center; background: var(--card); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.375); color: var(--ink); font: calc(var(--r) * 0.8125)/1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; opacity: 1; z-index: 3; margin: 0; box-shadow: 0 calc(var(--r) * 0.5) calc(var(--r) * 1.5) rgba(0, 0, 0, 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pz.pz[data-phone][data-phase=first] .top [data-el=modelBtn]:not([hidden]) ~ [data-el=board] { top: calc(var(--sat) + var(--bar-h) + 2px + (var(--chip) + 6px) * 2); }
+.pz.pz[data-phone][data-more=open] .top [data-el=modelBtn]:not([hidden]), .pz.pz[data-phone][data-phase=first][data-more=open] .top [data-el=board]:not([hidden]) { display: inline-flex; }
+.pz.pz[data-phone] .first .fh { left: 50%; font-size: 12px; }
+.pz.pz[data-phone=wide] .first .fh { display: none; } /* the bar stands where it would */
+.pz.pz[data-phone] .fm > .nm { bottom: calc(var(--r) * 1.4); max-width: calc(var(--slot) - 4px); overflow: hidden; text-overflow: ellipsis; font-size: calc(var(--r) * 1.0625); }
+/* [formes] A name of twelve letters or more ("Deoxys-Defense") is set a size smaller, so the whole of it stands on its
+   plate and in its place before a battle (phone.js marks it): never cut short, for the forme is its end. */
+.pz.pz[data-phone] .plate[data-long] .nm { font-size: 14px; letter-spacing: 0.01em; }
+.pz.pz[data-phone] .fm[data-long] > .nm { font-size: 14px; letter-spacing: 0; padding-left: 4px; padding-right: 4px; }
+.pz.pz[data-phone] .fm > .lab { font-size: 12px; max-width: calc(var(--slot) - 4px); overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.02em; padding: 2px 4px; }
+.pz.pz[data-phone] .fm > .lead { font-size: 12px; bottom: calc(var(--r) * 2.95); }
+/* a Pokemon's card: a sheet at the foot, over Play; a tap elsewhere puts it away (view.js) */
+.pz.pz[data-phone] .fm:hover > .card, .pz.pz[data-phone] .fm:focus-visible > .card { display: none; } .pz.pz[data-phone] .fm.open > .card { display: block; position: fixed; left: calc(var(--pad) + var(--sal)); right: calc(var(--pad) + var(--sar)); bottom: calc(var(--pad) + var(--sab)); top: auto; width: auto; transform: none; z-index: 7; }
+.pz.pz[data-phone=wide] .fm.open > .card { left: auto; width: min(calc(var(--r) * 24), calc(100% - var(--pad) * 2)); max-height: calc(100% - var(--sat) - var(--bar-h) - var(--pad) - var(--sab) - 4px); overflow-y: auto; overscroll-behavior: contain; }
+.pz.pz[data-phone=wide][data-phase=first][data-sheet=open] .fm > .nm { font-size: 13px; padding-left: 3px; padding-right: 3px; } /* the board open beside them: the six stand in half the width */
+.pz.pz[data-phone] .first .go { left: 50%; bottom: calc(var(--r) * 0.9 + var(--sab)); width: calc(100% - var(--pad) * 2 - var(--sal) - var(--sar)); gap: calc(var(--r) * 0.5); }
+.pz.pz[data-phone] .first .go .btn.primary { width: 100%; min-width: 0; min-height: calc(var(--r) * 3); padding: 0 calc(var(--r) * 1); font-size: calc(var(--r) * 1.0625); }
+.pz.pz[data-phone=wide] .first .go { width: min(calc(var(--r) * 22), calc(100% * var(--free, 1) - var(--pad) * 2)); left: calc(50% * var(--free, 1)); bottom: calc(var(--r) * 0.5 + var(--sab)); gap: calc(var(--r) * 0.3); } .pz.pz[data-phone=wide] .first .go .btn.primary { min-height: var(--chip); }
+.pz.pz[data-phone] .first .vs { font-size: 12px; max-width: 100%; white-space: normal; text-align: center; text-wrap: balance; } .pz.pz[data-phone] .first .vs .ckt { white-space: nowrap; } .pz.pz[data-phone=tall] .first .vs { line-height: 1.35; } .pz.pz[data-phone=tall] .first .vs .vw { display: block; } .pz.pz[data-phone=tall] .first .vs .vw .vd { display: none; } /* upright: "against PokeZero · TITLE" and, on a line of its own, where it runs */ .pz.pz[data-phone=wide] .first .vs { width: max-content; max-width: calc(var(--pz-w) * var(--free, 1) - var(--pad) * 2); } /* the line under Play takes a second line where it must; a checkpoint's title ("Gen 3 · Apr 2026 · 10M") is never broken, and nothing is cut with an ellipsis */
+/* the download's strip, above Play: two lines (what and how much; the bar and Cancel) */
+.pz.pz[data-phone] .first .dlbox { left: 50%; width: calc(100% - var(--pad) * 2 - var(--sal) - var(--sar)); bottom: calc(var(--r) * 6.6 + var(--sab)); } .pz.pz[data-phone=tall] > .first:has(.dlbox .dl) .vs .vw { display: none; } /* while the download's strip is up, the line under Play is its first line alone (the bar says where it runs), so Play and the strip stand where they did */
+.pz.pz[data-phone=wide] .first .dlbox { width: min(calc(var(--r) * 30), calc(100% * var(--free, 1) - var(--pad) * 2)); left: calc(50% * var(--free, 1)); bottom: auto; top: calc(var(--sat) + var(--bar-h) + var(--r) * 0.5); } /* sideways the strip stands in the sky, where the offer did: there is no room over Play */
+.pz.pz[data-phone] .dl { flex-wrap: wrap; white-space: normal; gap: calc(var(--r) * 0.4) calc(var(--r) * 0.7); padding: calc(var(--r) * 0.5) calc(var(--r) * 0.6) calc(var(--r) * 0.5) calc(var(--r) * 0.8); font-size: calc(var(--r) * 0.8125); } .pz.pz[data-phone] .dl .nm { flex: 1 1 auto; min-width: 0; } .pz.pz[data-phone] .dl .n { min-width: 0; font-size: 12px; } .pz.pz[data-phone] .dl .pb { flex: 1 1 40%; order: 3; } .pz.pz[data-phone] .dl .chip, .pz.pz[data-phone] .dl .btn { order: 4; min-height: var(--chip); } .pz.pz[data-phone] .dl .lab { font-size: 12px; }
+/* the offer and the update: a sheet at the foot, the four facts two by two; sideways a panel under the bar, the four in a row */
+.pz.pz[data-phone] .offer { top: auto; bottom: 0; left: 0; right: 0; transform: none; width: auto; max-width: none; max-height: calc(100% - var(--sat) - var(--bar-h)); overflow: auto; border-radius: calc(var(--r) * 0.8) calc(var(--r) * 0.8) 0 0; border-width: 1px 0 0; gap: calc(var(--r) * 0.5); padding: calc(var(--r) * 1.1) calc(var(--pad) + var(--sar)) calc(var(--r) * 1 + var(--sab)) calc(var(--pad) + var(--sal)); }
+.pz.pz[data-phone] .offer .t { font-size: calc(var(--r) * 1.7); } .pz.pz[data-phone] .offer > .lab, .pz.pz[data-phone] .offer .lab, .pz.pz[data-phone] .ml .lab, .pz.pz[data-phone] .facts4 .f .lab { font-size: 12px; }
+.pz.pz[data-phone] .facts4 { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--r) * 0.8) calc(var(--r) * 1); margin: calc(var(--r) * 0.3) 0 calc(var(--r) * 0.2); } .pz.pz[data-phone] .facts4 .f { min-width: 0; gap: calc(var(--r) * 0.3); } .pz.pz[data-phone] .facts4 .f .lab { white-space: normal; line-height: 1.3; } .pz.pz[data-phone] .facts4 .f b { font-size: calc(var(--r) * 1.35); } .pz.pz[data-phone] .facts4 .f.dim b { font-size: calc(var(--r) * 0.875); line-height: 1.55; }
+.pz.pz[data-phone] .offer .kept { font-size: calc(var(--r) * 0.8125); line-height: 1.4; }
+.pz.pz[data-phone] .offer .acts { gap: calc(var(--r) * 0.5); margin-top: calc(var(--r) * 0.4); } .pz.pz[data-phone] .offer .acts .btn { flex: 1 1 auto; justify-content: center; min-height: var(--chip); }
+.pz.pz[data-phone=wide] .offer { top: calc(var(--sat) + var(--bar-h) + 2px); bottom: auto; left: 50%; right: auto; transform: translateX(-50%); width: min(calc(var(--r) * 40), calc(100% - var(--pad) * 2)); max-height: calc(100% - var(--sat) - var(--bar-h) - 6px); border-radius: calc(var(--r) * 0.6); border-width: 1px; padding: calc(var(--r) * 0.9) calc(var(--r) * 1.2) calc(var(--r) * 0.9); } .pz.pz[data-phone=wide] .offer .facts4 { grid-template-columns: repeat(4, auto); justify-content: space-between; } .pz.pz[data-phone=wide] .offer .acts .btn { flex: 0 1 auto; }
+/* the list of models: the whole screen under the bar upright; a panel sideways */
+.pz.pz[data-phone] .models { top: calc(var(--sat) + var(--bar-h)); bottom: 0; left: 0; right: 0; transform: none; width: auto; max-width: none; max-height: none; border-radius: 0; border-width: 1px 0 0; padding: calc(var(--r) * 0.6) calc(var(--pad) + var(--sar)) calc(var(--r) * 1 + var(--sab)) calc(var(--pad) + var(--sal)); }
+.pz.pz[data-phone=wide] .models { top: calc(var(--sat) + 4px); bottom: 4px; left: 50%; right: auto; transform: translateX(-50%); width: min(calc(var(--r) * 40), calc(100% - var(--pad) * 2)); border-radius: calc(var(--r) * 0.6); border-width: 1px; }
+.pz.pz[data-phone] .models .hh { position: sticky; top: calc(var(--r) * -0.6); background: var(--card); padding: calc(var(--r) * 0.3) 0; margin-bottom: calc(var(--r) * 0.3); z-index: 1; } .pz.pz[data-phone] .models .hh .chip { min-height: var(--chip); }
+.pz.pz[data-phone] .ml { padding: calc(var(--r) * 0.9) 0 calc(var(--r) * 0.9) calc(var(--r) * 0.7); } .pz.pz[data-phone] .ml .t { font-size: calc(var(--r) * 1.35); } .pz.pz[data-phone] .ml .mst { margin-left: 0; flex-basis: 100%; }
+.pz.pz[data-phone] .ml .acts { flex-wrap: wrap; justify-content: flex-start; gap: calc(var(--r) * 0.4); } .pz.pz[data-phone] .ml .acts .chip { min-height: var(--chip); } .pz.pz[data-phone] .ml .using { font-size: 12px; min-height: var(--chip); display: inline-flex; align-items: center; }
+/* the leaderboard: the history's sheet. A game is two lines (who and how it went; when, how long, which checkpoint),
+   and the whole row presses the name. Under Menu before a battle and at the end; "Board" beside History in one. */
+.pz.pz[data-phone] .bd { padding: calc(var(--r) * 0.8) var(--pad) calc(var(--r) * 1); }
+.pz.pz[data-phone] .bd .ct, .pz.pz[data-phone] .bd .lines .lf, .pz.pz[data-phone] .bd .gm .at, .pz.pz[data-phone] .bd .gm .tn, .pz.pz[data-phone] .bd .gm .ck { font-size: 12px; }
+.pz.pz[data-phone] .bd .ct { flex-wrap: wrap; } .pz.pz[data-phone] .bd .sum { flex-wrap: wrap; } .pz.pz[data-phone] .bd .lines .chip { min-height: var(--chip); }
+.pz.pz[data-phone] .bd .gm { position: relative; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "who who res" "at tn ck"; gap: 3px calc(var(--r) * 0.7); min-height: var(--chip); padding: 5px 0; font-size: calc(var(--r) * 0.875); }
+.pz.pz[data-phone] .bd .gm .who { grid-area: who; } .pz.pz[data-phone] .bd .gm .who::after { content: ""; position: absolute; inset: 0; } .pz.pz[data-phone] .bd .gm .res { grid-area: res; justify-self: end; } .pz.pz[data-phone] .bd .gm .at { grid-area: at; } .pz.pz[data-phone] .bd .gm .tn { grid-area: tn; } .pz.pz[data-phone] .bd .gm .ck { grid-area: ck; justify-self: end; }
+.pz.pz[data-phone] .bd .gm:not(:has(.who)) { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "res res tn" "at at ck"; } .pz.pz[data-phone] .bd .gm:not(:has(.who)) .res { justify-self: start; } .pz.pz[data-phone] .bd .gm:not(:has(.who)) .tn { justify-self: end; }
+.pz.pz[data-phone] .bd .who-h .chip, .pz.pz[data-phone] .bd .who-h button { min-height: var(--chip); } .pz.pz[data-phone] .bd .find { font-size: 16px; } /* 16 px: a smaller field makes a phone's browser zoom in on it */
+/* a panel's veil is the screen's (light, under the panel): the phone's own opaque one is for the team's panel only */
+.pz.pz[data-phone] .modal .shade { z-index: auto; background: rgba(3, 5, 11, 0.6); } .pz.pz[data-phone] .modal .shade.soft { background: rgba(3, 5, 11, 0.3); }
+/* the faster mark on a plate has the first screen's class name: nothing of that box may reach it */
+.pz.pz[data-phone] .s .first { position: static; inset: auto; z-index: auto; pointer-events: auto; }
+/* the chart's own words are drawn in a box 400 wide that is scaled to the sheet: upright they are set larger, so that none is under 12 px on the screen */
+.pz.pz[data-phone=tall] .bd .chart svg { overflow: visible; } .pz.pz[data-phone=tall] .bd .chart .ax, .pz.pz[data-phone=tall] .bd .chart .ckt { font-size: 15px; } .pz.pz[data-phone=wide][data-tight] .bd .chart svg { overflow: visible; } .pz.pz[data-phone=wide][data-tight] .bd .chart .ax, .pz.pz[data-phone=wide][data-tight] .bd .chart .ckt { font-size: 17px; } /* a small phone turned: the board is half of 644 px, as narrow as upright: its chart's words drew at 9 px (15 units draw at 11.2 px in a 322 px sheet; 17 at 12.7) */
+/* Three rows (phone.js, where a row of three cannot stand apart at this size): no words over the six; at the foot Play and,
+   under it, THE LINE THAT SAYS WHAT HE PLAYS AGAINST, never dropped: one line there, the title whole (where it runs is in
+   the bar). The download's strip is one line and stands in Play's place while it comes (Play can do nothing then), over
+   that line. phone.js sets the foot's measures (--go-b, --go-g, --go-h, --go-l) as the rows are drawn together. */
+.pz.pz[data-phone=tall] > .first[data-rows="3"] .go { bottom: var(--go-b, calc(var(--r) * 0.4 + var(--sab))); gap: var(--go-g, calc(var(--r) * 0.3)); } .pz.pz[data-phone=tall] > .first[data-rows="3"] .go .btn.primary { min-height: var(--go-h, calc(var(--r) * 3)); } .pz.pz[data-phone=tall] > .first[data-rows="3"] .fm > .nm { bottom: var(--nm-b, calc(var(--r) * 1.4)); }
+.pz.pz[data-phone=tall] > .first[data-rows="3"] .vs { padding: 1px calc(var(--r) * 0.5); } .pz.pz[data-phone=tall] > .first[data-rows="3"] .vs .vw { display: none; }
+/* A download that did not arrive: its sentence and its two buttons in ONE row a finger tall (the sentence in up to
+   three short lines beside them), so the strip is no taller than the one that was coming and covers no name or
+   label, in two rows or three. */
+.pz.pz[data-phone] .dl.failed { flex-wrap: nowrap; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; }
+.pz.pz[data-phone] .dl.failed .nm { flex: 1 1 0; min-width: 0; font-size: 12px; line-height: 1.15; white-space: normal; }
+.pz.pz[data-phone] .dl.failed .btn, .pz.pz[data-phone] .dl.failed .chip { flex: none; white-space: nowrap; padding-left: 10px; padding-right: 10px; min-width: var(--chip); }
+.pz.pz[data-phone=tall] > .first[data-rows="3"]:has(.dlbox .dl) .go .btn.primary { visibility: hidden; } .pz.pz[data-phone=tall] > .first[data-rows="3"]:has(.dlbox .dl) .go { pointer-events: none; } /* (the strip stands where Play was, inside the box that holds Play and its line: that box must take no press meant for Cancel) */
+.pz.pz[data-phone=tall] > .first[data-rows="3"] .dlbox { bottom: calc(var(--go-b, calc(var(--r) * 0.4 + var(--sab))) + var(--go-l, 18.2px) + var(--go-g, calc(var(--r) * 0.3))); }
+.pz.pz[data-phone=tall] > .first[data-rows="3"] .dl.failed { padding-top: 2px; padding-bottom: 2px; }
+.pz.pz[data-phone=tall] > .first[data-rows="3"] .dl:not(.failed) { flex-wrap: nowrap; gap: 8px; padding: 2px 6px 2px 10px; } .pz.pz[data-phone=tall] > .first[data-rows="3"] .dl:not(.failed) .nm { flex: 0 1 auto; white-space: nowrap; } .pz.pz[data-phone=tall] > .first[data-rows="3"] .dl:not(.failed) .nm .lab { display: none; }
+.pz.pz[data-phone=tall] > .first[data-rows="3"] .dl:not(.failed) .pb { flex: 1 1 24px; min-width: 24px; order: 0; } .pz.pz[data-phone=tall] > .first[data-rows="3"] .dl:not(.failed) .n { white-space: nowrap; }
+
+/* ---------- the panel's tabs (commit 71296c3) ----------
+   The side panel with tabs and the column of their six are the desktop's; a phone keeps its six under the plate
+   (view.js foe()) and its sheets. The sheet's head is shared, though: History and Leaderboard are its tabs and
+   its one Close stands in it, so on a phone they are a finger tall and their words 16 px. */
+.pz.pz[data-phone] .tabs { padding: calc(var(--r) * 0.25) var(--pad) 0; align-items: stretch; }
+.pz.pz[data-phone] .tabs .tab { min-height: 44px; padding: 0 calc(var(--r) * 0.75); font-size: 16px; }
+.pz.pz[data-phone] .tabs .tab:first-child { padding-left: 0; padding-right: calc(var(--r) * 0.9); min-width: 44px; }
+.pz.pz[data-phone] .tabs > .chip { margin-bottom: 0; }
+.pz.pz[data-phone] .tabs + .hist-h { padding-top: calc(var(--r) * 0.3); padding-bottom: calc(var(--r) * 0.3); }
+/* Stat changes of one size are ONE chip ("+1 Atk Def SpA SpD Spe"), which may be wider than a compact plate: it
+   never leaves the plate. On his own plate, which has two lines, it runs on to the second; on the other side's,
+   which has one, what does not fit ends in an ellipsis and its card lists each change. */
+.pz.pz[data-phone] .plate .mod.boost { max-width: 100%; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+.pz.pz[data-phone] .hud.you .plate .mod.boost[data-s*=" "] { white-space: normal; }
+
+.pz.pz[data-phone] .card .kv .bl { font-size: 12px; }
+
+/* ---------- where the bot runs (commit 1ed8ee4) ----------
+   "on this device", or on a development page "on a server · development": on show on the first screen, all
+   through a battle and at its end, in plain small letters. Upright a battle's bar has no room beside the game's
+   name, so it stands under the name; on the first screen, where the name box has the bar, it stands right of the
+   box on two lines at most; at the end, just under the bar at the right. Sideways the bar has room: it follows
+   the game's name (and the turn). */
+.pz.pz[data-phone] .top .runs { font: 12px/14px var(--sans); letter-spacing: 0; text-transform: none; flex: none; white-space: nowrap; }
+.pz.pz[data-phone] .top .runs.dev { padding: 0 4px; }
+.pz.pz[data-phone=tall] .top .runs { position: absolute; left: calc(var(--pad) + var(--sal)); top: calc(var(--sat) + var(--bar-h) - 18px); }
+.pz.pz[data-phone=tall] .top .runs.dev { margin-left: -1px; }
+.pz.pz[data-phone=tall] .top .title:has(+ .runs:not([hidden])) { transform: translateY(-7px); }
+.pz.pz[data-phone=tall][data-phase=first] .top .runs { position: static; margin-left: 0; white-space: normal; max-width: 84px; text-align: right; }
+.pz.pz[data-phone=tall][data-phase=first] .top .runs.dev { max-width: 92px; text-align: center; }
+.pz.pz[data-phone][data-phase=first] .top .me { order: -1; } /* where the game's name is not shown: his name first, then where it runs */
+/* at the end upright the bar is the name box, History and Menu and has no room: the words stand at the right of the end frame's first line ("27 turns · 2-0"), just under the bar */
+.pz.pz[data-phone=tall][data-phase=over] .top .runs { left: auto; right: calc(var(--pad) + var(--sar)); top: calc(var(--sat) + var(--bar-h) + (var(--r) * 1.6 - 16px) / 2); margin-left: 0; background: var(--ground); box-shadow: 0 0 0 calc(var(--r) * 0.3) var(--ground); }
+/* At the end the bar is two rows tall where the mark is on show: the mark stands in a strip of solid ground the
+   width of the screen, and the end frame begins under it, so the frame scrolls under one clean edge (before, the
+   mark hung over the scrolling cards and cut a card's corner). */
+.pz.pz[data-phone=tall][data-phase=over] .top:has(.runs:not([hidden]))::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: calc(var(--r) * 1.6); background: var(--ground); z-index: -1; }
+.pz.pz[data-phone=tall][data-phase=over]:has(.top .runs:not([hidden])) .over { top: calc(var(--sat) + var(--bar-h) + var(--r) * 1.6); }
+.pz.pz[data-phone=tall][data-phase=first] .top .grow { display: none; } /* upright the name box has all the room that is left */
+
+/* Sound's panel (commit 98de98b: Sound is ONE chip with a panel of two levels; the Music chip is gone). On a
+   phone Sound is one row under Menu. OFF, a press turns sound on; ON, a press puts the menu away (view.js, [phone])
+   and stands the panel where the menu was, under the bar at the right: each slider a finger tall, the sets' chips
+   and "Turn sound off" a finger's size, no words under 12 px. */
+.pz.pz[data-phone] .soundpop { left: auto !important; right: calc(var(--pad) + var(--sar)); top: calc(var(--sat) + var(--bar-h) + 2px) !important; width: min(calc(var(--r) * 21), calc(100% - var(--pad) * 2 - var(--sal) - var(--sar))); box-sizing: border-box; z-index: 13; }
+.pz.pz[data-phone] .soundpop .lab, .pz.pz[data-phone] .soundpop .n { font-size: max(12px, calc(var(--r) * 0.8125)); }
+.pz.pz[data-phone] .soundpop input[type=range] { height: 44px; }
+.pz.pz[data-phone] .soundpop .msets .chip, .pz.pz[data-phone] .soundpop .soff .chip { min-height: 44px; font-size: max(12px, calc(var(--r) * 0.75)); }
+
+/* Sideways the pick's block, which stands at the scene's lower right, is put away while Menu or Sound's panel is up. */
+.pz.pz[data-phone=wide][data-more=open] .seat, .pz.pz[data-phone=wide]:has(.soundpop:not([hidden])) .seat { display: none; }
+/* [sound wide] Sideways the Sound panel keeps to the Menu's own width and place, so that it lies over none of his plate's words (at 21r it
+   reached over his plate's name, level and HP figure at 644 wide). Each slider is a row of its own, the panel's whole width, with its name
+   and figure over its track; the chooser's chips and "Turn sound off" follow with no rule between, so that it ends above the tray's buttons. */
+.pz.pz[data-phone=wide] .soundpop { width: calc(var(--r) * 13.6); padding: calc(var(--r) * 0.5); }
+.pz.pz[data-phone=wide] .soundpop .mrow { position: relative; display: block; height: 48px; }
+.pz.pz[data-phone=wide] .soundpop .mrow + .mrow { margin-top: 6px; }
+.pz.pz[data-phone=wide] .soundpop .mrow .lab { position: absolute; left: 0; top: 0; width: auto; line-height: 1; pointer-events: none; }
+.pz.pz[data-phone=wide] .soundpop .mrow .n { position: absolute; right: 0; top: 0; min-width: 0; pointer-events: none; }
+.pz.pz[data-phone=wide] .soundpop .mrow input[type=range] { position: absolute; left: 0; bottom: 0; width: 100%; height: 44px; }
+.pz.pz[data-phone=wide] .soundpop .msets { margin-top: 6px; }
+.pz.pz[data-phone=wide] .soundpop .msets .chip { flex: 1 1 auto; justify-content: center; }
+.pz.pz[data-phone=wide] .soundpop .soff { margin-top: 6px; padding-top: 0; border-top: 0; }
+.pz.pz[data-phone=wide] .soundpop .soff .chip { flex: 1 1 auto; justify-content: center; }
+/* [sound wide, two sets] Read on a real page: with a list's own two names the set chips took a row each and the panel,
+   270 px tall, lay over the tray's last move and Switch. Sideways the panel is never taller than the room above the
+   tray and scrolls inside itself; "Turn sound off" stands before the sets, so the sliders and the way off never
+   scroll away; a set's name is one line, the two sharing a row where they can (less at a chip's sides), a row each
+   where they cannot. */
+.pz.pz[data-phone=wide] .soundpop { display: flex; flex-direction: column; max-height: calc(var(--pz-h) - var(--tray-h, calc(var(--r) * 2.05 + var(--sab) + 49px)) - var(--sat) - var(--bar-h) - 3px); /* its foot 1 px above the tray, whose height phone.js measures (--tray-h) */ overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.pz.pz[data-phone=wide] .soundpop > * { flex: none; }
+.pz.pz[data-phone=wide] .soundpop .soff { order: 1; }
+.pz.pz[data-phone=wide] .soundpop .msets { order: 2; gap: 6px; }
+.pz.pz[data-phone=wide] .soundpop .msets .chip { white-space: nowrap; padding-left: 6px; padding-right: 6px; }
+
+/* A small phone turned sideways (644 x 360), found when that size was added to the proof; all older than the music:
+   the small print of the board under 12 px; the other side's card taller than the window; at the end the name
+   box squeezed to 25 px by the mark of where the bot runs (the mark takes two lines there before the box gives way). */
+.pz.pz[data-phone] .fine { font-size: max(12px, calc(var(--r) * 0.78)); }
+.pz.pz[data-phone=wide] .hud > .card { max-height: calc(var(--pz-h) - var(--sat) - var(--sab) - var(--bar-h) - var(--r) * 1.4); overflow-y: auto; overscroll-behavior: contain; }
+.pz.pz[data-phone=wide][data-phase=over] .top .runs { white-space: normal; flex: 0 1 auto; min-width: 84px; line-height: 13px; }
+.pz.pz[data-phone=wide][data-phase=over] .top input.me { min-width: max(44px, calc(var(--r) * 5.5)); flex-shrink: 0; }
+
+/* A MOVE SHOWS ITS NAME, ITS TYPE AND ITS PP SIDEWAYS TOO, AND NO NAME IS EVER CUT OR BROKEN (a player's note on a name on two
+   lines: "I dont like the name breaking from the middle"; the rule from a phone turned, where the row
+   read "Hidden ...", "Calm ..." and showed no type or PP on Psychic and Rest). Sideways each move is two lines in its
+   44 px chip: its name on ONE line, set by the chip's own width and never under 12 px, then its type and its PP as
+   upright (their letters unspaced, to fit).
+   832 px and wider (915 x 412, 844 x 390): the moves keep the width that needs (about 137 px each) and the bench's
+   pictures take what is left, 44 px at least.
+   Narrower (data-tight, phone.js: a small phone turned, 644 x 360 and 644 x 342): four such moves cannot stand beside
+   five bench pictures, so, as was chosen ("it needs a switch button instead - which then opens the team modal"),
+   while a move is asked for the bench leaves the row and a SWITCH button stands at its end (view.js, [phone]): it
+   opens his team's sheet, whose cards carry Switch in; its five ticks are the bench's HP bars in small; where he
+   cannot switch it is dimmed and a press says why. In a forced switch there are no moves and the row is the bench. */
+.pz.pz[data-phone=wide] .move, .pz.pz[data-phone=wide] .move[aria-label^="Hidden Power"] { container-type: inline-size; flex-direction: column; align-items: stretch; justify-content: center; padding: 0 calc(var(--r) * 0.4) 0 calc(var(--r) * 0.75); }
+.pz.pz[data-phone=wide] .move .n, .pz.pz[data-phone=wide] .move[aria-label^="Hidden Power"] .n { white-space: nowrap; overflow: visible; text-overflow: clip; line-height: 1.15; font-size: clamp(12px, 12.5cqw, calc(var(--r) * 0.92)); }
+.pz.pz[data-phone=wide] .move .d { display: flex; justify-content: space-between; gap: 4px; margin-top: 1px; }
+.pz.pz[data-phone=wide] .move .d .lab, .pz.pz[data-phone=wide] .move[aria-label^="Hidden Power"] .d .lab + .lab { display: inline; white-space: nowrap; letter-spacing: 0; line-height: 14px; }
+.pz.pz[data-phone=wide] .tray { padding-left: calc(8px + var(--sal)); padding-right: calc(8px + var(--sar)); }
+.pz.pz[data-phone=wide]:not([data-tight]) .tray .moves { flex: 1 0 546px; } .pz.pz[data-phone=wide]:not([data-tight]) .tray .bench { flex: 0 1 calc(64px * 5 + var(--r) * 1.6); min-width: 0; }
+.pz.pz[data-phone=wide]:not([data-tight]) .tray .sw, .pz.pz[data-phone=wide]:not([data-tight]) .tray .sw.out { flex: 1 1 0; min-width: 44px; }
+.pz.pz[data-phone=wide][data-tight] .tray { gap: 4px; } .pz.pz[data-phone=wide][data-tight] .tray .moves { flex: 1 1 0; gap: 4px; }
+.pz.pz[data-phone=wide][data-tight] .tray:has(.moves) .bench, .pz.pz[data-phone=wide][data-tight] .tray:has(.moves) .sep { display: none; }
+.pz.pz[data-phone=wide][data-tight] .tray .tosw { display: flex !important; flex: 0 0 auto; min-width: 64px; min-height: var(--chip); flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 0 10px; margin: 0; border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.45); background: rgba(13, 18, 29, 0.72); color: var(--ink); font: 500 13px/1 var(--sans); letter-spacing: 0; text-transform: none; cursor: pointer; }
+.pz.pz[data-phone=wide][data-tight] .tray .tosw .ticks { display: flex; gap: 3px; } .pz.pz[data-phone=wide][data-tight] .tray .tosw .ticks i { width: 8px; height: 3px; border-radius: 2px; background: var(--ok); }
+.pz.pz[data-phone=wide][data-tight] .tray .tosw .ticks i.mid { background: var(--mid); } .pz.pz[data-phone=wide][data-tight] .tray .tosw .ticks i.low { background: var(--low); } .pz.pz[data-phone=wide][data-tight] .tray .tosw .ticks i.out { background: rgba(244, 246, 250, 0.2); }
+.pz.pz[data-phone=wide][data-tight] .tray .tosw.cannot { opacity: 0.45; }
+
+/* IN A CARD NO MOVE'S NAME IS BROKEN EITHER (the same rule; seen in the Team sheet at 644 wide: "Hidden / Power Fire",
+   "Sleep / Powder", the moves being a half-width column). A phone's card is now: what it is and its HP at the left,
+   its figures at the right, then its item and ability across, then its moves as FULL-WIDTH lines, each name on one
+   line with its PP at the right, then Switch in. */
+.pz.pz[data-phone] .hud > .card > .hd, .pz.pz[data-phone] .sw > .card > .hd, .pz.pz[data-phone=wide] .teamp .card > .hd { grid-column: 1; grid-row: 1; }
+.pz.pz[data-phone] .hud > .card > .hpl, .pz.pz[data-phone] .sw > .card > .hpl, .pz.pz[data-phone=wide] .teamp .card > .hpl { grid-column: 1; grid-row: 2; padding: 3px 0 calc(var(--r) * 0.6); }
+.pz.pz[data-phone] .hud > .card > .hp, .pz.pz[data-phone] .sw > .card > .hp, .pz.pz[data-phone=wide] .teamp .card > .hp { grid-column: 1; grid-row: 2; }
+.pz.pz[data-phone] .hud > .card > .sg, .pz.pz[data-phone] .sw > .card > .sg, .pz.pz[data-phone=wide] .teamp .card > .sg { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; align-self: center; }
+.pz.pz[data-phone] .hud > .card > .why, .pz.pz[data-phone] .sw > .card > .why, .pz.pz[data-phone=wide] .teamp .card > .why { grid-column: 1 / -1; grid-row: 3; }
+.pz.pz[data-phone] .hud > .card > .kv, .pz.pz[data-phone] .sw > .card > .kv, .pz.pz[data-phone=wide] .teamp .card > .kv { grid-column: 1 / -1; grid-row: 4; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 1fr); margin: calc(var(--r) * 0.45) 0 calc(var(--r) * 0.3); }
+.pz.pz[data-phone] .hud > .card > .mv, .pz.pz[data-phone] .sw > .card > .mv, .pz.pz[data-phone=wide] .teamp .card > .mv, .pz.pz[data-phone] .hud > .card > .none, .pz.pz[data-phone] .sw > .card > .none, .pz.pz[data-phone=wide] .teamp .card > .none { grid-column: 1 / -1; min-height: 0; }
+.pz.pz[data-phone] .card > .kv + .mv, .pz.pz[data-phone] .card > .kv + .none { grid-row: 5; } .pz.pz[data-phone] .card > .kv + .mv + .mv { grid-row: 6; } .pz.pz[data-phone] .card > .kv + .mv + .mv + .mv { grid-row: 7; } .pz.pz[data-phone] .card > .kv + .mv + .mv + .mv + .mv { grid-row: 8; }
+.pz.pz[data-phone] .card > .mv { grid-template-columns: auto minmax(0, 1fr) auto; } .pz.pz[data-phone] .card > .mv > span:not(.lab) { white-space: nowrap; } .pz.pz[data-phone] .card > .mv > .lab { letter-spacing: 0; white-space: nowrap; }
+/* upright the team's cards stand two across and are narrow (about 143 px inside at 360): a move's line is set at 12 px
+   with its gaps closed, and Hidden Power's type stands under its name (as in the tray) instead of beside it */
+.pz.pz[data-phone=tall] .teamp .card > .mv { font-size: 12px; gap: 4px; padding: 3px 0; } .pz.pz[data-phone=tall] .teamp .card > .mv .hpt { display: block; font: 12px/13px var(--mono); text-transform: uppercase; color: var(--muted); }
+/* a small phone turned (data-tight): the Team sheet is where he switches from, so a card and its Switch in must stand inside
+   the window (644 x 342) without a scroll: two cards across, each trimmed: a smaller picture, the figures on one line,
+   item and ability on one line, the moves' lines closer */
+.pz.pz[data-phone=wide][data-tight] .teamp { padding-top: calc(var(--sat) + 2px); } .pz.pz[data-phone=wide][data-tight] .teamp .hh { margin-bottom: 3px; } .pz.pz[data-phone=wide][data-tight] .teamp .grid { gap: 6px; }
+.pz.pz[data-phone=wide][data-tight] .teamp .card { padding: 7px 10px 8px; column-gap: 10px; }
+.pz.pz[data-phone=wide][data-tight] .teamp .card .hd { gap: 6px; } .pz.pz[data-phone=wide][data-tight] .teamp .card .hd img { width: 40px; height: 40px; margin: -4px 0 -4px -4px; }
+.pz.pz[data-phone=wide][data-tight] .teamp .card > .hpl { padding: 2px 0 calc(var(--r) * 0.5); } .pz.pz[data-phone=wide][data-tight] .teamp .card > .sg { gap: 3px 8px; }
+.pz.pz[data-phone=wide][data-tight] .teamp .card > .kv { margin: 4px 0 2px; gap: 2px 6px; }
+.pz.pz[data-phone=wide][data-tight] .teamp .card > .mv { padding: 1px 0; font-size: 13px; } /* (a card with a status or a changed stat is a line taller: at 2 px a row its foot was 2 px under a 342 px window) */
+.pz.pz[data-phone=wide][data-tight][data-input=touch] .teamp .card .go, .pz.pz[data-phone=wide][data-tight] .teamp .card > .go { margin-top: 5px; }
+
+
+/* [times] The mark on a move's button (ca358e5: "4×", "½×", "0×"; on a phone only, where no pointer can be held over a move). Upright it stands a little lower and flatter than the desktop's tab: the first row's then stands on no word of the line over the tray ("its pick"), and the second row's does not reach the row above. Sideways it is the desktop's, at the chip's top right corner. */
+.pz.pz[data-phone=tall] .move .xm { top: calc(var(--r) * -0.35); padding: 1px calc(var(--r) * 0.3); }
+.pz.pz[data-phone=wide] .move .xm { top: -10px; right: 2px; padding: 1px 3px; } /* sideways a name may run to the chip's right end on its one line ("High Jump Kick" ends 31 px short of it at 644 wide): the tab is flat and narrow, at the very corner, 6 px of it inside the chip, above the name's line */
+/* [short strip] Where the strip between the scene and the tray is under 4r (a small phone with 18 px taken: 360 x 626, the strip 3r), a two-line sentence with a line under it ("A critical hit") stood 61 px tall in 48 and ran together (measured). The sentence's type and leading give way with the strip: 17 px/1.25 at 4r, 15 px/1.14 at 3r; the line under it comes closer. Nothing changes where the strip is whole. */
+.pz.pz[data-phone=tall] .caption .main { font-size: calc(var(--r) * 1.06 - (var(--r) * 4 - var(--strip-h)) * 0.125); line-height: calc(1.25em - (var(--r) * 4 - var(--strip-h)) * 0.15); }
+.pz.pz[data-phone=tall] .caption { padding-bottom: calc((var(--r) * 4 - var(--strip-h)) * 0.15); } /* in the short strip the words stand a little up from the line under it ("its pick"), 3 px clear of it */
+.pz.pz[data-phone=tall][data-phase=play] .caption .main { font-size: calc(var(--r) * 1.15 - (var(--r) * 4 - var(--strip-h)) * 0.22); } /* while a turn plays the sentence is 18.4 px at 4r; 14.9 px at 3r, two lines 34 px */
+.pz.pz[data-phone=tall] .caption .subl { margin-top: calc(var(--r) * 0.3 - (var(--r) * 4 - var(--strip-h)) * 0.2); line-height: 1; }
+/* [pick, sideways] "Its pick" block at the scene's lower right began at the far Pokemon's middle whatever it had to say: at 644 wide "you: Explosion 4%" ran out of it at the window's edge. It is as wide as its words now, from the right, and may reach as far left as his plate's right edge before it takes another row. */
+.pz.pz[data-phone=wide] .seat { left: auto; width: max-content; max-width: calc(100% - var(--pad) - var(--sar) - var(--you-x) - var(--ky) * 30px - var(--r) * 1 - var(--you-w, calc(var(--r) * 11.5))); }
+
+/* [bar] THE REAL BAR SIDEWAYS (seen on a real page at 644 x 342: the chance's figure lay under the Board chip). Sideways History and Team stand over the bar's right end and the bar kept room for those two only; a page with a board has Board there too, and it lay over the end of the chance at every sideways size. Room is kept for Board where a page has one, and Team stands clear of Menu (its box lay 3 px over it). As the chance's room shrinks its words go first, then the line with its dot; the FIGURE never gives (whole, nothing over it), and with the words gone it keeps a dot of the line's colour before it, so that it still reads as the chance; a long mark ("on a server · development") takes two lines before the figure is touched. All of it in a battle only: on the first screen and at the end the bar holds other things (the name box, Play again, Leaderboard) and is as it was. */
+.pz.pz[data-phone=wide] .corner.r { right: calc(var(--pad) + var(--sar) + var(--r) * 4.3); }
+.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .top .chip[data-el=more] { margin-left: calc(var(--r) * 10.9); }
+.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]):has(.corner.r [data-el=boardBtn]:not([hidden])) .top .chip[data-el=more] { margin-left: calc(var(--r) * 15.9); }
+.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .top .title { margin-right: calc(var(--r) * 4.9); flex-shrink: 0; }
+.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .top > .chip { flex-shrink: 0; }
+.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .top .runs { white-space: normal; flex: 0 1 auto; min-width: min-content; }
+.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance { container: chance / inline-size; margin: 0 calc(var(--r) * 0.3); min-width: calc(var(--r) * 4.6); justify-content: flex-end; }
+.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance .n { flex: none; white-space: nowrap; } /* it keeps its 3.4r box beside the line (the line is drawn to the width it had: a figure growing from "–" to "64%" would push it under the figure) */
+.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance .line { overflow: hidden; } /* and a line drawn for more room than it has now never passes under the figure (asked for: air between the line's end and the figure) */
+.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load])[data-tight] .chance { min-width: calc(var(--r) * 4); } .pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load])[data-tight] .chance .n { font-size: calc(var(--r) * 1.35); }
+@container chance (max-width: 150px) { .pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance .lab { display: none; } }
+@container chance (max-width: 110px) { .pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance .line, .pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance .band { display: none; } .pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance .n { min-width: 0; }
+	.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance .n::before { content: ""; display: inline-block; width: calc(var(--r) * 0.5); height: calc(var(--r) * 0.5); border-radius: 50%; background: var(--you); margin-right: calc(var(--r) * 0.35); vertical-align: 0.14em; } }
+
+/* ---------- [breakdown] the play breakdown on the end screen (commit 140d06b; breakdown.js), on a phone ----------
+   Where a breakdown is on (`.over.rv`, `.tp.rv`). Upright: the counts under the chart's heading, each one unbroken
+   piece; the largest as two rows of two cells, each a finger tall, with the grade's word, the figure and the turn;
+   the open turn's grades on a line of their own under its head; the band as two rows of two. Sideways the left
+   column is half the window: its four cells stand in one row (the mark, the figure, the turn; the word for each mark
+   is in the counts over the chart and on the open turn), and under 832 px wide each "to win" cell of the band takes
+   a row, because its label does not fit beside the other. No word of it under 12 px, no label or name on two lines. */
+.pz.pz[data-phone] .over-h .rvs, .pz.pz[data-phone] .rvb .lab, .pz.pz[data-phone] .detail .dh .rk .lab, .pz.pz[data-phone] .tp.rv .lab, .pz.pz[data-phone] .detail .then .rvt .lab, .pz.pz[data-phone] .tp.rv .wide, .pz.pz[data-phone] .over.rv .detail .opt > b { font-size: 12px; }
+.pz.pz[data-phone] .rvb .pm { font-size: max(12px, calc(var(--r) * 0.75)); margin-left: 0; }
+.pz.pz[data-phone] .over-h .rvs { flex: 1 0 100%; justify-content: flex-start; }
+.pz.pz[data-phone] .rvsum { justify-content: flex-start; gap: calc(var(--r) * 0.4) calc(var(--r) * 0.9); }
+.pz.pz[data-phone] .over-h .rvw { white-space: normal; }
+/* the cells */
+.pz.pz[data-phone] .tp.rv .tn { display: inline; order: 3; flex: 1 0 100%; white-space: nowrap; letter-spacing: 0.04em; }
+.pz.pz[data-phone] .tp.rv .k { flex-wrap: wrap; align-items: center; margin: 0; gap: calc(var(--r) * 0.25) calc(var(--r) * 0.3); }
+.pz.pz[data-phone] .tp.rv .k .rk { flex: none; }
+.pz.pz[data-phone] .tp.rv .k b { flex: none; margin-left: auto; text-align: right; font-size: calc(var(--r) * 1.15); white-space: nowrap; }
+.pz.pz[data-phone=tall] .tp.rv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pz.pz[data-phone=tall] .tp.rv button { min-height: calc(var(--r) * 3); }
+.pz.pz[data-phone=wide] .tp.rv .rk .lab { display: none; }
+/* while it works: the words on one line, the bar under them, as tall as the cells that take its place */
+.pz.pz[data-phone] .tp.rv .wide { flex-wrap: wrap; align-content: center; gap: calc(var(--r) * 0.5); padding: calc(var(--r) * 0.4) calc(var(--r) * 0.7); letter-spacing: 0.06em; line-height: 1.5; text-align: center; }
+.pz.pz[data-phone] .tp.rv p.wide { white-space: normal; }
+.pz.pz[data-phone] .tp.rv .wide .br { flex: 0 0 100%; width: auto; margin: 0; height: calc(var(--r) * 0.35); }
+.pz.pz[data-phone=tall] .tp.rv .wide { min-height: calc(var(--r) * 6.4); }
+.pz.pz[data-phone=wide] .tp.rv .wide { min-height: var(--chip); }
+/* the open turn: its grades on their own line under the head, the band, and a sent-in Pokemon's figures */
+.pz.pz[data-phone] .over.over.rv .detail.detail { height: auto; }
+.pz.pz[data-phone] .over.rv .detail .dh { height: auto; min-height: var(--chip); flex-wrap: wrap; row-gap: 0; }
+.pz.pz[data-phone] .over.rv .detail .dh::after { content: ""; flex: 0 0 100%; order: 5; height: 0; }
+.pz.pz[data-phone] .over.rv .detail .dh .rk { order: 6; margin: 0 calc(var(--r) * 0.9) calc(var(--r) * 0.5) 0; }
+.pz.pz[data-phone] .rvb { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: calc(var(--r) * 0.6); min-height: 0; margin: 0 0 calc(var(--r) * 0.7); }
+.pz.pz[data-phone] .rvb .lab { letter-spacing: 0; }
+.pz.pz[data-phone] .rvb .nm { white-space: nowrap; }
+/* A "to win" cell's bar always stands on a line of its own under the name and its figure, so the two cells are alike
+   whatever the names' lengths (seen on a real page at 360 wide: one bar beside its figure, the other under). */
+.pz.pz[data-phone] .rvb .v:has(> .br)::before { content: ''; flex: 0 0 100%; height: 0; order: 1; }
+.pz.pz[data-phone] .rvb .v > .br { order: 2; }
+.pz.pz[data-phone=wide][data-tight] .rvb .c:has(.nm) { grid-column: 1 / -1; }
+.pz.pz[data-phone] .detail .then .rvt { display: flex; flex-wrap: wrap; white-space: normal; margin: calc(var(--r) * 0.3) 0 0; gap: calc(var(--r) * 0.2) calc(var(--r) * 0.4); }
+.pz.pz[data-phone] .detail .then .rvt > * { white-space: nowrap; }

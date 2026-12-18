@@ -1,0 +1,133 @@
+{
+ "v": 1,
+ "fixtures": [
+  {
+   "id": "loss-short",
+   "file": "loss-short.json",
+   "title": "A short loss: 16 turns",
+   "turns": 16,
+   "covers": [
+    "the visitor loses",
+    "a knockout",
+    "a forced switch",
+    "trapped",
+    "a disabled move",
+    "a status",
+    "a refused choice",
+    "super effective",
+    "resisted",
+    "immune",
+    "a heal",
+    "a stat change",
+    "an ability shown",
+    "a turn of recharge",
+    "what the network would have played from the visitor's seat"
+   ]
+  },
+  {
+   "id": "loss-trapped",
+   "file": "loss-trapped.json",
+   "title": "A loss in 22 turns: trapped, a two-turn move, a refused choice",
+   "turns": 22,
+   "covers": [
+    "the visitor loses",
+    "a knockout",
+    "a forced switch",
+    "trapped",
+    "a disabled move",
+    "a status",
+    "a critical hit",
+    "a miss",
+    "a refused choice",
+    "super effective",
+    "resisted",
+    "immune",
+    "a heal",
+    "a stat change",
+    "a substitute",
+    "an ability shown",
+    "a two-turn move",
+    "what the network would have played from the visitor's seat"
+   ]
+  },
+  {
+   "id": "loss-form-change",
+   "file": "loss-form-change.json",
+   "title": "A loss in 24 turns: a Pokémon that changes form",
+   "turns": 24,
+   "covers": [
+    "the visitor loses",
+    "a knockout",
+    "a forced switch",
+    "two forced switches in a row",
+    "a disabled move",
+    "a status",
+    "a critical hit",
+    "a miss",
+    "a refused choice",
+    "super effective",
+    "resisted",
+    "a heal",
+    "a stat change",
+    "a substitute",
+    "an item shown or used",
+    "an ability shown",
+    "a form change",
+    "what the network would have played from the visitor's seat"
+   ]
+  },
+  {
+   "id": "win",
+   "file": "win.json",
+   "title": "A win in 26 turns: weather, a refused choice",
+   "turns": 26,
+   "covers": [
+    "the visitor wins",
+    "a knockout",
+    "a forced switch",
+    "a disabled move",
+    "weather",
+    "a status",
+    "a critical hit",
+    "a miss",
+    "a refused choice",
+    "super effective",
+    "resisted",
+    "immune",
+    "a heal",
+    "a stat change",
+    "an item shown or used",
+    "an ability shown",
+    "what the network would have played from the visitor's seat"
+   ]
+  },
+  {
+   "id": "loss-odds",
+   "file": "loss-odds.json",
+   "title": "A loss in 23 turns: the end record holds the bot's options at each decision",
+   "turns": 23,
+   "covers": [
+    "the visitor loses",
+    "a knockout",
+    "a forced switch",
+    "trapped",
+    "a disabled move",
+    "a status",
+    "a critical hit",
+    "a miss",
+    "a refused choice",
+    "super effective",
+    "resisted",
+    "immune",
+    "a heal",
+    "a stat change",
+    "a hazard",
+    "an item shown or used",
+    "an ability shown",
+    "a turn of recharge",
+    "what the network would have played from the visitor's seat",
+    "the bot's options in the end record"
+   ]
+  }
+ ]
+}

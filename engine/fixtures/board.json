@@ -1,0 +1,1803 @@
+{
+	"v": 2,
+	"line": "g",
+	"rows": "all",
+	"lines": [
+		{
+			"id": "g",
+			"latest": {
+				"model": "g165",
+				"games": 165000000
+			},
+			"games": 96,
+			"wins": 33,
+			"losses": 62,
+			"ties": 1
+		}
+	],
+	"checkpoints": [
+		{
+			"model": "older",
+			"games": 100000000,
+			"from": "2026-01-05T10:17:45.000Z",
+			"to": "2026-01-09T02:25:51.113Z",
+			"played": 67,
+			"wins": 20
+		},
+		{
+			"model": "g165",
+			"games": 165000000,
+			"from": "2026-01-09T12:15:30.000Z",
+			"to": "2026-01-11T06:48:50.000Z",
+			"played": 29,
+			"wins": 13
+		}
+	],
+	"games": 96,
+	"wins": 33,
+	"losses": 62,
+	"ties": 1,
+	"players": [
+		{
+			"name": "Ada",
+			"games": 28,
+			"wins": 9,
+			"losses": 19,
+			"ties": 0,
+			"last": "2026-01-11T06:48:50.000Z"
+		},
+		{
+			"name": "Dune",
+			"games": 12,
+			"wins": 8,
+			"losses": 4,
+			"ties": 0,
+			"last": "2026-01-10T18:24:47.000Z"
+		},
+		{
+			"name": "Brook",
+			"games": 19,
+			"wins": 4,
+			"losses": 15,
+			"ties": 0,
+			"last": "2026-01-11T03:32:16.000Z"
+		},
+		{
+			"name": "Ember",
+			"games": 9,
+			"wins": 3,
+			"losses": 6,
+			"ties": 0,
+			"last": "2026-01-10T06:57:58.105Z"
+		},
+		{
+			"name": "Cedar",
+			"games": 11,
+			"wins": 3,
+			"losses": 8,
+			"ties": 0,
+			"last": "2026-01-10T23:06:57.000Z"
+		},
+		{
+			"name": "Grove",
+			"games": 3,
+			"wins": 2,
+			"losses": 1,
+			"ties": 0,
+			"last": "2026-01-08T22:12:52.000Z"
+		},
+		{
+			"name": "Isle",
+			"games": 7,
+			"wins": 2,
+			"losses": 5,
+			"ties": 0,
+			"last": "2026-01-09T23:01:16.000Z"
+		},
+		{
+			"name": "Kestrel",
+			"games": 2,
+			"wins": 1,
+			"losses": 1,
+			"ties": 0,
+			"last": "2026-01-07T20:32:27.000Z"
+		},
+		{
+			"name": "Fjord",
+			"games": 3,
+			"wins": 1,
+			"losses": 2,
+			"ties": 0,
+			"last": "2026-01-11T01:18:56.859Z"
+		},
+		{
+			"name": "Heath",
+			"games": 1,
+			"wins": 0,
+			"losses": 0,
+			"ties": 1,
+			"last": "2026-01-07T02:28:33.000Z"
+		},
+		{
+			"name": "A Long Name Of 18c",
+			"games": 1,
+			"wins": 0,
+			"losses": 1,
+			"ties": 0,
+			"last": "2026-01-11T02:42:30.000Z"
+		}
+	],
+	"recent": [
+		{
+			"at": "2026-01-11T06:48:50.000Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 32,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-11T05:21:30.818Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 31,
+			"end": "normal",
+			"engine": "browser",
+			"model": "g165",
+			"seeds": "own"
+		},
+		{
+			"at": "2026-01-11T03:32:16.000Z",
+			"name": "Brook",
+			"result": "loss",
+			"turns": 27,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-11T02:42:30.000Z",
+			"name": "A Long Name Of 18c",
+			"result": "loss",
+			"turns": 26,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-11T01:53:14.000Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 22,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-11T01:18:56.859Z",
+			"name": "Fjord",
+			"result": "loss",
+			"turns": 32,
+			"end": "normal",
+			"engine": "browser",
+			"model": "g165",
+			"seeds": "issued"
+		},
+		{
+			"at": "2026-01-11T01:05:46.000Z",
+			"name": "Brook",
+			"result": "loss",
+			"turns": 23,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-11T00:52:00.000Z",
+			"name": "Ada",
+			"result": "win",
+			"turns": 34,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-10T23:06:57.000Z",
+			"name": "Cedar",
+			"result": "loss",
+			"turns": 33,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-10T21:23:45.656Z",
+			"name": "Cedar",
+			"result": "loss",
+			"turns": 45,
+			"end": "normal",
+			"engine": "browser",
+			"model": "g165",
+			"seeds": "issued"
+		},
+		{
+			"at": "2026-01-10T19:30:24.000Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 42,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-10T18:24:47.000Z",
+			"name": "Dune",
+			"result": "win",
+			"turns": 20,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-10T07:32:05.000Z",
+			"name": "Brook",
+			"result": "loss",
+			"turns": 36,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-10T06:57:58.105Z",
+			"name": "Ember",
+			"result": "win",
+			"turns": 25,
+			"end": "normal",
+			"engine": "browser",
+			"model": "g165",
+			"seeds": "own"
+		},
+		{
+			"at": "2026-01-10T05:41:43.000Z",
+			"name": "Brook",
+			"result": "win",
+			"turns": 40,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-10T03:59:24.000Z",
+			"name": "Dune",
+			"result": "win",
+			"turns": 37,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-10T02:20:10.000Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 28,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-10T00:39:01.435Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 43,
+			"end": "normal",
+			"engine": "browser",
+			"model": "g165",
+			"seeds": "issued"
+		},
+		{
+			"at": "2026-01-09T23:01:16.000Z",
+			"name": "Isle",
+			"result": "win",
+			"turns": 17,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-09T22:01:18.000Z",
+			"name": "Dune",
+			"result": "win",
+			"turns": 25,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-09T20:15:19.000Z",
+			"name": "Dune",
+			"result": "loss",
+			"turns": 20,
+			"end": "forfeit",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-09T20:01:26.600Z",
+			"name": "Isle",
+			"result": "loss",
+			"turns": 35,
+			"end": "normal",
+			"engine": "browser",
+			"model": "g165",
+			"seeds": "issued"
+		},
+		{
+			"at": "2026-01-09T18:36:57.000Z",
+			"name": "Ember",
+			"result": "win",
+			"turns": 41,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-09T16:57:30.000Z",
+			"name": "Dune",
+			"result": "loss",
+			"turns": 34,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-09T16:18:30.000Z",
+			"name": "Ember",
+			"result": "win",
+			"turns": 15,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-09T15:01:51.873Z",
+			"name": "Isle",
+			"result": "win",
+			"turns": 21,
+			"end": "normal",
+			"engine": "browser",
+			"model": "g165",
+			"seeds": "own"
+		},
+		{
+			"at": "2026-01-09T14:08:51.000Z",
+			"name": "Ada",
+			"result": "win",
+			"turns": 15,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-09T12:27:19.000Z",
+			"name": "Cedar",
+			"result": "win",
+			"turns": 17,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-09T12:15:30.000Z",
+			"name": "Cedar",
+			"result": "win",
+			"turns": 27,
+			"end": "normal",
+			"engine": "server",
+			"model": "g165",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-09T02:25:51.113Z",
+			"name": "Ada",
+			"result": "win",
+			"turns": 22,
+			"end": "normal",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "issued"
+		},
+		{
+			"at": "2026-01-09T02:00:21.000Z",
+			"name": "Brook",
+			"result": "loss",
+			"turns": 26,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-09T01:42:39.000Z",
+			"name": "Ember",
+			"result": "loss",
+			"turns": 24,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-09T00:08:38.000Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 43,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T23:41:38.473Z",
+			"name": "Brook",
+			"result": "loss",
+			"turns": 18,
+			"end": "normal",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "issued"
+		},
+		{
+			"at": "2026-01-08T22:53:34.000Z",
+			"name": "Dune",
+			"result": "loss",
+			"turns": 22,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T22:12:52.000Z",
+			"name": "Grove",
+			"result": "win",
+			"turns": 39,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T21:43:20.000Z",
+			"name": "Brook",
+			"result": "loss",
+			"turns": 38,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T21:25:53.626Z",
+			"name": "Brook",
+			"result": "loss",
+			"turns": 7,
+			"end": "forfeit",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "own"
+		},
+		{
+			"at": "2026-01-08T21:05:06.000Z",
+			"name": "Brook",
+			"result": "loss",
+			"turns": 15,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T20:36:11.000Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 19,
+			"end": "forfeit",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T19:59:50.000Z",
+			"name": "Ada",
+			"result": "win",
+			"turns": 40,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T19:41:40.912Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 13,
+			"end": "forfeit",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "issued"
+		},
+		{
+			"at": "2026-01-08T18:04:46.000Z",
+			"name": "Grove",
+			"result": "loss",
+			"turns": 35,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T17:42:06.000Z",
+			"name": "Ada",
+			"result": "win",
+			"turns": 19,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T16:57:46.000Z",
+			"name": "Cedar",
+			"result": "loss",
+			"turns": 4,
+			"end": "forfeit",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T16:31:16.674Z",
+			"name": "Ember",
+			"result": "loss",
+			"turns": 41,
+			"end": "normal",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "issued"
+		},
+		{
+			"at": "2026-01-08T06:51:48.000Z",
+			"name": "Brook",
+			"result": "loss",
+			"turns": 14,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T05:32:03.000Z",
+			"name": "Ember",
+			"result": "loss",
+			"turns": 36,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T04:42:58.000Z",
+			"name": "Dune",
+			"result": "win",
+			"turns": 42,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T03:50:51.701Z",
+			"name": "Cedar",
+			"result": "loss",
+			"turns": 24,
+			"end": "normal",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "own"
+		},
+		{
+			"at": "2026-01-08T03:37:05.000Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 27,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T03:16:59.000Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 34,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T02:14:10.000Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 17,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T01:21:29.917Z",
+			"name": "Ada",
+			"result": "win",
+			"turns": 23,
+			"end": "normal",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "issued"
+		},
+		{
+			"at": "2026-01-08T00:22:31.000Z",
+			"name": "Brook",
+			"result": "loss",
+			"turns": 47,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-08T00:02:41.000Z",
+			"name": "Fjord",
+			"result": "loss",
+			"turns": 17,
+			"end": "forfeit",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-07T23:13:59.000Z",
+			"name": "Cedar",
+			"result": "win",
+			"turns": 27,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-07T22:14:20.426Z",
+			"name": "Grove",
+			"result": "win",
+			"turns": 14,
+			"end": "normal",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "issued"
+		},
+		{
+			"at": "2026-01-07T20:32:27.000Z",
+			"name": "Kestrel",
+			"result": "win",
+			"turns": 40,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-07T19:03:45.000Z",
+			"name": "Fjord",
+			"result": "win",
+			"turns": 29,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-07T18:19:05.000Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 6,
+			"end": "forfeit",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-07T18:10:46.385Z",
+			"name": "Dune",
+			"result": "win",
+			"turns": 17,
+			"end": "normal",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "own"
+		},
+		{
+			"at": "2026-01-07T17:17:11.000Z",
+			"name": "Brook",
+			"result": "loss",
+			"turns": 44,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-07T06:40:52.000Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 38,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-07T05:01:17.000Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 36,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-07T03:39:27.541Z",
+			"name": "Cedar",
+			"result": "loss",
+			"turns": 17,
+			"end": "normal",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "issued"
+		},
+		{
+			"at": "2026-01-07T02:28:33.000Z",
+			"name": "Heath",
+			"result": "tie",
+			"turns": 33,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-07T02:07:57.000Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 23,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-07T01:46:09.000Z",
+			"name": "Brook",
+			"result": "loss",
+			"turns": 42,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-07T00:20:24.435Z",
+			"name": "Brook",
+			"result": "win",
+			"turns": 33,
+			"end": "normal",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "issued"
+		},
+		{
+			"at": "2026-01-06T23:26:27.000Z",
+			"name": "Ada",
+			"result": "win",
+			"turns": 20,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-06T21:39:08.000Z",
+			"name": "Ember",
+			"result": "loss",
+			"turns": 17,
+			"end": "forfeit",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-06T21:17:19.000Z",
+			"name": "Dune",
+			"result": "win",
+			"turns": 25,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-06T19:29:50.990Z",
+			"name": "Brook",
+			"result": "loss",
+			"turns": 13,
+			"end": "forfeit",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "own"
+		},
+		{
+			"at": "2026-01-06T18:32:37.000Z",
+			"name": "Dune",
+			"result": "loss",
+			"turns": 21,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-06T16:45:45.000Z",
+			"name": "Brook",
+			"result": "win",
+			"turns": 38,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-06T16:12:23.000Z",
+			"name": "Brook",
+			"result": "loss",
+			"turns": 19,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-06T15:52:22.081Z",
+			"name": "Ember",
+			"result": "loss",
+			"turns": 20,
+			"end": "normal",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "issued"
+		},
+		{
+			"at": "2026-01-06T15:34:16.000Z",
+			"name": "Cedar",
+			"result": "loss",
+			"turns": 40,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-06T14:02:51.000Z",
+			"name": "Dune",
+			"result": "win",
+			"turns": 17,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-06T04:19:36.000Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 17,
+			"end": "forfeit",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-06T02:31:14.743Z",
+			"name": "Dune",
+			"result": "win",
+			"turns": 40,
+			"end": "normal",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "issued"
+		},
+		{
+			"at": "2026-01-06T01:26:12.000Z",
+			"name": "Kestrel",
+			"result": "loss",
+			"turns": 39,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-06T00:38:13.000Z",
+			"name": "Brook",
+			"result": "win",
+			"turns": 34,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-05T23:09:31.000Z",
+			"name": "Isle",
+			"result": "loss",
+			"turns": 42,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-05T22:58:39.132Z",
+			"name": "Cedar",
+			"result": "loss",
+			"turns": 7,
+			"end": "forfeit",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "own"
+		},
+		{
+			"at": "2026-01-05T21:19:18.000Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 18,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-05T19:47:57.000Z",
+			"name": "Ada",
+			"result": "win",
+			"turns": 37,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-05T19:16:42.000Z",
+			"name": "Ada",
+			"result": "win",
+			"turns": 15,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-05T18:04:03.510Z",
+			"name": "Ada",
+			"result": "loss",
+			"turns": 20,
+			"end": "forfeit",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "issued"
+		},
+		{
+			"at": "2026-01-05T16:48:09.000Z",
+			"name": "Isle",
+			"result": "loss",
+			"turns": 29,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-05T15:35:13.000Z",
+			"name": "Cedar",
+			"result": "loss",
+			"turns": 17,
+			"end": "forfeit",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-05T14:21:39.000Z",
+			"name": "Brook",
+			"result": "loss",
+			"turns": 9,
+			"end": "forfeit",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-05T13:53:54.191Z",
+			"name": "Isle",
+			"result": "loss",
+			"turns": 14,
+			"end": "normal",
+			"engine": "browser",
+			"model": "older",
+			"seeds": "issued"
+		},
+		{
+			"at": "2026-01-05T11:58:59.000Z",
+			"name": "Ember",
+			"result": "loss",
+			"turns": 37,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		},
+		{
+			"at": "2026-01-05T10:17:45.000Z",
+			"name": "Isle",
+			"result": "loss",
+			"turns": 31,
+			"end": "normal",
+			"engine": "server",
+			"model": "older",
+			"seeds": null
+		}
+	],
+	"rolling": [
+		{
+			"at": "2026-01-05T10:17:45.000Z",
+			"n": 1,
+			"rate": 0,
+			"net": 1,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-05T11:58:59.000Z",
+			"n": 2,
+			"rate": 0,
+			"net": 2,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-05T13:53:54.191Z",
+			"n": 3,
+			"rate": 0,
+			"net": 3,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-05T14:21:39.000Z",
+			"n": 4,
+			"rate": 0,
+			"net": 4,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-05T15:35:13.000Z",
+			"n": 5,
+			"rate": 0,
+			"net": 5,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-05T16:48:09.000Z",
+			"n": 6,
+			"rate": 0,
+			"net": 6,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-05T18:04:03.510Z",
+			"n": 7,
+			"rate": 0,
+			"net": 7,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-05T19:16:42.000Z",
+			"n": 8,
+			"rate": 0.125,
+			"net": 7,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-05T19:47:57.000Z",
+			"n": 9,
+			"rate": 0.222,
+			"net": 7,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-05T21:19:18.000Z",
+			"n": 10,
+			"rate": 0.2,
+			"net": 8,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-05T22:58:39.132Z",
+			"n": 11,
+			"rate": 0.182,
+			"net": 9,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-05T23:09:31.000Z",
+			"n": 12,
+			"rate": 0.167,
+			"net": 10,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-06T00:38:13.000Z",
+			"n": 13,
+			"rate": 0.231,
+			"net": 10,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-06T01:26:12.000Z",
+			"n": 14,
+			"rate": 0.214,
+			"net": 11,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-06T02:31:14.743Z",
+			"n": 15,
+			"rate": 0.267,
+			"net": 11,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-06T04:19:36.000Z",
+			"n": 16,
+			"rate": 0.25,
+			"net": 12,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-06T14:02:51.000Z",
+			"n": 17,
+			"rate": 0.294,
+			"net": 12,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-06T15:34:16.000Z",
+			"n": 18,
+			"rate": 0.278,
+			"net": 13,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-06T15:52:22.081Z",
+			"n": 19,
+			"rate": 0.263,
+			"net": 14,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-06T16:12:23.000Z",
+			"n": 20,
+			"rate": 0.25,
+			"net": 15,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-06T16:45:45.000Z",
+			"n": 20,
+			"rate": 0.3,
+			"net": 14,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-06T18:32:37.000Z",
+			"n": 20,
+			"rate": 0.3,
+			"net": 14,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-06T19:29:50.990Z",
+			"n": 20,
+			"rate": 0.3,
+			"net": 14,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-06T21:17:19.000Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 13,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-06T21:39:08.000Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 13,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-06T23:26:27.000Z",
+			"n": 20,
+			"rate": 0.4,
+			"net": 12,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-07T00:20:24.435Z",
+			"n": 20,
+			"rate": 0.45,
+			"net": 11,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-07T01:46:09.000Z",
+			"n": 20,
+			"rate": 0.4,
+			"net": 12,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-07T02:07:57.000Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 13,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-07T02:28:33.000Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 12,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-07T03:39:27.541Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 12,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-07T05:01:17.000Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 12,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-07T06:40:52.000Z",
+			"n": 20,
+			"rate": 0.3,
+			"net": 13,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-07T17:17:11.000Z",
+			"n": 20,
+			"rate": 0.3,
+			"net": 13,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-07T18:10:46.385Z",
+			"n": 20,
+			"rate": 0.3,
+			"net": 13,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-07T18:19:05.000Z",
+			"n": 20,
+			"rate": 0.3,
+			"net": 13,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-07T19:03:45.000Z",
+			"n": 20,
+			"rate": 0.3,
+			"net": 13,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-07T20:32:27.000Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 12,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-07T22:14:20.426Z",
+			"n": 20,
+			"rate": 0.4,
+			"net": 11,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-07T23:13:59.000Z",
+			"n": 20,
+			"rate": 0.45,
+			"net": 10,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-08T00:02:41.000Z",
+			"n": 20,
+			"rate": 0.4,
+			"net": 11,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-08T00:22:31.000Z",
+			"n": 20,
+			"rate": 0.4,
+			"net": 11,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-08T01:21:29.917Z",
+			"n": 20,
+			"rate": 0.45,
+			"net": 10,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-08T02:14:10.000Z",
+			"n": 20,
+			"rate": 0.4,
+			"net": 11,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-08T03:16:59.000Z",
+			"n": 20,
+			"rate": 0.4,
+			"net": 11,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-08T03:37:05.000Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 12,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-08T03:50:51.701Z",
+			"n": 20,
+			"rate": 0.3,
+			"net": 13,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-08T04:42:58.000Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 12,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-08T05:32:03.000Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 12,
+			"ties": 1
+		},
+		{
+			"at": "2026-01-08T06:51:48.000Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 13,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-08T16:31:16.674Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 13,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-08T16:57:46.000Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 13,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-08T17:42:06.000Z",
+			"n": 20,
+			"rate": 0.4,
+			"net": 12,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-08T18:04:46.000Z",
+			"n": 20,
+			"rate": 0.4,
+			"net": 12,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-08T19:41:40.912Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 13,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-08T19:59:50.000Z",
+			"n": 20,
+			"rate": 0.4,
+			"net": 12,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-08T20:36:11.000Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 13,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-08T21:05:06.000Z",
+			"n": 20,
+			"rate": 0.3,
+			"net": 14,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-08T21:25:53.626Z",
+			"n": 20,
+			"rate": 0.25,
+			"net": 15,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-08T21:43:20.000Z",
+			"n": 20,
+			"rate": 0.2,
+			"net": 16,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-08T22:12:52.000Z",
+			"n": 20,
+			"rate": 0.25,
+			"net": 15,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-08T22:53:34.000Z",
+			"n": 20,
+			"rate": 0.25,
+			"net": 15,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-08T23:41:38.473Z",
+			"n": 20,
+			"rate": 0.2,
+			"net": 16,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-09T00:08:38.000Z",
+			"n": 20,
+			"rate": 0.2,
+			"net": 16,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-09T01:42:39.000Z",
+			"n": 20,
+			"rate": 0.2,
+			"net": 16,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-09T02:00:21.000Z",
+			"n": 20,
+			"rate": 0.2,
+			"net": 16,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-09T02:25:51.113Z",
+			"n": 20,
+			"rate": 0.25,
+			"net": 15,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-09T12:15:30.000Z",
+			"n": 20,
+			"rate": 0.25,
+			"net": 15,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-09T12:27:19.000Z",
+			"n": 20,
+			"rate": 0.3,
+			"net": 14,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-09T14:08:51.000Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 13,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-09T15:01:51.873Z",
+			"n": 20,
+			"rate": 0.4,
+			"net": 12,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-09T16:18:30.000Z",
+			"n": 20,
+			"rate": 0.45,
+			"net": 11,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-09T16:57:30.000Z",
+			"n": 20,
+			"rate": 0.4,
+			"net": 12,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-09T18:36:57.000Z",
+			"n": 20,
+			"rate": 0.45,
+			"net": 11,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-09T20:01:26.600Z",
+			"n": 20,
+			"rate": 0.45,
+			"net": 11,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-09T20:15:19.000Z",
+			"n": 20,
+			"rate": 0.4,
+			"net": 12,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-09T22:01:18.000Z",
+			"n": 20,
+			"rate": 0.45,
+			"net": 11,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-09T23:01:16.000Z",
+			"n": 20,
+			"rate": 0.5,
+			"net": 10,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-10T00:39:01.435Z",
+			"n": 20,
+			"rate": 0.5,
+			"net": 10,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-10T02:20:10.000Z",
+			"n": 20,
+			"rate": 0.5,
+			"net": 10,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-10T03:59:24.000Z",
+			"n": 20,
+			"rate": 0.5,
+			"net": 10,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-10T05:41:43.000Z",
+			"n": 20,
+			"rate": 0.55,
+			"net": 9,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-10T06:57:58.105Z",
+			"n": 20,
+			"rate": 0.6,
+			"net": 8,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-10T07:32:05.000Z",
+			"n": 20,
+			"rate": 0.6,
+			"net": 8,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-10T18:24:47.000Z",
+			"n": 20,
+			"rate": 0.65,
+			"net": 7,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-10T19:30:24.000Z",
+			"n": 20,
+			"rate": 0.65,
+			"net": 7,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-10T21:23:45.656Z",
+			"n": 20,
+			"rate": 0.6,
+			"net": 8,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-10T23:06:57.000Z",
+			"n": 20,
+			"rate": 0.55,
+			"net": 9,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-11T00:52:00.000Z",
+			"n": 20,
+			"rate": 0.55,
+			"net": 9,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-11T01:05:46.000Z",
+			"n": 20,
+			"rate": 0.5,
+			"net": 10,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-11T01:18:56.859Z",
+			"n": 20,
+			"rate": 0.45,
+			"net": 11,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-11T01:53:14.000Z",
+			"n": 20,
+			"rate": 0.4,
+			"net": 12,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-11T02:42:30.000Z",
+			"n": 20,
+			"rate": 0.4,
+			"net": 12,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-11T03:32:16.000Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 13,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-11T05:21:30.818Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 13,
+			"ties": 0
+		},
+		{
+			"at": "2026-01-11T06:48:50.000Z",
+			"n": 20,
+			"rate": 0.35,
+			"net": 13,
+			"ties": 0
+		}
+	],
+	"days": [
+		{
+			"day": "2026-01-05",
+			"games": 12,
+			"wins": 2
+		},
+		{
+			"day": "2026-01-06",
+			"games": 14,
+			"wins": 6
+		},
+		{
+			"day": "2026-01-07",
+			"games": 14,
+			"wins": 6
+		},
+		{
+			"day": "2026-01-08",
+			"games": 23,
+			"wins": 5
+		},
+		{
+			"day": "2026-01-09",
+			"games": 15,
+			"wins": 9
+		},
+		{
+			"day": "2026-01-10",
+			"games": 10,
+			"wins": 4
+		},
+		{
+			"day": "2026-01-11",
+			"games": 8,
+			"wins": 1
+		}
+	]
+}

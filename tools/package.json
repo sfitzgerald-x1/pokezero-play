@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "onnxruntime-web": "^1.31.1",
+    "pyodide": "^0.28.2"
+  }
+}

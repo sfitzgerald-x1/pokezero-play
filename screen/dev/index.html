@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stage: development page</title>
+<link rel="stylesheet" href="../stage.css">
+<link rel="stylesheet" href="../phone.css">
+<style>html, body { margin: 0; height: 100%; background: #03050b; overflow: hidden; overscroll-behavior: none; } #stage { position: fixed; inset: 0; }</style>
+</head>
+<body>
+<!-- The Stage on recorded battles, with no server. Address options:
+       ?sprites=/sprites/   take every picture from that folder on this server; no other host is asked
+       ?place=meadow|shore|stone  ?hour=dawn|day|afternoon|dusk|night   stand the battle there, whatever its id would roll
+       ?terrain=off         the plain dark ground of before
+       ?seat=late|after|never|made   "what PokeZero would have played in your place": the recording's own held back, only at the end, not at all; or made-up ones (see below)ly at the end
+       ?fixture=ID   start with that battle (engine/fixtures/index.json, or sim-win, sim-weather, sim-mirror)
+       ?breakdown=1  the recording's play breakdown is offered after the battle (off without it, as an engine that has
+                     none); ?breakdownPace=MS between two of its entries (default 400; 0: at once);
+                     ?breakdownSays=failed|broke|stopped|could-not  a MADE-UP fault in it (see below)
+       ?lenient=1    a choice other than the recorded one is played as the recorded one, not refused
+       ?kind=browser|server   what the engine says it is (describe().kind): the screen says where the bot runs from it
+       ?taken=NAME   deal() refuses that name (any case), as an engine does for a name in use: code 'name'
+       ?leave=1      as a browser engine that lets him leave: describe().leave, and giving up before a choice of
+                     his has been taken ends the events with { type: 'left' }
+       ?chosen=1     the battle says a choice of his was taken before (battle.chosen), as one brought back does
+       ?pace=MS      the replay engine's pace (default 0: the screen keeps the time)
+       ?note=TEXT    the battle carries that note, as an engine's does when it brings a battle back
+       ?phone=0      phone.css is not linked: the screen is then the desktop's at every size
+     The R key plays the recorded choice. -->
+<div id="stage"></div>
+<script type="module">
+import { mountStage } from '../index.js';
+import { replayEngine } from '../../engine/replay-engine.js';
+const q = new URLSearchParams(location.search);
+if (q.get('phone') === '0') document.querySelector('link[href$="phone.css"]').remove();
+const index = await (await fetch('../../engine/fixtures/index.json')).json();
+const fixtures = [...index.fixtures.map((f) => new URL('../../engine/fixtures/' + f.file, location.href)), ...['sim-win', 'sim-weather', 'sim-mirror', 'sim-substitute', 'sim-kit', 'sim-versus', 'sim-skies', 'sim-spikes', 'sim-toxic', 'sim-spikesfar', 'sim-seed', 'sim-trap', 'sim-screens', 'sim-sleep', 'sim-place', 'sim-types', 'sim-ditto', 'sim-castform'].map((id) => new URL(`fixtures/${id}.json`, location.href))];
+const inner = replayEngine({ board: new URL('../../engine/fixtures/board.json', location.href), fixtures, pace: Number(q.get('pace') || 0), think: 150, lenient: q.get('lenient') === '1', seat: q.get('seat') === 'after' ? 'after' : q.get('seat') === 'never' ? 'never' : 'locked', breakdown: q.get('breakdown') === '1', breakdownPace: q.has('breakdownPace') ? Number(q.get('breakdownPace')) : 400 });
+let first = q.get('fixture'), current = null;
+// What the network would have played from the visitor's seat ("seat" events). The recorded battles of the engine hold
+// real ones, and the replay engine gives them. Address options, for building and proving the screen:
+//   ?seat=late    the recording's own, each held back until window.seatLate() is called (one can come after the next request)
+//   ?seat=after   the engine gives none during the battle, all in the end's record        ?seat=never   none at all
+//   ?refuse=switch | move   MADE UP: a choice refused for something he could not know, then a fresh request that says why (see withSeats)
+//   ?seat=made    MADE-UP ones in the contract's shape, in place of the recording's: for the scripted simulator battles,
+//                 which hold none. The odds are a fixed shuffle of numbers, not a network's.
+// window.seatsSeen is every one given during the battle, real or made, for the proof to hold the page to.
+const seatMode = ['made', 'late', 'after', 'never'].includes(q.get('seat')) ? q.get('seat') : '';
+function withSeats(b) {
+	const src = b.events, choose = b.choose.bind(b), all = []; let req = null, turn = 0, waiting = null, n = 0;
+	window.seatsSeen = all;
+	const rnd = (a, k) => { let x = (a * 2654435761 + k * 40503 + 12345) >>> 0; x ^= x >>> 13; x = Math.imul(x, 1274126177) >>> 0; x ^= x >>> 16; return (x >>> 0) / 4294967296; };
+	const make = (ev, choice) => { const r = ev.request, force = !!(r.forceSwitch && r.forceSwitch[0]), act = r.active && r.active[0], options = [];
+		if (!force && act) act.moves.forEach((m, i) => { if (!m.disabled && m.pp !== 0) options.push({ kind: 'move', name: m.move, choice: `move ${i + 1}` }); });
+		if (force || !(act && act.trapped)) r.side.pokemon.forEach((p, i) => { if (!p.active && !/ fnt$/.test(p.condition)) options.push({ kind: 'switch', name: p.details.split(',')[0], choice: `switch ${i + 1}` }); });
+		if (!options.length) return null;
+		const played = options.findIndex((o) => o.choice === choice), w = options.map((o, i) => Math.exp(3.2 * rnd(ev.rqid, i)) * (o.kind === 'switch' && !force ? 0.3 : 1) * (i === played && rnd(ev.rqid, 99) < 0.6 ? 6 : 1)), sum = w.reduce((a, x) => a + x, 0);
+		options.forEach((o, i) => { o.p = Math.round(1000 * w[i] / sum) / 1000; }); const top = options.reduce((best, o, i) => (o.p > options[best].p ? i : best), 0);
+		return { type: 'thinking', kind: 'seat', turn: turn || 1, decision: ++n, data: { rqid: ev.rqid, options, top, played: played < 0 ? null : played, forced: force, chance: null, band: null } }; };
+	// ?refuse=switch | move: MADE UP, in the shape the real engines give (measured on them): a choice the simulator calls
+	// unavailable for something he could not know. A switch chosen while the request says only "maybe trapped" (or, for
+	// "move", the first move he chooses) is answered with `refused` and, 5 ms later, a fresh request that says why. The
+	// choice is not passed on. window.madeRefusals counts them. As on the real engines (read from their own requests),
+	// the fresh request has a NEW rqid and carries `update: true`; a choice that answers it is passed to the recording
+	// under the number of the request it took the place of.
+	const refuseMode = q.get('refuse'), madeIds = new Map(); window.madeRefusals = 0; let refusedMove = false;
+	b.choose = (choice, rqid0) => { const rqid = rqid0, real = madeIds.has(rqid0) ? madeIds.get(rqid0) : rqid0;
+		const act = req && req.rqid === rqid && req.request.active && req.request.active[0], sw = refuseMode === 'switch' && act && act.maybeTrapped && /^switch /.test(choice), mv = refuseMode === 'move' && act && !refusedMove && /^move /.test(choice);
+		if (sw || mv) { const r = JSON.parse(JSON.stringify(req.request)), a = r.active[0], i = Number(choice.split(' ')[1]) - 1, who = String((r.side.pokemon.find((p) => p.active) || {}).details || '').split(',')[0]; window.madeRefusals++;
+			if (sw) { a.trapped = true; delete a.maybeTrapped; } else { refusedMove = true; a.moves[i].disabled = true; }
+			push({ type: 'refused', rqid, message: sw ? '[Unavailable choice] Can\'t switch: The active Pok\u00e9mon is trapped' : `[Unavailable choice] Can't move: ${who}'s ${act.moves[i].move} is disabled` });
+			const made = 9000 + window.madeRefusals; madeIds.set(made, real); r.rqid = made; r.update = true;
+			setTimeout(() => { req = { type: 'request', rqid: made, request: r }; push(req); }, 5); return; }
+		if (req && req.rqid === rqid) waiting = make(req, choice); return choose(choice, real); };
+	// the battle's events pass through a small channel, so a made-up one can be put in at any moment (a late one, when window.seatLate() is called)
+	const out = [], waiters = [], late = []; let ended = false;
+	const push = (e) => { const w = waiters.shift(); if (w) w({ value: e, done: false }); else out.push(e); };
+	(async () => { try { for await (const ev of src) {
+		if (ev.type === 'lines') for (const l of ev.lines) if (l.startsWith('|turn|')) turn = Number(l.split('|')[2]);
+		if (ev.type === 'refused') waiting = null;
+		if (ev.type === 'request') req = ev;
+		const own = ev.type === 'thinking' && ev.kind === 'seat'; /* one of the recording's own */
+		if (own && seatMode === 'made') continue; /* made-up ones take their place */
+		if (own) { all.push(ev); if (seatMode === 'late') { late.push(ev); continue; } }
+		push(ev.type === 'end' && ev.record && seatMode === 'made' ? { ...ev, record: { ...ev.record, thinking: [...(ev.record.thinking || []).filter((t) => t.kind !== 'seat'), ...all] } } : ev); /* a copy: the recording itself is not written to */
+		if (waiting && ev.type === 'lines') { const s = waiting; waiting = null; if (seatMode === 'made') { all.push(s); push(s); } }
+	} } catch { /* the stream broke */ } ended = true; for (const w of waiters.splice(0)) w({ value: undefined, done: true }); })();
+	b.events = { [Symbol.asyncIterator]() { return { next: () => (out.length ? Promise.resolve({ value: out.shift(), done: false }) : ended ? Promise.resolve({ value: undefined, done: true }) : new Promise((r) => waiters.push(r))) }; } };
+	window.seatLate = () => { for (const e of late.splice(0)) push(e); };
+	return b;
+}
+// The replay engine describes the recording next in its own order; this page starts the one named in the address. The
+// scripted simulator battles hold no "seat" events, so for one of those the engine is said to give none (unless made up).
+const describe = async () => { const d00 = await inner.describe(), as = q.get('kind') || (q.get('models') === 'server' ? 'server' : ''), d0 = as ? { ...d00, kind: as } : d00, d = q.get('leave') === '1' ? { ...d0, leave: true } : d0, sim = String(first || '').startsWith('sim-'); return seatMode === 'made' ? { ...d, contract: 2, shows: { ...d.shows, seat: 'locked' } } : sim ? { ...d, shows: { ...d.shows, seat: 'never' } } : d; };
+window.started = []; const engine = { describe, ready: inner.ready, async start(o) { window.started.push({ ...o }); window.startedAs = o.name; current = await inner.start(first ? { ...o, fixture: first } : o); first = null; if (q.get('note')) current.note = q.get('note'); withSeats(current); if (q.get('chosen') === '1') current.chosen = true; if (q.get('leave') === '1') withLeave(current); return current; } };
+// ?leave=1: a recording played as an engine that lets him leave. Before a choice of his has been taken, giving up
+// ends the events with { type: 'left' } and nothing is filed; after one it is the recording's forfeit, as before.
+window.leftCount = 0;
+function withLeave(b) {
+	let taken = b.chosen === true ? 1 : 0, gone = false, tell; const inner = b.events[Symbol.asyncIterator](), choose = b.choose.bind(b), forfeit = b.forfeit.bind(b), left = new Promise((resolve) => { tell = resolve; });
+	b.choose = (c, r) => { taken++; return choose(c, r); };
+	b.forfeit = () => { if (taken) return forfeit(); tell('left'); };
+	let waiting = null;
+	b.events = { [Symbol.asyncIterator]() { return this; }, async next() {
+		if (gone) return { value: undefined, done: true };
+		waiting = waiting || inner.next(); const r = await Promise.race([waiting, left]);
+		if (r === 'left') { gone = true; window.leftCount++; return { value: { type: 'left' }, done: false }; }
+		waiting = null; if (!r.done && r.value.type === 'refused') taken = Math.max(0, taken - 1); return r;
+	} };
+}
+// ---------- the first screen and the leaderboard: for drawing them before the engines have every piece ----------
+//   ?first=1     the first screen. deal() here answers with the recording's own first request: the six are a real
+//                dealt team, the dealing is not the engine's (the replay engine has no deal()).
+//   ?models=absent | kept | newer | server    MADE UP: what models() says of the one real lineage (default absent).
+//   ?score=1491of1999   MADE UP: give it a score against Foul Play (without it: not measured yet)     ?meta=none   no date of sets
+//                'server': a page whose model plays on the server; nothing to download.
+//   ?lines=2     MADE UP: a second lineage beside it, marked on the screen as an example.
+//   ?fetch=N     MADE UP: a download that takes N seconds (default 5). window.fetchHold = 0.43 stops it at that share;
+//                window.fetchFail = 'unreachable' | 'size' | 'checksum' makes it fail there.
+//   ?board=1     the Leaderboard sheet. The replay engine answers from engine/fixtures/board.json: 96 MADE-UP games.
+//                ?board=2 adds the example lineage to its list of lineages.
+// Whenever any of these is on, a tag in the corner says the figures are examples.
+const firstOn = q.get('first') === '1', boardOn = ['1', '2', '3'].includes(q.get('board'));
+if (firstOn || boardOn) {
+	const urlOf = (id) => { const e = index.fixtures.find((f) => f.id === id); return e ? new URL('../../engine/fixtures/' + e.file, location.href) : new URL(`fixtures/${id}.json`, location.href); };
+	const wantId = first || index.fixtures[0].id; let rec = null; const recorded = async () => (rec ||= await (await fetch(urlOf(wantId))).json());
+	if (firstOn) {
+		const state = ['absent', 'kept', 'newer', 'server'].includes(q.get('models')) ? q.get('models') : 'absent', where = state === 'server' ? 'server' : 'device';
+		// The engine's own shape for an entry. The one real lineage is drawn at its launch checkpoint (g165) with what is
+		// true of it today: its score against Foul Play is not measured yet (null: "being measured"). Its file's size is the
+		// earlier checkpoint's, and the date of its sets (?meta=none leaves it out) and "this site" are stand-ins.
+		// ?score=WINSofGAMES gives it a score, to see a whole entry.
+		const sc = /^(\d+)of(\d+)$/.exec(q.get('score') || ''), server = state === 'server';
+		const real = { id: 'g', name: 'PokeZero', checkpoint: { model: 'g165', games: 165000000, ...(q.get('titled') === '1' ? { title: q.get('title') || 'Gen 3 \u00b7 Apr 2026 \u00b7 10M', name: 'gen3-rb-2026-04-v5-10m', url: 'https://huggingface.co/scottfitz/pokezero' } : {}) }, parameters: null, score: sc ? { against: 'Foul Play', wins: Number(sc[1]), games: Number(sc[2]), rate: Math.round(1000 * sc[1] / sc[2]) / 1000, by: 'training' } : null, meta: q.get('meta') === 'none' ? null : { format: 'gen3randombattle', date: '2026-04-16', commit: null }, where,
+			...(server ? {} : { bytes: 42288924, state, has: state === 'newer' ? 'older' : undefined, from: q.get('from') || 'this site' }) };
+		const example = { id: 'example', name: 'A second lineage', checkpoint: { model: 'x40', games: 40000000 }, parameters: null, score: { against: 'Foul Play', wins: 1225, games: 1999, rate: 0.613, by: 'training' }, meta: { format: 'gen3randombattle', date: '2025-11-02', commit: null }, where, example: true, ...(server ? {} : { bytes: 18400000, state: 'absent', from: 'this site' }) };
+		const list = q.get('lines') === '2' ? [real, example] : [real];
+		engine.models = async () => structuredClone(list);
+		window.dealt = []; engine.deal = async ({ name, line }) => { window.dealt.push({ name, line }); if (q.get('taken') && String(name).toLowerCase() === q.get('taken').toLowerCase()) { const e = new Error('That name is in use. Pick another.'); e.code = 'name'; throw e; } const f = await recorded(), r = f.events.find((e) => e.type === 'request'); return { id: f.id || wantId, team: structuredClone(r.request.side.pokemon), started: false, seeds: 'own', name }; };
+		engine.removeModel = async (id) => { const l = list.find((x) => x.id === id); if (l) { l.state = 'absent'; delete l.has; } };
+		engine.fetchModel = (id, { onProgress, signal } = {}) => new Promise((resolve, reject) => {
+			const l = list.find((x) => x.id === id), total = l.bytes, secs = Number(q.get('fetch') || 5), t0 = performance.now(); let got = 0;
+			const fail = (code) => { const e = new Error('The model did not arrive.'); e.code = code; clearInterval(timer); reject(e); };
+			const timer = setInterval(() => {
+				if (signal && signal.aborted) return fail('aborted');
+				const hold = typeof window.fetchHold === 'number' ? window.fetchHold : 1; got = Math.min(total * hold, total * (performance.now() - t0) / (secs * 1000));
+				onProgress?.({ received: Math.round(got), total });
+				if (window.fetchFail && got >= total * hold) return fail(window.fetchFail);
+				if (got >= total) { clearInterval(timer); l.state = 'kept'; delete l.has; resolve({ kept: true }); }
+			}, 80);
+		});
+	}
+	// ?board=3 : MADE UP from the same recorded games: only those played against the lineage's first checkpoint, as on a
+	//            board whose newest checkpoint has no games yet; and a lineage with games that is not offered to play.
+	if (boardOn) engine.board = async (query) => { const b = await inner.board(query); if (q.get('board') === '2') b.lines = [...b.lines, { id: 'example', latest: { model: 'x40', games: 40000000 }, games: 12, wins: 7, losses: 5, ties: 0 }];
+		if (q.get('board') === '3') { const ck = b.checkpoints[0], rows = b.recent.filter((r) => r.model === ck.model), n = (k, list = rows) => list.filter((r) => r.result === k).length, old = rows.slice().reverse();
+			Object.assign(b, { recent: rows, checkpoints: [{ ...ck, played: rows.length, wins: n('win') }], rolling: old.map((r, i) => { const w = old.slice(Math.max(0, i - 19), i + 1); return { at: r.at, n: w.length, rate: n('win', w) / w.length, net: n('loss', w), ties: n('tie', w) }; }), lines: [...b.lines, { id: 'not-offered', latest: { model: 'old1', games: 1000000 }, games: 5, wins: 3, losses: 2, ties: 0 }] });
+			if (!b.player) Object.assign(b, { games: rows.length, wins: n('win'), losses: n('loss'), ties: n('tie') }); }
+		return b; };
+	const tag = document.createElement('div'); tag.textContent = 'Development page · example figures'; tag.style.cssText = 'position:fixed;left:50%;bottom:4px;transform:translateX(-50%);z-index:99;font:11px ui-monospace,Menlo,monospace;letter-spacing:.1em;text-transform:uppercase;color:#1a1206;background:#ffb060;padding:3px 8px;border-radius:3px;pointer-events:none;white-space:nowrap'; if (innerWidth < 500) { tag.style.bottom = '0'; tag.style.font = '9px ui-monospace,Menlo,monospace'; tag.style.padding = '1px 6px'; } /* [phone] upright on a phone the foot holds Play and the line under it: the tag is a thin one in the 14 px under them */ document.body.append(tag);
+}
+// ?sprites=/sprites/ : every picture from that folder on this server (gen3/NAME.png, gen3-back/NAME.png, fx/NAME.png), and no other host asked
+// ?cries=mp3 : each Pokémon's cry from the same folder (cries/NAME.mp3); without it no cry is asked for and they are silent
+const spriteBase = q.get('sprites'), cryExt = q.get('cries'), sprites = spriteBase ? (name, back, kind) => (kind === 'cry' ? (cryExt ? new URL(`cries/${name}.${cryExt}`, new URL(spriteBase, location.href)).href : '') : new URL(`${kind === 'fx' ? 'fx' : back ? 'gen3-back' : 'gen3'}/${name}.png`, new URL(spriteBase, location.href)).href) : undefined;
+// ?music=made   MADE-UP tracks: three steady tones of different pitch, each six seconds with a one-second lead-in and
+//               a loop from 1 s to 5 s, so that the proof can hold the loop to having no gap. They are no one's music.
+// ?music=made2  the same as two sets ("Tones" and "Low tones"), for the chooser between sets.
+// ?music=URL    the address of a list of tracks, as a page gives it.     ?musicAt=N   his level for it, set before the page starts
+// ?musicBy=element | buffer   how the track is played (see sound.js)
+function madeTracks(two) {
+	const rate = 24000, wav = (f) => { const n = rate * 6, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+		w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+		for (let i = 0; i < n; i++) { const t = i / rate, lead = t < 1 ? 0.5 + 0.5 * t : 1; v.setInt16(44 + i * 2, Math.round(32767 * 0.5 * lead * Math.sin(2 * Math.PI * f * t)), true); }
+		return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })); };
+	const set = (id, list) => list.map(([name, f]) => ({ name, set: id, url: wav(f), loopStart: 1000, loopEnd: 5000 }));
+	return two ? { made: true, sets: [{ id: 'tones', name: 'Tones' }, { id: 'low', name: 'Low tones' }], tracks: [...set('tones', [['made-220', 220], ['made-275', 275], ['made-330', 330]]), ...set('low', [['made-110', 110], ['made-165', 165]])] } : { made: true, tracks: set('tones', [['made-220', 220], ['made-275', 275], ['made-330', 330]]) };
+}
+if (q.get('musicAt')) localStorage.setItem('pz-stage-music', q.get('musicAt')); // ?musicAt=50: the music's level as if he had set it (for a recording)
+const musicOpt = q.get('music') === 'made' ? madeTracks(false) : q.get('music') === 'made2' ? madeTracks(true) : q.get('music') || undefined; window.musicTracks = musicOpt && musicOpt.tracks ? musicOpt.tracks.map((t) => ({ name: t.name, set: t.set })) : null;
+if (q.get('mountAfter')) await new Promise((r) => setTimeout(r, +q.get('mountAfter'))); // for the proof: the screen is mounted late, after the browser has said whether it counts a press
+window.allowedAtMount = navigator.userActivation ? navigator.userActivation.hasBeenActive : null; // what the browser answered at the moment the screen asked
+// ?ready=fail: MADE UP: the engine's ready() says "Python 0%" and then fails once as a file that did not load, in the
+// words a real page showed (?readySays=TEXT: with that message and no code instead); "Try again" then goes through
+if (q.get('ready') === 'fail') { let n = 0; const r0 = engine.ready; engine.ready = async (on) => { if (n++) return r0(on); on?.({ what: 'Python', done: 0, total: 10 }); await new Promise((r) => setTimeout(r, 400)); const e = new Error(q.get('readySays') || "The engine could not start: Error: Python: Failed to execute 'importScripts' on 'WorkerGlobalScope': The script at 'http://play.example/game/local/py/pyodide.asm.js' failed to load."); if (!q.get('readySays') || q.has('readyReason')) e.code = 'unreachable'; if (q.has('readyReason')) e.reason = q.get('readyReason'); setTimeout(() => on?.({ what: 'Python', done: 1, total: 10 }), 600); throw e; }; }
+// ?ready=again: MADE UP: ready() says "Python 30%", then starts over as an engine does on a later try ({ again: 1 }:
+// "Python 0%", "Python 50%"), then goes through
+if (q.get('ready') === 'again') { const r0 = engine.ready; engine.ready = async (on) => { const wait = (ms) => new Promise((r) => setTimeout(r, ms)); on?.({ what: 'Python', done: 3, total: 10 }); await wait(700); on?.({ what: 'Python', done: 0, total: 10, again: 1 }); await wait(700); on?.({ what: 'Python', done: 5, total: 10, again: 1 }); await wait(700); return r0(on); }; }
+// ?readyReason=WORD: that failure says why, as an engine may (error.reason; the code is 'unreachable' then whatever its words)
+// ?deal=fail: MADE UP: the first deal() fails as an engine's does when a piece could not be loaded (code 'unreachable';
+// ?dealSays=TEXT its words, ?dealReason=WORD its error.reason); the next goes through
+if (q.get('deal') === 'fail') { let n = 0; const d0 = engine.deal; engine.deal = async (...a) => { if (n++) return d0.apply(engine, a); await new Promise((r) => setTimeout(r, 300)); const e = new Error(q.get('dealSays') || 'The simulator could not be loaded: NetworkError when attempting to fetch resource.'); e.code = 'unreachable'; if (q.has('dealReason')) e.reason = q.get('dealReason'); throw e; }; }
+// ?games=checked: the page says its games are checked to be legal before they count (options.games); the board says so
+// ?fx=none: the page gives no effect pictures (its source answers nothing for kind 'fx'), as a page that keeps none does
+const spritesGiven = q.get('fx') === 'none' && sprites ? (name, back, kind) => (kind === 'fx' ? '' : sprites(name, back, kind)) : sprites;
+// ?chance=after|never: the engine says the chance is shown only after the battle, or never (the bar's words then)
+// The recording's play breakdown is the replay engine's own (engine.breakdown). ?breakdownSays= makes a fault in it,
+// MADE UP: failed (nothing can be worked out), broke (an error two fifths of the way), stopped (stopped there, as when
+// a model is fetched), could-not (two of the choices that differ from the pick could not be worked out).
+window.breakdownLog = { asked: 0, stopped: 0 }; // for the proof: how often the screen asked for one, and stopped one
+if (inner.breakdown) engine.breakdown = (record) => { const says = q.get('breakdownSays'), run0 = inner.breakdown(record), run = { events: run0.events, stop: () => { window.breakdownLog.stopped++; run0.stop(); } }; window.breakdownLog.asked++; if (!says) return run;
+	const events = (async function* () { if (says === 'failed') { run0.stop(); yield { type: 'failed', code: 'record' }; return; } let k = 0, n = 0, lost = new Set();
+		for await (const e of run.events) {
+			if (e.type === 'choices') { n = e.n; lost = new Set(e.choices.filter((c) => !c.matched).slice(1, 3).map((c) => c.rqid)); }
+			if (e.type === 'entry') { k++; if ((says === 'broke' || says === 'stopped') && k > Math.floor(n * 0.4)) { run0.stop(); yield says === 'broke' ? { type: 'failed', code: 'error' } : { type: 'stopped', why: 'model' }; return; }
+				if (says === 'could-not' && lost.has(e.entry.rqid)) { const { rqid, turn, decision, forced, his, pick, matched, before } = e.entry; yield { ...e, entry: { rqid, turn, decision, forced, his, pick, matched, before, state: 'could-not', why: 'stuck', grade: matched ? 'matched' : null } }; continue; } }
+			yield e; } })();
+	return { events, stop: run.stop }; };
+{ const c = q.get('chance'), d0 = engine.describe; if (['after', 'never'].includes(c)) engine.describe = async () => { const d = await d0(); return { ...d, shows: { ...d.shows, chance: c } }; }; }
+const stage = mountStage(document.getElementById('stage'), { engine, name: 'Trainer 9150', sprites: spritesGiven, music: musicOpt, musicBy: q.get('musicBy') || undefined, onControls(e) { const b = document.querySelector('.tray [data-move], .tray [data-switch]'); (window.controlsSeen = window.controlsSeen || []).push({ ...e, t: performance.now(), y: b ? Math.round(b.getBoundingClientRect().top) : null }); }, /* y: where the first control stood when it was told */ stats: q.get('stats') || undefined, scene: q.get('place') || q.get('hour') ? { place: q.get('place') || 'meadow', hour: q.get('hour') || 'day' } : undefined, terrain: q.get('terrain') === 'off' ? false : undefined, foe: q.get('foe') || undefined, games: q.get('games') === 'checked' ? { checked: true } : undefined, first: q.get('first') === '1', board: ['1', '2', '3'].includes(q.get('board')), offerAfter: q.get('offer') === 'now' ? 0 : undefined, onName() {}, onLeaderboard() { window.leaderboardPressed = (window.leaderboardPressed || 0) + 1; } });
+window.stage = stage; window.recorded = () => (current ? current.recorded() : null);
+window.cut = () => { if (current && current.cut) current.cut(); }; // the connection goes, as a server's can: the screen then says so and offers to go back in
+document.addEventListener('keydown', (ev) => {
+	if ((ev.key !== 'r' && ev.key !== 'R') || ev.target instanceof HTMLInputElement) return;
+	const c = window.recorded(), p = stage.peek(); if (!c || !p.request) return;
+	const [kind, n] = c.split(' '); document.querySelector(`.tray [data-${kind}="${n}"]`)?.click();
+});
+</script>
+</body>
+</html>
