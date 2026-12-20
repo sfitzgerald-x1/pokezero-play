@@ -294,7 +294,7 @@
 .pz .caption .subl { margin-top: calc(var(--r) * 0.5); color: var(--amber); min-height: calc(var(--r) * 0.7); }
 .pz[data-phase=play] .caption { bottom: calc(var(--r) * 3.2); }
 .pz[data-phase=play] .caption .main { font-size: calc(var(--r) * 1.55); color: var(--ink); opacity: 1; }
-.pz .corner { position: absolute; bottom: calc(var(--r) * 7.6); z-index: 4; display: flex; gap: calc(var(--r) * 0.6); align-items: center; transition: opacity 0.2s ease, bottom 0.25s ease; }
+.pz .corner { position: absolute; bottom: calc(var(--tray-h, calc(var(--r) * 8.8)) - var(--r) * 1.2); /* above the tray, whatever its height (view.js tells each corner the tray's) */ z-index: 4; display: flex; gap: calc(var(--r) * 0.6); align-items: center; transition: opacity 0.2s ease, bottom 0.25s ease; }
 .pz .corner.l { left: calc(var(--r) * 1.75); } .pz .corner.r { right: calc(calc(var(--r) * 1.75) + var(--sheet, 0px)); }
 .pz[data-phase=play] .corner { bottom: calc(var(--r) * 1.4); } .pz[data-phase=play] .corner.l { bottom: calc(var(--r) * 1.4 + (var(--chip) - var(--r) * 0.6875) / 2); }
 /* while a turn plays: the turn, then Skip and how to hurry, at the left of the foot; the captions keep the middle */
@@ -512,7 +512,7 @@
 .pz .modal .shade { position: absolute; inset: 0; background: rgba(3, 5, 11, 0.6); } .pz .modal .shade.soft { background: rgba(3, 5, 11, 0.3); }
 .pz .offer, .pz .models { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.6); box-shadow: 0 calc(var(--r) * 1) calc(var(--r) * 4) rgba(0, 0, 0, 0.7); z-index: 9; }
 /* an offer stands in the sky, above his six, and the veil behind it is thin: all six stay readable under it */
-.pz .offer { top: calc(var(--r) * 5); transform: translateX(-50%); width: max(calc(var(--r) * 46), 730px); /* wide enough for the four facts on ONE row at every size (a score that is measured is the longest of them): a second row would stand the panel over his six */ max-width: calc(100% - var(--r) * 2); gap: calc(var(--r) * 0.7); padding: calc(var(--r) * 1.9) calc(var(--r) * 2.1) calc(var(--r) * 1.7); }
+.pz .offer { top: calc(var(--r) * 5); transform: translateX(-50%); width: max(calc(var(--r) * 50), 800px); /* wide enough for the four facts on ONE row at every size (a score that is measured is the longest of them): a second row would stand the panel over his six */ max-width: calc(100% - var(--r) * 2); gap: calc(var(--r) * 0.7); padding: calc(var(--r) * 1.9) calc(var(--r) * 2.1) calc(var(--r) * 1.7); }
 .pz .offer .t, .pz .ml .t { font: 300 calc(var(--r) * 2.1)/1.05 var(--serif); letter-spacing: 0.03em; color: var(--ink); }
 .pz .offer .kept { margin: 0; font: calc(var(--r) * 0.875)/1.5 var(--sans); color: var(--muted); }
 .pz .offer .hd { display: flex; align-items: baseline; flex-wrap: wrap; gap: calc(var(--r) * 0.8); }
@@ -558,8 +558,8 @@
 .pz .bd .find { flex: 1; min-width: 0; height: var(--chip); padding: 0 calc(var(--r) * 0.8); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.45); background: rgba(13, 18, 29, 0.62); color: var(--ink); font: calc(var(--r) * 0.875)/1 var(--sans); } .pz .bd .find::placeholder { color: var(--muted); } .pz .bd .find:focus { outline: none; border-color: rgba(255, 176, 96, 0.7); }
 .pz .bd .games { display: flex; flex-direction: column; }
 .pz .bd .gh { margin-top: calc(var(--r) * 0.7); padding: calc(var(--r) * 0.35) 0; border-bottom: 1px solid var(--hair); color: var(--text); font-size: max(11px, calc(var(--r) * 0.6875)); } .pz .bd .gh:first-child { margin-top: 0; } .pz .bd .gh b { color: var(--amber); font-weight: 500; } /* which checkpoint the games under it were against */
-.pz .bd .gm { display: grid; grid-template-columns: calc(var(--r) * 5.9) minmax(0, 1fr) calc(var(--r) * 4.6) calc(var(--r) * 5.6) auto; align-items: center; gap: calc(var(--r) * 0.5); min-height: calc(var(--r) * 2); padding: calc(var(--r) * 0.2) 0; border-top: 1px solid var(--hair2); font: calc(var(--r) * 0.8125)/1.15 var(--sans); color: var(--text); }
-.pz .bd .gm:not(:has(.who)) { grid-template-columns: calc(var(--r) * 5.9) calc(var(--r) * 4.6) minmax(0, 1fr) auto; }
+.pz .bd .gm { display: grid; grid-template-columns: max(calc(var(--r) * 5.9), 84px) minmax(0, 1fr) calc(var(--r) * 4.6) calc(var(--r) * 5.6) auto; align-items: center; gap: calc(var(--r) * 0.5); min-height: calc(var(--r) * 2); padding: calc(var(--r) * 0.2) 0; border-top: 1px solid var(--hair2); font: calc(var(--r) * 0.8125)/1.15 var(--sans); color: var(--text); }
+.pz .bd .gm:not(:has(.who)) { grid-template-columns: max(calc(var(--r) * 5.9), 84px) calc(var(--r) * 4.6) minmax(0, 1fr) auto; }
 .pz .bd .gm .at, .pz .bd .gm .tn, .pz .bd .gm .ck { font: max(11px, calc(var(--r) * 0.72))/1 var(--mono); color: var(--text); white-space: nowrap; } .pz .bd .gm .ck { color: var(--muted); }
 .pz .bd .gm .who { justify-self: start; max-width: 100%; text-align: left; color: var(--ink); font: inherit; overflow-wrap: anywhere; text-decoration: underline; text-decoration-color: var(--hair); text-underline-offset: 0.22em; } .pz .bd .gm .who:hover, .pz .bd .gm .who:focus-visible { color: var(--amber); text-decoration-color: var(--amber); outline: none; } .pz .bd .gm.you .who { color: var(--amber); }
 .pz .bd .gm .res { display: inline-flex; align-items: center; gap: calc(var(--r) * 0.4); white-space: nowrap; color: var(--ink); } .pz .bd .gm .res .g { width: calc(var(--r) * 0.62); height: calc(var(--r) * 0.62); flex: none; }
@@ -647,4 +647,42 @@
 .pz .detail .then .rvt { display: inline-flex; align-items: baseline; gap: calc(var(--r) * 0.4); white-space: nowrap; margin-left: calc(var(--r) * 0.6); color: var(--text); } .pz .detail .then .rvt .lab { margin-right: 0; } .pz .detail .then .rvt b { font-weight: 400; color: var(--amber); } .pz .detail .then .rvt b.dn { color: var(--net); } .pz .detail .then .rvt .rk { align-self: center; }
 .pz .over.rv .detail .opt > b { font: normal max(10px, calc(var(--r) * 0.72))/1 var(--mono); color: var(--muted); } .pz .over.rv .detail .opt.c > b { color: var(--text); } /* how often it plays each: a small figure by its bar, where his chance to win is the band's large one */
 .pz .tp.rv .tn { display: none; } .pz .over.tight .tp.rv .tn { display: inline; } .pz .over.tight .tp.rv button .p { display: none; } .pz .over.tight .tp.rv .k { margin-bottom: 0; } .pz .over.tight .tp.rv .wide { min-height: calc(var(--r) * 2.25); }
-.pz .over.rv .detail { height: calc(var(--r) * 17.7); } .pz[data-sheet=open] .over.rv .detail:not(.wide) { height: calc(var(--r) * 25.2); }
+.pz .over.rv .detail { height: calc(var(--r) * 19); } .pz[data-sheet=open] .over.rv .detail:not(.wide) { height: calc(var(--r) * 25.2); }
+
+/* The page's credits: one quiet word in the first screen's lower corner, only where the page gives their address
+   (options.credits). It keeps to the free scene beside an open panel, and stands on a back as the other words over the
+   place do. Not in a battle, not at the end. A phone arranges its own (phone.css): it is not shown there by this. */
+.pz > .credits { display: none; position: absolute; right: calc(var(--r) * 1.75 + var(--sheet, 0px)); bottom: calc(var(--r) * 2); z-index: 4; padding: calc(var(--r) * 0.3) calc(var(--r) * 0.6); background: rgba(7, 10, 17, 0.78); border-radius: calc(var(--r) * 0.3); font: max(11px, calc(var(--r) * 0.6875))/1.3 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); text-decoration: underline dotted var(--dim); text-underline-offset: 0.3em; white-space: nowrap; }
+.pz:not([data-phone])[data-phase=first] > .credits:not([hidden]) { display: inline-block; }
+.pz > .credits:hover, .pz > .credits:focus-visible { color: var(--ink); text-decoration-color: var(--ink); }
+
+/* IN A DEVICE'S OWN FONTS (README, "The fonts a proof draws with"): what gives where its letters are wider than the room. */
+/* The tray's see-through top takes no press: the corner chips stand partly under it, and a press there is theirs. */
+.pz:not([data-phone]) .tray { pointer-events: none; } .pz:not([data-phone])[data-phase=choose] .tray > * { pointer-events: auto; }
+/* A move's button keeps its height (view.js fitMoves()): its type and PP never wrap; where they would meet the PP's
+   maximum gives; a name that would be cut steps down in size with the tray's other names, its line as tall as before. */
+.pz:not([data-phone]) .move .d > .lab { white-space: nowrap; flex: 0 0 auto; }
+.pz:not([data-phone]) .moves.fitpp .move .d .max { display: none; }
+.pz:not([data-phone]) .moves.fitn1 .move .n, .pz:not([data-phone]) .moves.fitn2 .move .n { line-height: calc(var(--r) * 1.224); }
+.pz:not([data-phone]) .moves.fitn1 .move .n { font-size: calc(var(--r) * 0.93); }
+.pz:not([data-phone]) .moves.fitn2 .move .n { font-size: max(12px, calc(var(--r) * 0.85)); letter-spacing: -0.01em; }
+.pz:not([data-phone]) .moves.fitn3 .move { padding-left: calc(var(--r) * 0.5); } .pz:not([data-phone]) .moves.fitn3 .move .n { font-size: max(11px, calc(var(--r) * 0.8)); line-height: 1.15; white-space: normal; overflow: visible; text-overflow: clip; } /* a window under 1280 wide: the longest names on two lines, whole */
+/* A slim plate (view.js oneLine()): where the word beside the Speed does not fit it becomes its typed mark; the name's
+   row loses "next" before its status would drop to a second line; chips that would take a fourth row stand closer. */
+.pz[data-foe] .plate.fitq .how .ns { font-size: 0; } .pz[data-foe] .plate.fitq .how .ns::before { content: "?"; font-size: max(13px, calc(var(--r) * 0.9375)); } /* an item not seen, said shorter: "item ?" */
+.pz[data-foe] .plate.fit4 { column-gap: calc(var(--r) * 0.45); } .pz[data-foe] .plate.fit4 .stats .s.spe b { letter-spacing: -0.04em; }
+.pz[data-foe] .plate.fit4 .stats .first { display: inline-flex; align-items: center; height: calc(var(--r) * 0.95); margin-left: calc(var(--r) * 0.1); padding: 0 calc(var(--r) * 0.15); font-size: 0; letter-spacing: 0; cursor: pointer; } /* the word as its typed mark: a click says it in a sentence (view.js sayFaster()) */
+.pz[data-foe] .plate.fit4 .stats .first::before { content: "\00bb"; font: 700 calc(var(--r) * 0.875)/1 var(--sans); letter-spacing: 0; } .pz[data-foe] .plate.fit4 .stats .first.tie::before { content: "="; }
+.pz[data-foe] .plate.fitw .next .w { display: none; }
+.pz[data-foe] .plate.fitm .mod { letter-spacing: 0; padding-left: calc(var(--r) * 0.2); padding-right: calc(var(--r) * 0.2); }
+/* The bar (view.js fitChance()): before "Your chance" loses its words the chips give their key hints, then a little side room. */
+.pz:not([data-phone])[data-bar] .top .chip .keycap { display: none; }
+.pz:not([data-phone])[data-bar=close] .top .chip { padding-left: calc(var(--r) * 0.75); padding-right: calc(var(--r) * 0.75); }
+/* The breakdown's row under the chart is one height while it is being worked out and when it is done, in any font: the
+   chart does not move when the cells take the working line's place. */
+.pz:not([data-phone]) .tp.rv > button, .pz:not([data-phone]) .tp.rv .wide { min-height: calc(var(--r) * 5.05); }
+.pz:not([data-phone]) .over.tight .tp.rv > button, .pz:not([data-phone]) .over.tight .tp.rv .wide { min-height: calc(var(--r) * 2.65); }
+/* Under 1280 wide two things keep whole: a game's date in the leaderboard's list (its letters do not go under 11 px, so
+   its column does not go under their width: the two `max(…, 84px)` above), and the breakdown's labels beside the open
+   panel, which take a second line there. */
+.pz .over.tight .rvb .lab { white-space: normal; }

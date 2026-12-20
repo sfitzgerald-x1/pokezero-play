@@ -18,7 +18,7 @@ import { createBattle, toId, called } from './model.js';
 import { createView, turningPoints } from './view.js';
 import { rollScene, isScene } from './terrain.js';
 import { pickTrack } from './sound.js';
-import { needsFetch, playing, factsLine, runsOn, titlesOf, titleOf } from './first.js';
+import { needsFetch, playing, factsLine, runsOn, titlesOf, titleOf, creditsAddress } from './first.js';
 import { setSpriteSource } from './sprites.js';
 
 export const MIN_WIDTH = 900;
@@ -95,6 +95,7 @@ export function mountStage(root, options) {
 		fast() { fast = !fast; store.set('fast', fast ? 'on' : 'off'); view.setFast(fast); },
 		pick() { setPick(!pick); },
 	});
+	view.setCredits(creditsAddress(options.credits, location.href));
 	view.setFoe(options.foe); view.setBoard(boardLive()); view.setMusicBy(options.musicBy); showMusic(); view.setEffects(effects); view.setSound(sound);
 	// The side panel comes back as he left it: open on History or on the Leaderboard, or shut.
 	{ const kept = root.firstElementChild.dataset.phone ? null : store.get('panel'); /* [phone] a sheet does not open by itself on a phone */ if (kept === 'hist') view.sheet(true, 'hist'); else if (kept === 'board' && boardLive()) { view.sheet(true, 'board'); openBoard({}); } } view.setFast(fast); view.setPick(pick, false); view.setStats(statsMode); view.setLayout(options.layout || 'desk');
@@ -365,7 +366,7 @@ export function mountStage(root, options) {
 		if (k === 'Escape') { if (view.isSoundOpen()) view.soundOpen(false, true); else if (view.isModalOpen()) view.modal(''); else if (view.isTeamOpen()) view.team(false); else if (view.isSheetOpen()) view.sheet(false); else return; ev.preventDefault(); return; }
 		if (typing) return;
 		if ((k === 'l' || k === 'L') && boardLive()) { openBoard(); ev.preventDefault(); return; }
-		if (phase === 'first') { if (k === 'Enter' && !view.isModalOpen() && !(ev.target instanceof HTMLButtonElement)) { playNow(); ev.preventDefault(); } return; }
+		if (phase === 'first') { if (k === 'Enter' && !view.isModalOpen() && !(ev.target instanceof HTMLButtonElement || ev.target instanceof HTMLAnchorElement)) { playNow(); ev.preventDefault(); } return; } // Enter plays, unless a control or a link has the focus: then it is that one's
 		if (k === 'h' || k === 'H') { view.sheet(); ev.preventDefault(); return; }
 		if (phase === 'over' && (k === 'ArrowLeft' || k === 'ArrowRight')) { view.stepTurn(k === 'ArrowRight' ? 1 : -1); ev.preventDefault(); return; }
 		if (phase === 'over' || phase === 'load') return;

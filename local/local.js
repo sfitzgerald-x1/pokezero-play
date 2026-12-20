@@ -243,19 +243,43 @@ const filed = (battle, event, notes) => {
 // (engine/outbox.js). The page says in a line when a game has not reached the board yet, and when the board would
 // not keep one and why. A battle that was not from the host's deal is not sent: the host keeps only what it dealt.
 const answered = !!options.results && (options.filing === 'game' || options.outbox === true);
-const WHY = { not_dealt: 'it was not played from the board\u2019s deal', nothing_played: 'it was given up before a move', model: 'this page and the board do not agree on the network; load the page again',
-	version: 'this page and the board do not agree on the game\u2019s version; load the page again', size: 'it was too long', not_from_here: 'this page may not send to it' };
+// THE LINE IS ONE LINE OF 18px AT EVERY WIDTH, SO EACH THING IT SAYS HAS TWO WORDINGS: the full sentence, and a short
+// one for a window the full one does not fit (a phone's 360px holds about 52 letters of a real monospace at 11px; the
+// full sentences are 58 to 122). The full sentence stands wherever it is whole at the style sheet's 11px; else the
+// short one, its letters stepping down by half pixels to 8px at the least (wording()).
+// The full sentence goes to the console whenever what is said changes. Neither wording holds an address or a key.
+// Each reason the board gives for not keeping a game: [after "Your last game was not kept by the board: ", after
+// "Last game not kept: "].
+const WHY = { not_dealt: ['it was not played from the board\u2019s deal', 'not the board\u2019s deal'], nothing_played: ['it was given up before a move', 'given up before a move'],
+	model: ['this page and the board do not agree on the model; load the page again', 'model differs; reload the page'],
+	version: ['this page and the board do not agree on the game\u2019s version; load the page again', 'version differs; reload the page'],
+	size: ['it was too long', 'it was too long'], not_from_here: ['this page may not send to it', 'this page may not send games'] };
+const WHY_ELSE = ['it did not play again there as it was sent', 'the board could not replay it'];
 const dealtHow = new Map(); // battle id -> 'issued' | 'own', as its deal said
-let said = null; // the line under the page: { text } or null
-function say(text) {
-	said = text ? { text } : null;
+let said = null; // the line under the page: { text, short } or null
+function say(text, short) {
+	if (text && !(said && said.text === text)) console.info(text);
+	said = text ? { text, short: short || text } : null;
 	const el = $('filing'); if (!el) return;
-	el.textContent = text || ''; el.hidden = !text;
+	el.hidden = !text; if (!text) { el.textContent = ''; el.style.fontSize = ''; }
 	document.documentElement.classList.toggle('pz-filing', !!text); // (the battle's box ends above the line: local.css)
+	wording();
 }
+// Which wording the line shows, and at what size of letter: decided when it is said and whenever the window changes.
+// (The words themselves are measured as well as the box's scroll width, which is rounded and can hide half a pixel.)
+function wording() {
+	const el = $('filing'); if (!el || !said) return;
+	const words = document.createRange(), over = () => { words.selectNodeContents(el); return el.scrollWidth > el.clientWidth || words.getBoundingClientRect().width > el.clientWidth; };
+	el.style.fontSize = ''; el.textContent = said.text;
+	if (!el.clientWidth || !over()) return;
+	el.textContent = said.short;
+	for (let px = 10.5; px >= 8 && over(); px -= 0.5) el.style.fontSize = `${px}px`;
+}
+window.addEventListener('resize', wording);
 const box = answered ? outbox({ address: new URL(options.results, here).href, key: 'pz-outbox', onChange(st) {
-	if (st.waiting) say(`Your last game has not reached the board yet. It will be sent again${st.waiting > 1 ? ` (${st.waiting} games are waiting)` : ''}.`);
-	else if (st.last && !st.last.kept && st.last.why) say(`Your last game was not kept by the board: ${WHY[st.last.why] || 'it did not play again there as it was sent'}.`);
+	const why = st.last && Object.hasOwn(WHY, st.last.why) ? WHY[st.last.why] : WHY_ELSE; // (the host's word is looked up as a key of ours and nothing else)
+	if (st.waiting) say(`Your last game has not reached the board yet. It will be sent again${st.waiting > 1 ? ` (${st.waiting} games are waiting)` : ''}.`, st.waiting > 1 ? `${st.waiting} games not on the board yet. They will be sent again.` : 'Game not on the board yet. It will be sent again.');
+	else if (st.last && !st.last.kept && st.last.why) say(`Your last game was not kept by the board: ${why[0]}.`, `Last game not kept: ${why[1]}.`);
 	else if (st.last && st.last.kept) say('');
 } }) : null;
 if (box) box.flush(); // whatever waited from an earlier visit
@@ -285,7 +309,7 @@ function recording(inner) {
 				if (event.type === 'end') {
 					let body; try { body = JSON.stringify(filed(battle, event, notes)); } catch { body = JSON.stringify(filed(battle, event, null)); }
 					if (box) {
-						if (dealtHow.get(battle.id) === 'own') say('This battle was not from the board\u2019s deal, so it is not counted.');
+						if (dealtHow.get(battle.id) === 'own') say('This battle was not from the board\u2019s deal, so it is not counted.', 'Not the board\u2019s deal: this battle is not counted.');
 						else box.add({ id: battle.id, name: battle.name, seeds: (event.record || {}).seed, body });
 					} else fetch(new URL(options.results, here), { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true, body }).catch(() => {});
 					note((x) => x.done());

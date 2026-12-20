@@ -35,7 +35,7 @@ export function createView(root, on) {
 			<div class="hold you" hidden></div><div class="seed you" hidden></div><div class="panes you"></div><canvas class="wx"></canvas><div class="fx"></div><div class="wash"></div><div class="flash"></div>
 		</div><div class="fx nums" data-el="nums"></div><div class="vig"></div></div>
 		<div class="bar t"></div><div class="bar b"></div>
-		<div class="first" data-el="first"></div>
+		<div class="first" data-el="first"></div><a class="credits" data-el="credits" target="_blank" rel="noopener" hidden>Credits</a>
 		<div class="top">
 			<span class="title">PokeZero</span><span class="lab runs" data-el="where"></span><span class="me quiet" data-el="me"></span><input class="me" data-el="name" maxlength="18" autocomplete="off" spellcheck="false" aria-label="Your name" hidden><span class="namewhy" data-el="namewhy"></span>
 			<div class="chance" data-el="chance"><span class="lab">Your chance</span><div class="line" data-el="line"></div><span class="n" data-el="n"></span><span class="band quiet" data-el="band"></span></div>
@@ -228,16 +228,26 @@ export function createView(root, on) {
 	// that leaves it less, the LINE and its band go, and the FIGURE stays, whole, with a dot of the line's colour
 	// before it so that it still reads as the chance. The figure never gives. A pointer over it, and a reader of the
 	// screen, are still told "Your chance". A phone arranges its own bar (phone.css), so this stands aside there.
-	const LINE_MIN = 4, labEl = el.chance.querySelector('.lab'); let labR = 0; el.chance.setAttribute('role', 'group'); el.chance.setAttribute('aria-label', 'Your chance');
+	// BEFORE ITS WORDS GO, THE BAR'S CHIPS GIVE: first their key hints (the keys still work, and the corner chips keep
+	// theirs), then a little of their side room (CHIP_GIVE each side). Worked out from the widths, not tried: the bar
+	// says which with data-bar ('nokeys', 'close'), and stage.css does it.
+	const LINE_MIN = 4, CHIP_GIVE = 0.2, labEl = el.chance.querySelector('.lab'), topEl = $('.top'); let labR = 0, capR = 1.5; el.chance.setAttribute('role', 'group'); el.chance.setAttribute('aria-label', 'Your chance');
 	function fitChance() {
-		const live = shows === 'live' && !end; let state = '';
-		if (live && !pz.dataset.phone) { const r = L.r, gap = parseFloat(getComputedStyle(el.chance).columnGap) || 0, C = el.chance.clientWidth; if (labEl.offsetWidth) labR = labEl.offsetWidth / r;
-			const rest = Math.max(r * 3.4, el.n.scrollWidth) + r * 2.6 + gap * 2; // the figure and its band, at the widths they keep
-			state = C - rest - labR * r - gap >= LINE_MIN * r ? '' : C - rest >= LINE_MIN * r ? 'line' : 'figure'; }
+		const live = shows === 'live' && !end; let state = '', bar = '';
+		if (live && !pz.dataset.phone) { const r = L.r, gap = parseFloat(getComputedStyle(el.chance).columnGap) || 0; if (labEl.offsetWidth) labR = labEl.offsetWidth / r;
+			const chips = [...topEl.querySelectorAll('.chip')].filter((c) => c.offsetWidth), caps = chips.map((c) => c.querySelector('.keycap')).filter(Boolean); for (const k of caps) if (k.offsetWidth) { capR = (k.offsetWidth + (parseFloat(getComputedStyle(k).marginLeft) || 0)) / r; break; }
+			const was = pz.dataset.bar || '', g1 = caps.length * capR * r, g2 = chips.length * 2 * CHIP_GIVE * r, C0 = el.chance.clientWidth - (was ? g1 : 0) - (was === 'close' ? g2 : 0); // its room with nothing given
+			const rest = Math.max(r * 3.4, el.n.scrollWidth) + r * 2.6 + gap * 2, full = rest + labR * r + gap + LINE_MIN * r; // the figure and its band, at the widths they keep; and with the words and the least line
+			bar = C0 >= full ? '' : C0 + g1 >= full ? 'nokeys' : 'close'; const C = C0 + (bar ? g1 : 0) + (bar === 'close' ? g2 : 0);
+			state = C >= full ? '' : C - rest >= LINE_MIN * r ? 'line' : 'figure'; }
+		if ((pz.dataset.bar || '') !== bar) { if (bar) pz.dataset.bar = bar; else delete pz.dataset.bar; }
 		if ((pz.dataset.chance || '') !== state) { if (state) pz.dataset.chance = state; else delete pz.dataset.chance; }
 		el.chance.title = state ? 'Your chance' : '';
 	}
 	const chanceObserver = new ResizeObserver(() => fitChance()); chanceObserver.observe(el.chance);
+	// The corner chips ride above the tray whatever its height: each is told it (stage.css, `.corner`). A tray of
+	// another width fits its moves again.
+	let trayW = -1; const trayObserver = new ResizeObserver(() => { const h = el.tray.offsetHeight; if (h > 0) for (const c of pz.querySelectorAll('.corner')) c.style.setProperty('--tray-h', h + 'px'); const w = el.tray.clientWidth; if (w !== trayW) { trayW = w; fitMoves(); } }); trayObserver.observe(el.tray);
 	pz.addEventListener('scroll', () => { pz.scrollLeft = 0; pz.scrollTop = 0; }); // it is a picture, never a page
 	// a small picture that did not come: its place shows a dashed ring with the name's initial
 	pz.addEventListener('error', (ev) => { const t = ev.target; if (!(t instanceof HTMLImageElement) || t.closest('.slot')) return; t.style.visibility = 'hidden'; const box = t.closest('.pip, .m, .spr'); if (box) { box.classList.add('nopic'); box.dataset.initial = (t.dataset.n || t.alt || '?').charAt(0).toUpperCase(); } }, true);
@@ -265,7 +275,7 @@ export function createView(root, on) {
 	}
 	// What it holds, and its ability: always on the plate. For the other side only what the battle has shown.
 	const SHORT = { spe: 'Spe', atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD' };
-	const itemHtml = (m, own) => m.item ? esc(m.item) : m.lostItem ? `<s>${esc(m.lostItem)}</s> <span class="how went">${esc(m.lostHow || 'used up')}</span>` : own ? '<span class="how">no item</span>' : '<span class="how">item not seen<span class="yet"> yet</span></span>';
+	const itemHtml = (m, own) => m.item ? esc(m.item) : m.lostItem ? `<s>${esc(m.lostItem)}</s> <span class="how went">${esc(m.lostHow || 'used up')}</span>` : own ? '<span class="how">no item</span>' : '<span class="how">item <span class="ns">not seen</span><span class="yet"> yet</span></span>';
 	const kit = (m, own) => `<span class="it">${itemHtml(m, own)}</span>${abilityOf(m) ? `<span class="ab">${esc(abilityOf(m))}</span>` : (!own || m.tf) && soleAbility(m) ? `<span class="ab calc" title="worked out: the only ability its sets have">(${esc(soleAbility(m))})</span>` : ''}`; // in brackets: worked out, not seen
 	// Its stats as they stand now, Speed first. His own are exact; the other side's are worked out and say so.
 	const pair = (v) => (v ? (v.lo === v.hi ? String(v.hi) : `${v.lo}\u2013${v.hi}`) : '?');
@@ -277,7 +287,7 @@ export function createView(root, on) {
 		return statSpans(st, true).replace('</b></span>', `</b>${tag}</span>${st.exact ? '' : '<span class="calc">worked out</span>'}<i class="br"></i>`); // Speed has the first line: the tag and the mark follow it, the other four stand under it
 	}
 	// Bad poison's next bite, as Showdown's client says it ("Next damage"): his own in HP, exact; the other side's in percent.
-	const toxWords = (tx) => `next <b>\u2212${tx.pct}%</b>`; // a percent of its full HP on both sides, as Showdown's client says it ("Next damage")
+	const toxWords = (tx) => `<span class="w">next </span><b>\u2212${tx.pct}%</b>`; // a percent of its full HP on both sides, as Showdown's client says it ("Next damage")
 	function plate(key) {
 		const side = activeOf(key), m = side.active, hud = huds[key];
 		if (!m || m.fainted && shown[key] !== m) { hud.classList.add('gone'); return; }
@@ -286,7 +296,7 @@ export function createView(root, on) {
 		p.querySelector('.nm').textContent = called(m); p.querySelector('.lv').textContent = 'L' + m.level;
 		st.hidden = !m.status; st.className = 'st ' + m.status; st.textContent = m.status;
 		const tx = nextToxic(m), zz = turnsAsleep(m), nx = p.querySelector('.next'); nx.hidden = !tx && zz === null; nx.classList.toggle('slp', zz !== null);
-		if (tx) nx.innerHTML = toxWords(tx); else if (zz !== null) nx.innerHTML = `turns asleep <b>${zz}</b>`; // beside the tag: what bad poison takes at the end of this turn, or how long it has slept, each as Showdown's client says it
+		if (tx) nx.innerHTML = toxWords(tx); else if (zz !== null) nx.innerHTML = `<span class="w">turns </span>asleep <b>${zz}</b>`; // beside the tag: what bad poison takes at the end of this turn, or how long it has slept, each as Showdown's client says it
 		p.querySelector('.mods').innerHTML = mods(m, side);
 		p.querySelector('.kit').innerHTML = kit(m, key === 'you'); p.querySelector('.stats').innerHTML = statLine(key);
 		hpPaint(key, hpShown[key]);
@@ -298,12 +308,30 @@ export function createView(root, on) {
 	// the words "worked out", the figure keeping a dotted rule under it (fit2), then the name "Spe" where "faster" or
 	// "same speed" stands beside the figure and says what it is (fit3: a Speed that is a pair of figures is wide). Only
 	// if they still do not fit does Speed take a line of its own (the plate says so: data-rows).
+	// Before a name or a word of the Speed gives, an item NOT SEEN is said shorter: "item ?" (fitq; its card says it in
+	// full). In a device's own fonts the word beside the figure is the widest small thing on the line: where the name's leaving
+	// is still not enough (the longest items beside a pair of figures), the WORD becomes its typed mark, \u00bb for the
+	// faster one and = for a tie, and the name is back (fit4): the fact is never dropped. A click on the mark says it in
+	// a sentence (sayFaster()), and the card says it in words. Two more things are fitted here, each by measure: the name's row, where the
+	// status and what it takes next would drop to a second line, loses the word "next" ("turns") (fitw); and chips that
+	// would take a fourth row stand closer (fitm).
 	function oneLine(key) {
 		const p = plates[key], kitEl = p.querySelector('.kit'), st = p.querySelector('.stats'); if (!kitEl || !st) return;
-		p.classList.remove('fit1', 'fit2', 'fit3'); delete p.dataset.rows; if (!pz.dataset.foe || huds[key].classList.contains('gone')) return;
+		p.classList.remove('fit1', 'fit2', 'fitq', 'fit3', 'fit4', 'fitw', 'fitm'); delete p.dataset.rows; if (!pz.dataset.foe || huds[key].classList.contains('gone')) return;
+		{ const who = p.querySelector('.who'), nm = who && who.querySelector('.nm'), cond = who && who.querySelector('.cond'); if (cond && nm && cond.offsetTop > nm.offsetTop + nm.offsetHeight * 0.6) p.classList.add('fitw');
+			const ms = p.querySelector('.mods'); if (ms && ms.children.length > 3 && new Set([...ms.children].map((c) => c.offsetTop)).size > 3) p.classList.add('fitm'); }
 		const two = () => st.offsetTop > kitEl.offsetTop + 2;
-		if (two()) p.classList.add('fit1'); if (two()) p.classList.add('fit2'); if (two()) { p.classList.add('fit3'); if (two()) p.classList.remove('fit3'); } p.dataset.rows = two() ? '2' : '1';
+		if (two()) p.classList.add('fit1'); if (two()) p.classList.add('fit2'); if (two()) p.classList.add('fitq'); if (two()) { p.classList.add('fit3'); if (two()) { p.classList.replace('fit3', 'fit4'); if (two()) p.classList.remove('fit4'); } } p.dataset.rows = two() ? '2' : '1';
 	}
+	// WHO IS FASTER, IN A SENTENCE: the note a press on the mark for "faster" brings. One wording wherever the mark
+	// stands (a desk's plate where the word does not fit; a phone's plate always). The note is a calm one, marked as
+	// this help (data-help), so that it is put away when a turn begins.
+	const fasterWords = (key) => { const o = shown[key === 'you' ? 'net' : 'you'], fm = plates[key].querySelector('.s .first'); if (!o || !shown[key] || !fm) return ''; const who = (k, m) => (k === 'you' ? 'your ' : 'the opposing ') + called(m), cap = (t) => t[0].toUpperCase() + t.slice(1);
+		return fm.classList.contains('tie') ? `${cap(who('you', shown.you))} and ${who('net', shown.net)} have the same Speed: which moves first is chance each turn.` : `${cap(who(key, shown[key]))} is confirmed faster than ${who(key === 'you' ? 'net' : 'you', o)}. A move with priority can still go first.`; };
+	const sayFaster = (key) => { const t = fasterWords(key); if (!t) return false; toast(t, true); el.toast.dataset.help = key; return true; };
+	// On a desk the mark stands only where the word does not fit (fit4). A click on it says the sentence, a second puts
+	// it away, and the click goes no further: anywhere else on the plate opens its card, as before.
+	pz.addEventListener('click', (ev) => { if (pz.dataset.phone || !ev.target.closest) return; const fm = ev.target.closest('.plate.fit4 .s .first'); if (!fm) return; const key = fm.closest('.hud.net') ? 'net' : 'you'; if (el.toast.dataset.help === key && el.toast.classList.contains('on')) clearToast(); else sayFaster(key); ev.stopPropagation(); }, true);
 	function hpPaint(key, hp) {
 		const m = shown[key]; if (!m) return; const p = plates[key], bar = p.querySelector('.hp');
 		bar.className = 'hp ' + hpClass(hp); bar.firstElementChild.style.width = (hp * 100).toFixed(2) + '%';
@@ -482,7 +510,10 @@ export function createView(root, on) {
 		// exact, for the other side worked out and said to be.
 		// A copy has its target's figures: exact when the target is his own, worked out when it is the other side's.
 		const w = S ? S.weather : null, st = active ? standing(m, own, w) : (() => { const [b, exact] = before(m, own); return b ? Object.defineProperty(b, 'exact', { value: exact }) : null; })(), of = m.tf ? esc(m.tf.name) : '';
-		if (st) h += `<span class="sg">${statSpans(st, active).replace('</b></span>', `</b>${st.exact ? '' : '<span class="calc">worked out</span>'}</span>`)}</span>${st.exact ? (of ? `<span class="why">Copied from ${of}.</span>` : '') : `<span class="why">From ${of ? of + '\u2019s' : 'its'} species and level.</span>`}`;
+		// who is faster is said here in words, always: a plate short of room leaves it to the card (oneLine(), fit4).
+		// On a desk: a phone's plate always carries its own mark for it, and its card is as it was.
+		const fw = active && S && !pz.dataset.phone ? (() => { const you = activeOf('you').active, net = activeOf('net').active, f = faster(you && !you.fainted ? standing(you, true, w) : null, net && !net.fainted ? standing(net, false, w) : null); return f === (own ? 'you' : 'net') ? '<span class="first">faster</span>' : f === 'tie' ? '<span class="first tie">same speed</span>' : ''; })() : '';
+		if (st) h += `<span class="sg">${statSpans(st, active).replace('</b></span>', `</b>${fw}${st.exact ? '' : '<span class="calc">worked out</span>'}</span>`)}</span>${st.exact ? (of ? `<span class="why">Copied from ${of}.</span>` : '') : `<span class="why">From ${of ? of + '\u2019s' : 'its'} species and level.</span>`}`;
 		const kv = [`<span class="lab">Item</span><span class="it">${itemHtml(m, own)}</span>`], tx = active ? nextToxic(m) : null;
 		if (tx) kv.unshift(`<span class="lab">Poison</span><span class="next">${toxWords(tx)}</span>`);
 		const zz = turnsAsleep(m); if (zz !== null) kv.unshift(`<span class="lab">Turns asleep</span><span class="next slp"><b>${zz}</b></span>`); // on the bench too: in Gen 3 the count is kept through a switch
@@ -506,7 +537,7 @@ export function createView(root, on) {
 	const monOfSlot = (p) => mine().mons.find((m) => m.name === p.ident.slice(p.ident.indexOf(': ') + 2));
 	function present(req) {
 		if (!el.seat.hidden) el.seat.classList.add('was'); /* the line that stands now speaks of the turn before */
-		request = req; if (!el.toast.classList.contains('calm')) clearToast(); setTapHurry(false);
+		request = req; if (!el.toast.classList.contains('calm') || el.toast.dataset.help /* [phone] the mark's note is never left open across a turn */) clearToast(); setTapHurry(false);
 		reqPair = S && S.me ? [activeOf('you').active, activeOf('net').active] : null;
 		if (!req || req.wait) { pz.dataset.phase = 'sent'; caption('Waiting for PokeZero\u2026'); return; }
 		const act = req.active && req.active[0], force = !!(req.forceSwitch && req.forceSwitch[0]), trapped = !force && act && act.trapped;
@@ -521,7 +552,7 @@ export function createView(root, on) {
 		h += `<div class="sep"></div><div class="bench ${why ? (why.maybe ? 'maybe' : 'heldin') : ''}">${why ? `<span class="why lab">${esc(why.maybe ? 'May be trapped' : 'Cannot switch: ' + why.why)}</span>` : ''}${req.side.pokemon.map((p, i) => ({ p, i })).filter((x) => !x.p.active).map(({ p, i }) => { const m = monOfSlot(p), out = !m || m.fainted;
 			return `<button type="button" class="sw ${out ? 'out' : ''} ${out || trapped ? 'cannot' : ''}" data-switch="${i + 1}" aria-disabled="${out || trapped ? 'true' : 'false'}" aria-label="${esc(called(m))}${out ? ', fainted' : trapped ? ', cannot switch: trapped' : ''}"><span class="spr"><img src="${sprite(m)}" alt="" data-n="${esc(m.name)}"></span><span class="t"><span class="n ${called(m).length > 11 ? 'long' : ''}">${esc(called(m))}</span><span class="hp ${hpClass(m.hp)}" style="display:block"><i style="width:${m.hp * 100}%"></i></span></span>${card(m, true, '', out ? '' : `<span class="go ${trapped ? 'no' : ''}">${trapped ? 'Trapped: it cannot switch' : 'Switch in'}</span>`)}</button>`; }).join('')}</div>`;
 		el.tray.innerHTML = h; pz.dataset.phase = 'choose'; pz.dataset.force = force ? 'yes' : 'no';
-		versusMarks(force ? null : act);
+		versusMarks(force ? null : act); fitMoves();
 		if (force) caption(''); sync();
 	}
 	// How each of his moves does against the Pokemon in front of it NOW (model.versus: its types as they stand, its
@@ -533,6 +564,17 @@ export function createView(root, on) {
 		const who = esc(called(foe)), if1 = e.unless.length ? `no effect if it has ${esc(e.unless.join(' or '))}` : '';
 		const html = words ? `<b>${times}</b>${words} vs. ${who}${e.by ? ` <i>${esc(e.by)}</i>` : ''}${e.has ? ' <i>it has a status</i>' : ''}${if1 ? ` <i>${if1}</i>` : ''}` : `<i>vs. ${who}: ${if1}</i>`;
 		return { cls, times, html, said: (words ? `${words} against ${called(foe)}` : '') + (if1 ? `${words ? ', ' : ''}${if1}` : '') };
+	}
+	// A MOVE'S BUTTON KEEPS ITS HEIGHT, its type and PP on one line and its name whole, in any font. Where the type and
+	// the PP would meet, the PP's maximum gives on all four (the card says it); where a name would be cut, the tray's
+	// names step down in size together, twice at most; in a window too narrow even for that (under 1280 wide) the longest
+	// take a second line, whole, and the tray is that much taller (fitn3). A phone arranges its own tray.
+	function fitMoves() {
+		const box = el.tray.querySelector('.moves'); if (!box || pz.dataset.phone) return; box.classList.remove('fitpp', 'fitn1', 'fitn2', 'fitn3'); const ms = [...box.querySelectorAll('.move')]; if (!ms.length) return;
+		for (const m of ms) { const pp = m.querySelector('.d > .lab:last-child'), t = pp && !pp.querySelector('.max') && /^(\d+)\/(\d+)$/.exec(pp.textContent.trim()); if (!t) continue; pp.innerHTML = `${t[1]}<span class="max">/${t[2]}</span>`; const br = m.querySelector('.tip > br'); if (br && !m.querySelector('.tip .ppf')) br.insertAdjacentHTML('beforebegin', `<span class="ppf"> \u00b7 PP <b>${t[1]}</b> of ${t[2]}</span>`); } // its card says the PP in full, always
+		if (ms.some((m) => { const d = m.querySelector('.d'), a = d && d.firstElementChild, b = d && d.lastElementChild; return !!a && a !== b && b.getBoundingClientRect().left - a.getBoundingClientRect().right < L.r * 0.5; })) box.classList.add('fitpp');
+		const cut = () => ms.some((m) => { const n = m.querySelector('.n'); return n.scrollWidth > n.clientWidth; });
+		if (cut()) { box.classList.add('fitn1'); if (cut()) { box.classList.replace('fitn1', 'fitn2'); if (cut()) box.classList.replace('fitn2', 'fitn3'); } }
 	}
 	function versusMarks(act) {
 		const foe = S && activeOf('net').active; if (!act || !foe || foe.fainted) return;
@@ -567,8 +609,8 @@ export function createView(root, on) {
 		}
 	});
 	let toastTimer = 0;
-	function toast(text, calm) { el.toast.textContent = text; el.toast.classList.toggle('calm', !!calm); el.toast.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(clearToast, calm ? 6000 : 4000); placeToast(); }
-	function clearToast() { el.toast.classList.remove('on'); }
+	function toast(text, calm) { delete el.toast.dataset.help; /* [phone] */ el.toast.textContent = text; el.toast.classList.toggle('calm', !!calm); el.toast.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(clearToast, calm ? 6000 : 4000); placeToast(); }
+	function clearToast() { el.toast.classList.remove('on'); delete el.toast.dataset.help; /* [phone] */ }
 	// A note or a refusal stands where it covers NO WORDS and no control, whatever is on the screen: the battle, the
 	// first screen or the end frame, the panel open or shut. It tries a few places in order (a quiet note under the
 	// bar first, a refusal above the tray first) and takes the first that is clear; it is placed again when what is on
@@ -705,10 +747,22 @@ export function createView(root, on) {
 			else { left = Math.max(box.left + L.r, h.left - L.r * 0.4 - r.width); top = Math.max(box.top + L.r * 4.4, hud.top); }
 			c.style.left = `${Math.round(left - hud.left)}px`; c.style.top = `${Math.round(top - hud.top)}px`; c.style.bottom = 'auto'; } };
 	const hideCard = (key) => { cards[key].style.display = ''; cards[key].dataset.of = ''; huds[key].classList.remove('up', 'covered'); };
+	// [phone] On a phone's plate a mark stands where a desk's plate says "faster" (phone.css). A press on it, or within a
+	// finger's reach of it on its plate, says what it means in the screen's own note: the chip is shown only when the two
+	// Speeds as they stand cannot overlap (model.js, faster()), so "confirmed" is true wherever it shows; a tie is two
+	// exact, equal Speeds. The note is put away by the next press anywhere, by the turn's start and by a new choice.
+	let helpShut = 0, helpWas = '';
+	const fasterPress = (key, ev, onSix) => { if (!pz.dataset.phone) return false; const fm = plates[key].querySelector('.s .first'); if (!fm || !fm.getClientRects().length) return false; const fr = fm.getBoundingClientRect();
+		const onIt = ev.clientX >= fr.left - 2 && ev.clientX <= fr.right + 2 && ev.clientY >= fr.top - 2 && ev.clientY <= fr.bottom + 2, near = Math.abs(ev.clientX - (fr.left + fr.right) / 2) <= Math.max(22, fr.width / 2) && Math.abs(ev.clientY - (fr.top + fr.bottom) / 2) <= 22;
+		if (!(onSix ? onIt : near)) return false; // on the mark itself it is the mark's press, even where one of the six's boxes lies over it (their corners are empty, and they stand over the foot of the other side's plate); beside it, one of the six keeps its own
+		if (performance.now() - helpShut < 700 && helpWas === key) { helpWas = ''; return true; } // this press put the note away
+		return sayFaster(key); }; // the sentence lives once, with the desk's (fasterWords)
+	pz.addEventListener('pointerdown', () => { if (!pz.dataset.phone) return; /* a desk puts its own note away (its second click on the mark) */ if (el.toast.dataset.help && el.toast.classList.contains('on')) { helpShut = performance.now(); helpWas = el.toast.dataset.help; clearToast(); } }, true);
 	for (const key of ['net', 'you']) {
 		plates[key].addEventListener('pointerenter', (ev) => { if (ev.pointerType === 'mouse' && shown[key]) showCard(key, shown[key], 'plate'); });
 		plates[key].addEventListener('pointerleave', (ev) => { if (ev.pointerType === 'mouse') hideCard(key); });
 		plates[key].addEventListener('click', () => { if (!touching() || !shown[key]) return; if (cards[key].dataset.of === 'plate') hideCard(key); else showCard(key, shown[key], 'plate'); });
+		huds[key].addEventListener('click', (ev) => { if (!touching() || !shown[key] || ev.target.closest('.card')) return; const pr = plates[key].getBoundingClientRect(); if (ev.clientX < pr.left || ev.clientX > pr.right || ev.clientY < pr.top || ev.clientY > pr.bottom) return; if (fasterPress(key, ev, !!ev.target.closest('.pip'))) ev.stopPropagation(); }, true); // [phone] a press on the mark for "faster" (or beside it, on its plate) says what it means, and goes no further: anywhere else on the plate opens its card, as before. Heard on the way down from the plate's parent, since the six's own box lies over the foot of the other side's plate
 	}
 	// The Pokemon itself is where a player points: its picture (the box it is drawn in, a little inside the edge) and,
 	// when one is up, its substitute's doll. A mouse over it, a tap on it, or the keyboard's focus opens its card.
@@ -737,7 +791,7 @@ export function createView(root, on) {
 	pz.dataset.input = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches ? 'touch' : 'mouse';
 	pz.addEventListener('pointerdown', (ev) => {
 		pz.dataset.input = ev.pointerType === 'mouse' ? 'mouse' : 'touch'; unpeek();
-		if (pz.dataset.more === 'open' && !ev.target.closest('.top .chip, .top .btn')) more(false); // [phone]
+		if (pz.dataset.more === 'open' && !ev.target.closest('.top .chip, .top .btn, .pz > .credits')) more(false); // [phone]
 		if (!touching()) return;
 		if (!ev.target.closest('.sw')) openBench(null);
 		for (const key of ['net', 'you']) if (cards[key].dataset.of && !ev.target.closest(`.hud.${key} .plate, .hud.${key} .pip, .slot.${key} .hit`)) hideCard(key);
@@ -824,7 +878,7 @@ export function createView(root, on) {
 		const [x, y] = centre(key), size = (key === 'you' ? L.ky : L.kn) * 64, d = document.createElement('div'); d.className = 'dmg ' + (cls || ''); d.textContent = text; if (/\bcrit\b/.test(cls || '')) d.insertAdjacentHTML('beforeend', `<small>${CRIT}critical hit</small>`); el.nums.append(d);
 		const s = new DOMMatrix(getComputedStyle(world).transform).a || 1, [ox, oy] = (world.style.transformOrigin || '').split(' ').map(parseFloat), seen = (p, o) => (s === 1 || !Number.isFinite(o) ? p : o + (p - o) * s); // where the camera shows a point of the scene now
 		const half = d.getBoundingClientRect().width / 2, col = pz.dataset.foe && key === 'net' ? el.pips.getBoundingClientRect() : null, edge = (col && col.width ? col.left - pz.getBoundingClientRect().left : L.free) - half - L.r * 0.6;
-		const put = L.dmg ? L.dmg(key, seen(x, ox), seen(y, oy), size * s, half) : null; // [phone] L.dmg: where the number starts on a phone, in the screen's pixels: by its Pokemon as the camera shows it, clear of the plates
+		const put = L.dmg ? L.dmg(key, seen(x, ox), seen(y, oy), size * s, half, d.getBoundingClientRect().height / 2 - (parseFloat(getComputedStyle(d).marginTop) || 0)) : null; // [phone] L.dmg: where the number starts on a phone, in the screen's pixels: by its Pokemon as the camera shows it, clear of the plates (the last: how far its box's top is above its place, as it is drawn in this device's face)
 		const X = put ? put[0] : Math.max(half + L.r * 0.4, Math.min(seen(x + (key === 'net' ? size * 0.55 : size * 0.5), ox), edge)), Y = put ? put[1] : seen(y - size * 0.1, oy);
 		anim(d, [{ transform: at(X, Y, 'translate(-50%,-50%)'), opacity: 0 }, { transform: at(X, Y - 14, 'translate(-50%,-50%)'), opacity: 1, offset: 0.15 }, { transform: at(X, Y - 34, 'translate(-50%,-50%)'), opacity: 1, offset: 0.75 }, { transform: at(X, Y - 48, 'translate(-50%,-50%)'), opacity: 0 }], 1100, { easing: 'ease-out' }).then(() => d.remove());
 	}
@@ -1145,7 +1199,7 @@ export function createView(root, on) {
 		// His own decisions of the same turn, as the network would have played them from his seat: its pick marked as the
 		// bot's own is, and the one he played marked "you". They stand beside the bot's.
 		const seats = end.seat.filter((p) => p.turn === t).sort((a, b) => a.decision - b.decision).map((p) => ({ ...p, chose: p.top, you: p.played, mine: true })), mainSeat = seats.find((p) => !p.forced) || seats[0];
-		const yours = !end.seat.length ? '' : `<div class="think yours"><div class="lab lab2"><span>Its pick in your place</span>${mainSeat ? '<span class="you">\u25B8 you played</span>' : ''}</div>${mainSeat ? columns(mainSeat) + seats.filter((p) => p !== mainSeat).map(then).join('') : '<p class="none">You had no choice to make this turn.</p>'}</div>`;
+		const yours = !end.seat.length ? '' : `<div class="think yours"><div class="lab lab2"><span>Its pick in your place</span>${mainSeat ? '<span class="you">\u25B8 played</span>' : ''}</div>${mainSeat ? columns(mainSeat) + seats.filter((p) => p !== mainSeat).map(then).join('') : '<p class="none">You had no choice to make this turn.</p>'}</div>`;
 		box.classList.toggle('wide', !right && !yours); box.classList.toggle('three', !!right && !!yours);
 		box.innerHTML = `<div class="dh"><span class="t">Turn ${t}</span><span class="lab">${swing ? 'Your chance <span class="swing">' + swing + '</span>' : '' /* [phone] the two figures in a span of their own: a phone sets them whole on a second line; the words are unchanged */}</span><span class="grow"></span><button type="button" class="chip" data-step="-1" aria-label="The turn before" ${t <= 1 ? 'disabled' : ''}>\u2190</button><span class="lab">${t} of ${end.turns}</span><button type="button" class="chip" data-step="1" aria-label="The turn after" ${t >= end.turns ? 'disabled' : ''}>\u2192</button></div>
 			<div class="cols"><div class="lines">${rows.map(rowHtml).join('') || '<p class="none">Nothing happened.</p>'}</div>${yours}${right}</div>`;
@@ -1173,6 +1227,7 @@ export function createView(root, on) {
 	for (const b of [el.board, el.modelBtn]) b.addEventListener('click', () => more(false)); // [phone] under Menu on a phone: what each opens takes the screen, so the menu is put away
 	el.sound.addEventListener('click', () => { if (!el.soundPop.hidden) more(false); }); // [phone] and so is it when Sound's panel comes up (it stands where the menu was); a press that only turns sound on leaves the menu up
 	new MutationObserver((ms) => { if (pz.dataset.more === 'open' && /^(over|first|load)$/.test(pz.dataset.phase) && ms.some((m) => m.oldValue !== pz.dataset.phase)) more(false); }).observe(pz, { attributes: true, attributeFilter: ['data-phase'], attributeOldValue: true }); // [phone] a battle given up from under the chip ends with the chip shut, not lying open over the end
+	el.credits.addEventListener('click', () => setTimeout(() => more(false), 0)); // [phone] on a phone the credits are the Menu's last row: they open in another tab and the Menu is shut behind them
 	el.fast.addEventListener('click', () => on.fast());
 	el.pick.addEventListener('click', () => on.pick());
 	el.forfeit.addEventListener('click', () => {
@@ -1196,7 +1251,7 @@ export function createView(root, on) {
 			wxLayers = []; el.histEnd.hidden = true; setTapHurry(false); pz.dataset.phase = 'load'; pz.dataset.weather = ''; pz.dataset.cine = 'off'; pz.style.setProperty('--letter', '0%'); world.style.transform = '';
 			setSkipping(false); layout();
 		},
-		phase(p) { pz.dataset.phase = p; if (p === 'play' && !el.toast.classList.contains('calm')) clearToast(); if (p === 'over') wxSet(null); /* at the end the weather's marks stop: nothing moves behind the end frame */ }, getPhase: () => pz.dataset.phase,
+		phase(p) { pz.dataset.phase = p; if (p === 'play' && (!el.toast.classList.contains('calm') || el.toast.dataset.help /* [phone] */)) clearToast(); if (p === 'over') wxSet(null); /* at the end the weather's marks stop: nothing moves behind the end frame */ }, getPhase: () => pz.dataset.phase,
 		note(text) { toast(text, true); }, // a line the engine wants said once, quietly
 		present, chosen, canSwitch, toast, refusedWhy, retold: history, caption, play, release, sync, sheet, team, filter, finish, message, layout,
 		// the first screen, the model's panels and the leaderboard's sheet
@@ -1207,6 +1262,8 @@ export function createView(root, on) {
 		setLeave(yes) { giveUp = yes ? 'Leave' : 'Forfeit'; if (!el.forfeit.classList.contains('armed')) el.forfeit.textContent = giveUp; },
 		// The opposing team in a place of its own, off the plate ('strip': along the top of the scene on their side;
 		// 'column': down the scene's far edge), and both plates slimmed. '' is as it was: the six under the plate.
+		// the page's credits: a link in the first screen's lower corner, only where the page gave their address
+		setCredits(at) { el.credits.hidden = !at; if (at) el.credits.href = at; else el.credits.removeAttribute('href'); },
 		setFoe(mode) { foeWanted = mode === false || mode === '' || mode === 'plate' ? '' : 'column'; layout(); },
 		setBoard(yes) { boardOn = !!yes; el.histTabs.innerHTML = tabsHtml('hist', boardOn); el.boardBtn.hidden = !boardOn || pz.dataset.phase === 'first' || pz.dataset.phase === 'over'; if (pz.dataset.phase === 'first') el.board.hidden = !boardOn; },
 		// The bar's chip for the model that plays: its lineage's name and what its checkpoint is called. Where the checkpoint has a TITLE and the lineage's name is the bar's own ("PokeZero", at its left end), the chip says the title alone: the name is not said twice, and the room goes to "Your chance". With no list to open it is a label, not a control.
@@ -1256,7 +1313,7 @@ export function createView(root, on) {
 		focusBench() { const b = [...el.tray.querySelectorAll('.sw:not(.out)')][0]; if (b) b.focus(); return !!b; },
 		focusMoves() { const b = el.tray.querySelector('.move:not(:disabled)'); if (b) b.focus(); },
 		weatherCost: () => ({ ...wxCost, layers: wxLayers.length, marks: wxLayers.reduce((n, l) => n + l.p.length, 0), running: !!wxRaf }),
-		destroy() { document.removeEventListener('visibilitychange', wxWake); cancelAnimationFrame(wxRaf); wxLayers = []; observer.disconnect(); lineObserver.disconnect(); chanceObserver.disconnect(); setSkipping(true); clearTimeout(toastTimer); clearTimeout(forfeitTimer); root.innerHTML = ''; },
+		destroy() { document.removeEventListener('visibilitychange', wxWake); cancelAnimationFrame(wxRaf); wxLayers = []; observer.disconnect(); lineObserver.disconnect(); chanceObserver.disconnect(); trayObserver.disconnect(); setSkipping(true); clearTimeout(toastTimer); clearTimeout(forfeitTimer); root.innerHTML = ''; },
 	};
 }
 

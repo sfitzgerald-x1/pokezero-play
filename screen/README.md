@@ -355,6 +355,13 @@ Two options of `mountStage`, both off unless given, each needing something of th
 - **The small print** under the list says what a hollow mark means (a game played in a browser). Where the page
   says its games are checked (`games: { checked: true }`), it reads "Games are checked to be legal before they
   count." instead. The development page: `?games=checked`.
+- **Credits.** Where the page gives the address of its credits (`credits`, an address as `music` is; http or https
+  only, a relative one read against the page's own), the first screen has one quiet word, "Credits", in its lower
+  right corner, which opens that address in a new tab. It keeps to the free scene beside an open panel, and it is
+  dimmed with the rest while a model's panel is up. It is not there in a battle or at the end, and with no address
+  there is no link at all. A phone arranges its own: this rule does not show it there. With the focus on it Enter
+  opens it (elsewhere on the first screen Enter plays, unless a control has the focus). The development page:
+  `?credits=ADDRESS`; the proof's "credits" scenario holds it, its contrast over every place and hour included.
 - On an engine whose `describe().leave` is true, the Forfeit control reads "Leave" until a choice of his has
   been taken, and the engine's `left` event brings the first screen back. Taken means: a choice he sent in this
   battle that was not refused; or, in a battle brought back, the engine's `battle.chosen`, or a turn past the
@@ -406,19 +413,23 @@ Where none is given the id stands, so a page without titles reads as before. Not
   panel covers none of his six.
 
 A long title takes room from "Your chance" in the bar. What gives, in order
-(`fitChance()` in `view.js`, `data-chance` on the screen's root):
+(`fitChance()` in `view.js`; `data-bar` and `data-chance` on the screen's root):
 
 1. Nothing, while the line has 4 r of room beside its words (64 px at 1440 × 900): about two screen pixels a
    turn over the 24 turns it spans, under which it says nothing.
-2. The **words** "Your chance" go and the line has their room (`data-chance="line"`).
-3. The **line and its band** go (`data-chance="figure"`): the figure stays, whole, with a dot of the line's
+2. The bar's **chips** give: first their key hints (`data-bar="nokeys"`: the keys still work, and the corner
+   chips keep theirs), then a little of their side room (`data-bar="close"`). Worked out from the widths, not
+   tried, so the bar does not flicker.
+3. The **words** "Your chance" go and the line has their room (`data-chance="line"`).
+4. The **line and its band** go (`data-chance="figure"`): the figure stays, whole, with a dot of the line's
    colour before it.
 
 The figure never gives. A pointer over it and a reader of the screen are still told "Your chance". The line is
 drawn again whenever its room changes (a chip coming into the bar, or its words changing), not only when the window does. A phone
-arranges its own bar, and the rule stands aside there. With the title "Gen 3 · Apr 2026 · 10M" nothing gives, sound off or on, now
-that sound is one chip: the words and a line of 119 px at 1280 wide and 139 px at 1440 (beside the id and two
-chips it was 84 and 99). A title 13 letters longer loses the words at those widths; one 27 longer, the line.
+arranges its own bar, and the rule stands aside there. With the title "Gen 3 · Apr 2026 · 10M", in a device's
+fonts, the chips give and the words stay, sound off or on: in the Mac-like set (below) a line of 76 px at 1440 wide
+and 63 px at 1280 with sound off, 84 and 71 with Sound on; in the phone set 91 and 77, 68 and 85. Titles of
+growing length lose the words, then the line; the proof reads five and holds each reading to its state.
 
 ## Where the bot runs
 
@@ -447,7 +458,14 @@ label and not a control. The development page takes `?kind=browser|server`.
   leaves to the card, in order, what the card also says: how a lost item went and the "yet" of "item not seen
   yet" (`fit1`), then the words "worked out", the figure keeping a dotted rule under it (`fit2`), then the name
   "Spe" where "faster" or "same speed" stands beside the figure and says what it is (`fit3`: a worked-out Speed
-  is often a pair of figures, "192–193", and wide). A worked-out
+  is often a pair of figures, "192–193", and wide). Before the name goes, an item not seen is said shorter:
+  "item ?" (`fitq`). Where the name's going is still not enough (the longest items beside a pair of figures),
+  the word becomes its typed mark, "»" for the faster one and "=" for a tie, and the name is back (`fit4`): who
+  is faster is never dropped. A click on the mark says it in a sentence ("The opposing Arcanine is confirmed
+  faster than your Metagross. A move with priority can still go first."; a second click, or a turn beginning,
+  puts the note away), and the card's Speed line says "faster" or "same speed" in words, always. The name's row is fitted too: where the status and what it takes next would drop to a second
+  line, the word "next" ("turns") goes (`fitw`); and chips that would take a fourth row stand closer (`fitm`).
+  A worked-out
   figure always says so: in words where the line holds them, by the rule where it does not, and in words in
   its card. `data-rows` on
   the plate says whether it took one line. Chips take a row only when there are any; stat changes of the same
@@ -796,6 +814,47 @@ A request gives PP only for the Pokémon that is in. For the others the model co
 falls when the line shows it used (by two against a Pokémon with Pressure), and a Pokémon that has not been in
 shows full PP. A battle that is brought back has only the lines for the ones on the bench, and counts the same
 way; the request then says it exactly for the one that is in.
+
+## In a device's own fonts
+
+The screen carries no font of its own: `--serif` is Georgia, then the device's serif; `--sans` the system's face;
+`--mono` `ui-monospace`, Menlo, DejaVu Sans Mono, then the device's monospace. Their letters differ in width from
+device to device (a mono letter is 0.60 em on a phone and in Chrome on a Mac, 0.62 em in Safari), so whatever must
+hold one line is fitted by measure in the page, and each fit leaves to a card what the card also says:
+
+- **A slim plate's line, its name's row and its chips**: `oneLine()` (above, "Slim plates").
+- **The bar**: `fitChance()` (above, what the chance gives up).
+- **A move's button keeps its height** (`fitMoves()`): its type and PP never wrap. Where they would meet, the
+  PP's maximum gives on all four buttons ("15" for "15/15", `fitpp`); a move's card says "PP 15 of 15", always.
+  Where a name would be cut, the tray's names step down in size together (`fitn1`, `fitn2`: 12 px at the least);
+  in a window under 1280 wide, where even that is not enough, the longest take a second line, whole (`fitn3`).
+- **The tray's see-through top takes no press**, and the corner chips (Board, History, Team) ride above the tray
+  whatever its height: each is told the tray's height (`--tray-h`). A chip answers a press at its centre and at
+  its four corners.
+- **The end**: the key to his own option reads "▸ played"; the breakdown's row under the chart is one height
+  while it is worked out and when it is done; under 1280 wide its labels beside the open panel may take a second
+  line.
+- **The first screen's panel** is wide enough for four facts on one row with a measured score.
+- **The leaderboard's list**: a game's date keeps a column of its own width (84 px at the least).
+
+### The fonts a proof draws with
+
+A proof's browser has none of those fonts, so each run is given a set (`FONTCONFIG_FILE=…`) and the proof is run
+twice: in a **phone set** (Roboto, Noto Serif, Droid Sans Mono: what Android's browser ends in) and in a
+**Mac-like set** (stand-ins of a Mac's and an iPhone's widths: Inter for the system face, Gelasio for Georgia, and
+a 0.62 em mono for SF Mono). A commit is proven when both runs pass. Two more things make the widths a device's:
+
+- The proof launches its browser with `--disable-font-subpixel-positioning`. At a scale of one that browser
+  otherwise rounds every letter's advance to a whole pixel (a 0.62 em mono reads 0.58 em at 12 px and 0.68 em at
+  8.9 px); with the switch the advances are the font's own at every size, as they are at a scale of two.
+- Measured in Chrome 159 on a Mac: Georgia, 0.506 em a letter (its stand-in is the same); the system face, 0.555
+  em at 11 px falling to 0.497 em at 100 px (its stand-in 0.549 em at every size); and Menlo, 0.602 em, for the
+  mono, since that browser does not take `ui-monospace` (Safari and an iPhone draw SF Mono, 0.62 em).
+
+Two scenarios hold the whole screen to this. "tray keeps its height": every move name there is, four at a time,
+beside the longest types and a PP of two figures each way, and each chip's five points, with the tray as it stands
+and made taller. "nothing cut": in some forty states at 1440, 1280 and 1024 wide, the side panel shut and open,
+no shown text is cut, runs out of its own box, or stands off the window.
 
 ## Trying it, and the tests
 

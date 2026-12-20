@@ -51,6 +51,10 @@ export const factsLine = (l) => facts(l).filter((f) => !f.dim).map((f) => (/^vs 
 
 const WHY = { unreachable: 'It could not be reached.', size: 'What came was not the whole file.', checksum: 'What came was not the file.', aborted: '', storage: '' };
 const pub = (l) => { const c = l.checkpoint || {}; if (!c.name) return ''; return /^https:\/\/[^\s"<>]+$/.test(c.url || '') ? `<a class="pub" href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a>` : `<span class="pub">${esc(c.name)}</span>`; };
+// THE PAGE'S CREDITS. A page that copies pictures and sounds credits their sources in a file of its own and gives
+// the screen that file's address (the option `credits`, an address as `music` is). An http or https address is
+// taken, a relative one read against the page's own; anything else is no address, and then there is no link.
+export const creditsAddress = (given, base) => { if (typeof given !== 'string' || !given.trim()) return ''; try { const u = new URL(given.trim(), base); return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
 const eg = (l) => (l.example ? '<span class="lab eg">Example, not a real model</span>' : '');
 
 // The panel over the first screen. mode: 'offer' (not on this device), 'update' (an older checkpoint is kept and a

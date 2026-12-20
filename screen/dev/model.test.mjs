@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { boardFigures, boardChart, boardHtml, playerOf, when, against } from '../board.js';
-import { runsOn, megabytes, trained, count, setsDate, facts, factsLine, needsFetch, playing, offerHtml, modelsHtml, titleOf, titlesOf } from '../first.js';
+import { runsOn, megabytes, trained, count, setsDate, facts, factsLine, needsFetch, playing, offerHtml, modelsHtml, titleOf, titlesOf, creditsAddress } from '../first.js';
 import { createBattle, called, percentOf, hpLeft, moveInfo, speciesInfo, workedOut, statNow, standing, before, faster, soleAbility, typesOf, typesChanged, abilityOf, STATS, nextToxic, turnsAsleep, heldBy } from '../model.js';
 import { MOVES, SPECIES, HPIVS } from '../data.js';
 import { chart, versus, timesText } from '../model.js';
@@ -762,4 +762,20 @@ test('the play breakdown: the words for a turn\'s luck, for every kind the engin
 	assert.deepEqual(BD.shown({ state: 'done', matched: false, expected: { his: 0.1449, pick: 0.3351 }, worth: -0.1902, after: 0.4151, luck: 0.2702 }), { his: 14, pick: 34, worth: -20, after: 42, luck: 28 });
 	assert.deepEqual(BD.shown({ state: 'done', matched: true, expected: { his: 0.5 }, worth: 0, after: null, luck: null }), { his: 50, pick: null, worth: 0, after: null, luck: null });
 	assert.deepEqual(WORDS, { same: 'Matched', below: 'Blunder', above: 'Genius', luck: 'Luck' });
+});
+
+// The page's credits: the option is an address. An http or https one is taken, a relative one read against the
+// page's own; anything else is no address (and the screen then has no link).
+test('the credits address: http or https only, a relative one against the page; anything else is none', () => {
+	const page = 'https://example.org/play/index.html';
+	assert.equal(creditsAddress('credits.txt', page), 'https://example.org/play/credits.txt');
+	assert.equal(creditsAddress('/credits.txt', page), 'https://example.org/credits.txt');
+	assert.equal(creditsAddress('  ../credits.txt ', page), 'https://example.org/credits.txt');
+	assert.equal(creditsAddress('https://other.example/c.txt', page), 'https://other.example/c.txt');
+	assert.equal(creditsAddress('http://other.example/c.txt', page), 'http://other.example/c.txt');
+	assert.equal(creditsAddress('//other.example/c.txt', page), 'https://other.example/c.txt');
+	for (const no of ['', '   ', undefined, null, 0, 1, true, {}, [], ['credits.txt'], { href: 'credits.txt' }, 'javascript:alert(1)', ' JavaScript:alert(1)', 'data:text/plain,credits', 'file:///etc/passwd', 'blob:https://example.org/1', 'mailto:someone@example.org', 'ftp://example.org/c.txt', 'http://', 'https://[bad'])
+		assert.equal(creditsAddress(no, page), '', `${JSON.stringify(no)} is no address`);
+	assert.equal(creditsAddress('credits.txt', 'not an address'), '', 'with no page to read it against, a relative one is none');
+	assert.equal(creditsAddress('credits.txt'), '');
 });

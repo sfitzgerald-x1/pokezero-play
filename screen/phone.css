@@ -38,6 +38,7 @@
 .pz.pz[data-phone] .top [data-el=fast] { top: calc(var(--sat) + var(--bar-h) + 2px + var(--chip) + 6px); }
 .pz.pz[data-phone] .top [data-el=forfeit] { top: calc(var(--sat) + var(--bar-h) + 2px + (var(--chip) + 6px) * 2); }
 .pz.pz[data-phone][data-more=open] .top [data-el=sound]:not([hidden]), .pz.pz[data-phone][data-more=open] .top [data-el=fast]:not([hidden]), .pz.pz[data-phone][data-more=open] .top [data-el=forfeit]:not([hidden]) { display: inline-flex; } /* only what is not hidden: at the end Fast and Forfeit are */
+.pz.pz[data-phone] .corner { --tray-h: inherit !important; } /* the screen tells each corner the tray's MEASURED height for a desk (an inline --tray-h on it); a phone's corners stand by the phone's own figure (upright the tray is shorter by the pick's line while that shows, and the corners must not follow it down onto that line) */
 .pz.pz[data-phone] .corner.l { z-index: 6; white-space: nowrap; }
 .pz.pz[data-phone=wide] .corner.l { left: calc(var(--pad) + var(--sal) + var(--r) * 5.9); top: var(--sat); bottom: auto; height: var(--bar-h); }
 
@@ -61,14 +62,24 @@
 .pz.pz[data-phone] .plate .s.spe { gap: 4px; align-items: center; font-size: 12px; height: 14px; } .pz.pz[data-phone] .plate .s.spe b { font-size: 13px; line-height: 14px; }
 /* The faster one's mark stands where the label does: "FASTER 192" beside the other's "SPE 180" (a tie: "TIE" on both). The word is the desktop's; after the number it would take the room the item's name needs. */
 .pz.pz[data-phone] .plate .s.spe:has(.first) > i { display: none; }
-.pz.pz[data-phone] .plate .s .first { order: -1; display: inline-flex; align-items: center; font-size: 0; letter-spacing: 0; margin-left: 0; padding: 0 4px; border-radius: 3px; height: 14px; } .pz.pz[data-phone] .plate .s .first::before { content: "faster"; font: 500 12px/14px var(--mono); letter-spacing: 0.02em; } .pz.pz[data-phone] .plate .s .first.tie::before { content: "tie"; }
+.pz.pz[data-phone] .plate .s .first { order: -1; display: inline-flex; align-items: center; font-size: 0; letter-spacing: 0; margin-left: 0; padding: 0 4px; border-radius: 3px; height: 14px; } /* [mark] The owner's choice: on a phone's plate a typed mark stands for the word, "\00bb" for the faster one and "=" for a
+   tie, so that what it holds shares the line with its Speed. The mark is the screen's sans at 700 (every face has
+   both characters), the same on both plates; the chip still SAYS "faster" to a reader of the page (its own text, at
+   no size). A press on it says what it means (view.js, fasterPress). The desk keeps the word. */
+.pz.pz[data-phone] .plate .s .first { padding: 0 5px; cursor: pointer; box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45); }
+.pz.pz[data-phone] .plate .s .first::before { content: "\00bb"; font: 700 14px/14px var(--sans); letter-spacing: 0; } .pz.pz[data-phone] .plate .s .first.tie::before { content: "="; }
 .pz.pz[data-phone] .plate .mods { grid-column: 1 / -1; margin: 3px 0 0; gap: 3px; } .pz.pz[data-phone] .plate .mods:empty { display: none; } .pz.pz[data-phone] .plate .mod { padding: 1px 4px; letter-spacing: 0.02em; line-height: 13px; white-space: nowrap; flex: none; }
+/* [item] What a Pokemon holds is never cut short. Where its name cannot share the line with the Speed as this device
+   draws them (the faster one's "FASTER 145" leaves 41 px on a plate at its least), phone.js marks the plate and the
+   item takes the line to itself, the Speed the line under it: the plate is 16 px taller while that is so. */
+.pz.pz[data-phone] .plate[data-kit2] .kit { grid-column: 1 / -1; } .pz.pz[data-phone] .plate[data-kit2] .stats { grid-column: 1 / -1; margin-top: 2px; }
 /* The other side's chips keep to one line (its plate stands over his picture's column); his own, which grows upward,
    may take two. What it is now (its types, when they have changed) comes first, then its stage changes and the rest,
    a screen's turns last (the scene shows the screens); what does not fit fades out at the edge and is in its card. "Transformed" is left to the card, which says into what: the name is still its own and the picture and
    the types are the other's. */
 .pz.pz[data-phone] .hud.net .plate .mods { flex-wrap: nowrap; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 8px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 8px), transparent); }
 .pz.pz[data-phone] .hud.you .plate .mods { max-height: 37px; overflow: hidden; } /* his own plate grows upward: two lines at most (a chip is 17 px with its rule, 3 px between: at 33 px the second line lost its foot, seen on "Held: Arena Trap") */
+.pz.pz[data-phone] .plate .mod { font-family: var(--sans); letter-spacing: 0; } /* a plate's chips are ONE face on a phone: the sans, which holds the longest ("+1 Atk Def SpA SpD Spe") whole on the narrowest plate; in the label's wide letters that one was ended in an ellipsis */
 .pz.pz[data-phone] .plate .mod.type { order: -3; } .pz.pz[data-phone] .plate .mod.side { order: 2; } .pz.pz[data-phone] .plate .mods .mod.copy { display: none; }
 .pz.pz[data-phone=tall][data-squeeze] .hud.net .plate .mods, .pz.pz[data-phone=tall][data-squeeze="2"] .hud.net .plate .who .next, .pz.pz[data-phone=tall][data-squeeze-you] .hud.you .plate .mods, .pz.pz[data-phone=wide][data-squeeze-you] .hud.you .plate .mods { display: none; } /* phone.js, phoneRoom: it gives way before it would lie over his picture */
 /* a plate carries what it holds and its Speed, with who is faster; the other stats and the ability are in the card */
@@ -166,8 +177,13 @@
 .pz.pz[data-phone=tall][data-phase=play] .corner.l, .pz.pz[data-phone=tall][data-phase=sent] .corner.l { opacity: 0; }
 .pz.pz[data-phone=tall][data-phase=choose] .caption { left: calc(var(--pad) + var(--sal) + var(--r) * 5.6); }
 .pz.pz[data-phone=tall] .caption { left: calc(var(--pad) + var(--sal)); right: calc(var(--pad) + var(--sar) + var(--r) * 11.4); bottom: var(--tray-h); height: var(--strip-h); display: flex; flex-direction: column; justify-content: center; text-align: left; transition: none; z-index: 6; }
-.pz.pz[data-phone=tall] .caption .main { font-size: calc(var(--r) * 1.06); line-height: 1.25; text-shadow: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.pz.pz[data-phone=tall] .caption .subl { margin-top: calc(var(--r) * 0.3); min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pz.pz[data-phone=tall] .caption .main { font-size: calc(var(--r) * 1.06); line-height: 1.25; text-shadow: none; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; padding-bottom: 2px; margin-bottom: -2px; } /* (2 px under the last line, inside its box: in the short strip's close lines a serif of a phone's own lost the feet of its g and y to the box's edge) */
+.pz.pz[data-phone=tall] .caption .subl { margin-top: calc(var(--r) * 0.3); min-height: 0; white-space: nowrap; overflow: hidden; }
+/* The line under the sentence is ONE face on a phone, whatever it says: the screen's sans in its own capitals. In the label's
+   wide capitals two things said at once ("It's not very effective \00b7 A critical hit") were longer than the strip; a kind of
+   text does not change its face with its length. Only its lines may: too long for one, it takes two (phone.js, [caption]). */
+.pz.pz[data-phone] .caption .subl { font-family: var(--sans); text-transform: none; letter-spacing: 0; }
+.pz.pz[data-phone=tall] .caption .subl[data-fit] { white-space: normal; line-height: 1.15; }
 .pz.pz[data-phone=tall] .caption .subl:empty { display: none; }
 .pz.pz[data-phone=tall][data-phase=play] .caption { right: calc(var(--pad) + var(--sar) + var(--r) * 5); }
 .pz.pz[data-phone=tall][data-phase=play] .caption .main { font-size: calc(var(--r) * 1.15); }
@@ -247,7 +263,7 @@
 /* The place the battle stands in (terrain.js), when it is drawn. Upright the bar and the tray are not over the scene,
    so the fades the desktop lays under them are not wanted, and the caption, in its own strip, needs no back. */
 .pz.pz[data-phone=tall][data-terrain] .scene::before, .pz.pz[data-phone=tall][data-terrain] .scene::after { display: none; }
-.pz.pz[data-phone=tall][data-terrain] .caption .main:not(:empty) { display: -webkit-box; padding: 0; background: none; border-radius: 0; }
+.pz.pz[data-phone=tall][data-terrain] .caption .main:not(:empty) { display: -webkit-box; padding: 0 0 2px; background: none; border-radius: 0; } /* (the 2 px under the last line stay: see the sentence's own rule) */
 
 /* A plate's dark back on the drawn place. The screen measures the picture behind each plate and gives the figure
    as --behind (the lightness of its lightest tenth, 0 to 1). On a phone's small scene the back is only as large as
@@ -334,6 +350,10 @@
 .pz.pz[data-phone=wide] .detail .dh .t + .lab { flex: none; white-space: nowrap; line-height: 1.3; } .pz.pz[data-phone=wide] .detail .dh .t + .lab > .swing { display: block; color: var(--ink); } /* the open turn's head: "Your chance" over its two figures, both whole (it was one line cut short with an ellipsis) */
 .pz.pz[data-phone=wide] .detail .dh .chip + .lab { display: none; }
 .pz.pz[data-phone=wide] .detail .cols { display: block; }
+/* Sideways the open turn's column is narrow: a line's figures stand beside its words where both fit, and on a line of their
+   own under them where the words' longest piece and the figures do not (a word ran 7 px out of its place in a face of a
+   Mac's widths). */
+.pz.pz[data-phone] .detail .row { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: calc(var(--r) * 0.75); } .pz.pz[data-phone] .detail .row > span:first-child { flex: 1 1 8em; min-width: min-content; } .pz.pz[data-phone] .detail .row > .num { flex: none; margin-left: auto; }
 .pz.pz[data-phone=wide] .detail .lines { overflow: visible; } .pz.pz[data-phone=wide] .detail.wide .lines { columns: 1; }
 .pz.pz[data-phone=wide] .detail .think { overflow: visible; padding: calc(var(--r) * 0.5) 0 0; margin-top: calc(var(--r) * 0.5); border-left: 0; border-top: 1px solid var(--hair2); }
 .pz.pz[data-phone=wide] .opts { gap: 0 calc(var(--r) * 1); grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--r) * 12.5)), 1fr)); } /* sideways too, two columns only where each holds the longest name whole (at 644 wide they did not: one column there) */
@@ -369,6 +389,18 @@
 .pz.pz[data-phone=tall]:has(.top [data-el=pick]:not([hidden])) .move .d { margin-top: calc(var(--r) * 0.2); }
 .pz.pz[data-phone=tall]:has(.top [data-el=pick]:not([hidden])) .bench .why { top: calc(var(--r) * 7.3); }
 .pz.pz[data-phone=tall] .seat { left: calc(var(--pad) + var(--sal)); right: calc(var(--pad) + var(--sar)); top: auto; bottom: calc(var(--tray-h) - var(--seat-h)); height: var(--seat-h); max-width: none; padding: 0; border-radius: 0; background: none; flex-wrap: nowrap; align-items: center; overflow: hidden; z-index: 7; }
+/* phone.js, [seat]: too long for the window's width it gives in this order: 1 its gaps (3 px, the turn's number set
+   close); 2 a second line, his own choice under PokeZero's, the strip over it 15 px shorter; 3 where the strip's words
+   do not fit in that, one line and his own move's name gives ("you 12%"); 4 only then the turn's number: once the next
+   choice is up it is the one thing that says which turn the line speaks of (the bar's corner names the NEW turn). */
+.pz.pz[data-phone=tall] .seat[data-fit="1"] { column-gap: 3px; } .pz.pz[data-phone=tall] .seat[data-fit="1"] > .when { letter-spacing: 0; } .pz.pz[data-phone=tall] .seat[data-fit="4"] > .when { display: none; }
+.pz.pz[data-phone=tall] .seat[data-fit="2"] { height: calc(var(--seat-h) + 15px); flex-wrap: wrap; align-content: center; row-gap: 0; } .pz.pz[data-phone=tall] .seat[data-fit="2"] > .diff { flex: 0 0 100%; overflow: visible; }
+.pz.pz[data-phone=tall]:has(.seat[data-fit="2"]:not([hidden])) .caption { bottom: calc(var(--tray-h) + 15px); height: calc(var(--strip-h) - 15px); }
+/* and so are the strip's other tenants: the turn's label at its left, the three chips at its right (Skip, while a turn plays): they stand in what the second line leaves, never on it (phone.js takes the second line only where the chips still fit in the strip) */
+.pz.pz[data-phone=tall] .corner.l { transition: opacity 0.2s ease; }
+.pz.pz[data-phone=tall]:has(.seat[data-fit="2"]:not([hidden])) .corner.l { bottom: calc(var(--tray-h) + 15px); height: calc(var(--strip-h) - 15px); }
+.pz.pz[data-phone=tall]:has(.seat[data-fit="2"]:not([hidden])) .corner.r, .pz.pz[data-phone=tall]:has(.seat[data-fit="2"]:not([hidden])) .hint { bottom: calc(var(--tray-h) + 15px + (var(--strip-h) - 15px - var(--chip)) / 2); }
+.pz.pz[data-phone=tall] .seat:is([data-fit="3"], [data-fit="4"]) > .diff { flex: none; font-size: 0; overflow: visible; } .pz.pz[data-phone=tall] .seat:is([data-fit="3"], [data-fit="4"]) > .diff::before { content: "you"; font: 12px/1.25 var(--sans); } .pz.pz[data-phone=tall] .seat:is([data-fit="3"], [data-fit="4"]) > .diff .p { font-size: 12px; margin-left: 4px; }
 .pz.pz[data-phone=tall] .seat > * { flex: none; } .pz.pz[data-phone=tall] .seat .diff { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 /* Sideways it is a small block at the scene's lower right, beside the other side's ground and above the band the
    tray lies on, on the screen's dark back; it keeps its place while a turn plays. With the history open there is
@@ -391,15 +423,39 @@
 .pz.pz[data-phone] .top [data-el=modelBtn], .pz.pz[data-phone][data-phase=first] .top [data-el=board] { display: none; position: absolute; left: auto; right: calc(var(--pad) + var(--sar)); top: calc(var(--sat) + var(--bar-h) + 2px + var(--chip) + 6px); width: calc(var(--r) * 13.5); height: var(--chip); min-height: var(--chip); padding: 0 calc(var(--r) * 0.9); justify-content: flex-start; align-items: center; background: var(--card); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.375); color: var(--ink); font: calc(var(--r) * 0.8125)/1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; opacity: 1; z-index: 3; margin: 0; box-shadow: 0 calc(var(--r) * 0.5) calc(var(--r) * 1.5) rgba(0, 0, 0, 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pz.pz[data-phone][data-phase=first] .top [data-el=modelBtn]:not([hidden]) ~ [data-el=board] { top: calc(var(--sat) + var(--bar-h) + 2px + (var(--chip) + 6px) * 2); }
 .pz.pz[data-phone][data-more=open] .top [data-el=modelBtn]:not([hidden]), .pz.pz[data-phone][data-phase=first][data-more=open] .top [data-el=board]:not([hidden]) { display: inline-flex; }
+/* The page's credits (only where the page gives their address): on a phone the LAST row under Menu on the first screen,
+   one row under the last of Sound, the model's chip and Leaderboard that shows. Never in a battle, never at the end. */
+.pz.pz[data-phone][data-phase=first] > .credits { right: calc(var(--pad) + var(--sar)); bottom: auto; top: calc(var(--sat) + var(--bar-h) + 2px + (var(--chip) + 6px) * (1 + var(--cr-m, 0) + var(--cr-b, 0))); box-sizing: border-box; width: calc(var(--r) * 13.5); height: var(--chip); min-height: var(--chip); padding: 0 calc(var(--r) * 0.9); justify-content: flex-start; align-items: center; background: var(--card); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.375); color: var(--ink); font: max(12px, calc(var(--r) * 0.8125))/1 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; text-decoration: none; z-index: 6; box-shadow: 0 calc(var(--r) * 0.5) calc(var(--r) * 1.5) rgba(0, 0, 0, 0.6); white-space: nowrap; }
+.pz.pz[data-phone][data-phase=first]:has(.top [data-el=modelBtn]:not([hidden])) > .credits { --cr-m: 1; }
+.pz.pz[data-phone][data-phase=first]:has(.top [data-el=board]:not([hidden])) > .credits { --cr-b: 1; }
+.pz.pz[data-phone][data-phase=first][data-more=open] > .credits:not([hidden]) { display: inline-flex; }
 .pz.pz[data-phone] .first .fh { left: 50%; font-size: 12px; }
 .pz.pz[data-phone=wide] .first .fh { display: none; } /* the bar stands where it would */
 .pz.pz[data-phone] .fm > .nm { bottom: calc(var(--r) * 1.4); max-width: calc(var(--slot) - 4px); overflow: hidden; text-overflow: ellipsis; font-size: calc(var(--r) * 1.0625); }
 /* [formes] A name of twelve letters or more ("Deoxys-Defense") is set a size smaller, so the whole of it stands on its
    plate and in its place before a battle (phone.js marks it): never cut short, for the forme is its end. */
 .pz.pz[data-phone] .plate[data-long] .nm { font-size: 14px; letter-spacing: 0.01em; }
-.pz.pz[data-phone] .fm[data-long] > .nm { font-size: 14px; letter-spacing: 0; padding-left: 4px; padding-right: 4px; }
+.pz.pz[data-phone] .fm[data-long] > .nm { font-size: 14px; letter-spacing: 0; padding-left: 4px; padding-right: 4px; } /* (and a name that does not fit its place as this device draws it is marked long and set smaller, never under 12 px: phone.js) */
 .pz.pz[data-phone] .fm > .lab { font-size: 12px; max-width: calc(var(--slot) - 4px); overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.02em; padding: 2px 4px; }
 .pz.pz[data-phone] .fm > .lead { font-size: 12px; bottom: calc(var(--r) * 2.95); }
+/* [labels] A place's label that does not fit its place on one line, as this device draws it (phone.js measures it):
+   first it stands snug; where that does not do, its row's labels take two lines, the level over the item's name, each
+   whole, and the row's names and the "Leads" mark stand 12 px higher. Between the two it stands without its dot. */
+.pz.pz[data-phone] .fm[data-snug] > .lab, .pz.pz[data-phone] .fm[data-two=snug] > .lab { letter-spacing: 0; padding: 2px 3px; max-width: calc(var(--slot) - 2px); } .pz.pz[data-phone] .fm[data-snug] > .lab > span, .pz.pz[data-phone] .fm[data-two=snug] > .lab > span { letter-spacing: 0; }
+.pz.pz[data-phone] .fm[data-two] > .lab { text-align: center; }
+.pz.pz[data-phone] .fm[data-two] > .lab > .l-lv, .pz.pz[data-phone] .fm[data-two] > .lab > .l-it { display: block; white-space: nowrap; } .pz.pz[data-phone] .fm[data-two] > .lab > .l-it { margin-top: 0; } .pz.pz[data-phone] .fm[data-two] > .lab > .l-dot { display: none; }
+.pz.pz[data-phone] > .first .fm[data-two] > .nm { bottom: calc(var(--r) * 1.4 + 12px); }
+.pz.pz[data-phone=tall] > .first[data-rows="3"] .fm[data-two] > .nm { bottom: calc(var(--nm-b, calc(var(--r) * 1.4)) + 12px); }
+.pz.pz[data-phone] > .first .fm[data-two] > .lead { bottom: calc(var(--r) * 2.95 + 12px); }
+/* The item's name in a label is set as on a plate (the screen's sans, its own capitals): in the label's close capitals
+   the longest ("Never-Melt Ice") did not fit a place 107 px wide even on a line of its own. */
+.pz.pz[data-phone] .fm > .lab > .l-it { font-family: var(--sans); text-transform: none; letter-spacing: 0; }
+.pz.pz[data-phone] .fm[data-snug="2"] > .lab > .l-dot { display: none; } .pz.pz[data-phone] .fm[data-snug="2"] > .lab > .l-it { margin-left: 0.6em; }
+/* Sideways with a sheet open beside the six (the board, the models) a place is as narrow as 50 px: no label fits it, and
+   at 644 wide no name does at 12 px. While the sheet is open the labels are put away, and the names too where they do
+   not fit (phone.js marks the box); the drawings stay, and the words are back when the sheet shuts. */
+.pz.pz[data-phone=wide][data-phase=first][data-sheet=open] .fm > .lab:not(.lead) { display: none; }
+.pz.pz[data-phone] > .first[data-bare] .fm > .nm { display: none; }
 /* a Pokemon's card: a sheet at the foot, over Play; a tap elsewhere puts it away (view.js) */
 .pz.pz[data-phone] .fm:hover > .card, .pz.pz[data-phone] .fm:focus-visible > .card { display: none; } .pz.pz[data-phone] .fm.open > .card { display: block; position: fixed; left: calc(var(--pad) + var(--sal)); right: calc(var(--pad) + var(--sar)); bottom: calc(var(--pad) + var(--sab)); top: auto; width: auto; transform: none; z-index: 7; }
 .pz.pz[data-phone=wide] .fm.open > .card { left: auto; width: min(calc(var(--r) * 24), calc(100% - var(--pad) * 2)); max-height: calc(100% - var(--sat) - var(--bar-h) - var(--pad) - var(--sab) - 4px); overflow-y: auto; overscroll-behavior: contain; }
@@ -407,11 +463,11 @@
 .pz.pz[data-phone] .first .go { left: 50%; bottom: calc(var(--r) * 0.9 + var(--sab)); width: calc(100% - var(--pad) * 2 - var(--sal) - var(--sar)); gap: calc(var(--r) * 0.5); }
 .pz.pz[data-phone] .first .go .btn.primary { width: 100%; min-width: 0; min-height: calc(var(--r) * 3); padding: 0 calc(var(--r) * 1); font-size: calc(var(--r) * 1.0625); }
 .pz.pz[data-phone=wide] .first .go { width: min(calc(var(--r) * 22), calc(100% * var(--free, 1) - var(--pad) * 2)); left: calc(50% * var(--free, 1)); bottom: calc(var(--r) * 0.5 + var(--sab)); gap: calc(var(--r) * 0.3); } .pz.pz[data-phone=wide] .first .go .btn.primary { min-height: var(--chip); }
-.pz.pz[data-phone] .first .vs { font-size: 12px; max-width: 100%; white-space: normal; text-align: center; text-wrap: balance; } .pz.pz[data-phone] .first .vs .ckt { white-space: nowrap; } .pz.pz[data-phone=tall] .first .vs { line-height: 1.35; } .pz.pz[data-phone=tall] .first .vs .vw { display: block; } .pz.pz[data-phone=tall] .first .vs .vw .vd { display: none; } /* upright: "against PokeZero · TITLE" and, on a line of its own, where it runs */ .pz.pz[data-phone=wide] .first .vs { width: max-content; max-width: calc(var(--pz-w) * var(--free, 1) - var(--pad) * 2); } /* the line under Play takes a second line where it must; a checkpoint's title ("Gen 3 · Apr 2026 · 10M") is never broken, and nothing is cut with an ellipsis */
+.pz.pz[data-phone] .first .vs { font-size: 12px; max-width: 100%; white-space: normal; text-align: center; text-wrap: balance; } .pz.pz[data-phone] .first .vs .ckt { white-space: nowrap; } .pz.pz[data-phone=tall] .first .vs { line-height: 1.35; letter-spacing: 0.02em; } /* (its letters stand closer upright: in a phone's own faces "against PokeZero" and the title did not share a line at 360 wide) */ .pz.pz[data-phone=tall] .first .vs .vw { display: block; } .pz.pz[data-phone=tall] .first .vs .vw .vd { display: none; } /* upright: "against PokeZero · TITLE" and, on a line of its own, where it runs */ .pz.pz[data-phone=wide] .first .vs { width: max-content; max-width: calc(var(--pz-w) * var(--free, 1) - var(--pad) * 2); } /* the line under Play takes a second line where it must; a checkpoint's title ("Gen 3 · Apr 2026 · 10M") is never broken, and nothing is cut with an ellipsis */
 /* the download's strip, above Play: two lines (what and how much; the bar and Cancel) */
 .pz.pz[data-phone] .first .dlbox { left: 50%; width: calc(100% - var(--pad) * 2 - var(--sal) - var(--sar)); bottom: calc(var(--r) * 6.6 + var(--sab)); } .pz.pz[data-phone=tall] > .first:has(.dlbox .dl) .vs .vw { display: none; } /* while the download's strip is up, the line under Play is its first line alone (the bar says where it runs), so Play and the strip stand where they did */
 .pz.pz[data-phone=wide] .first .dlbox { width: min(calc(var(--r) * 30), calc(100% * var(--free, 1) - var(--pad) * 2)); left: calc(50% * var(--free, 1)); bottom: auto; top: calc(var(--sat) + var(--bar-h) + var(--r) * 0.5); } /* sideways the strip stands in the sky, where the offer did: there is no room over Play */
-.pz.pz[data-phone] .dl { flex-wrap: wrap; white-space: normal; gap: calc(var(--r) * 0.4) calc(var(--r) * 0.7); padding: calc(var(--r) * 0.5) calc(var(--r) * 0.6) calc(var(--r) * 0.5) calc(var(--r) * 0.8); font-size: calc(var(--r) * 0.8125); } .pz.pz[data-phone] .dl .nm { flex: 1 1 auto; min-width: 0; } .pz.pz[data-phone] .dl .n { min-width: 0; font-size: 12px; } .pz.pz[data-phone] .dl .pb { flex: 1 1 40%; order: 3; } .pz.pz[data-phone] .dl .chip, .pz.pz[data-phone] .dl .btn { order: 4; min-height: var(--chip); } .pz.pz[data-phone] .dl .lab { font-size: 12px; }
+.pz.pz[data-phone] .dl { flex-wrap: wrap; white-space: normal; gap: calc(var(--r) * 0.4) calc(var(--r) * 0.7); padding: calc(var(--r) * 0.5) calc(var(--r) * 0.6) calc(var(--r) * 0.5) calc(var(--r) * 0.8); font-size: calc(var(--r) * 0.8125); } .pz.pz[data-phone] .dl .nm { flex: 1 1 auto; min-width: 0; } .pz.pz[data-phone] .dl .n { min-width: 0; font-size: 12px; } .pz.pz[data-phone] .dl .pb { flex: 1 1 calc(var(--r) * 4); order: 3; } /* (its bar gives room: at 360 wide the figures, the bar and Cancel share the second row, where in a phone's own faces they took two and the strip stood 100 px tall over the six's labels) */ .pz.pz[data-phone] .dl .chip, .pz.pz[data-phone] .dl .btn { order: 4; min-height: var(--chip); } .pz.pz[data-phone] .dl .lab { font-size: 12px; }
 /* the offer and the update: a sheet at the foot, the four facts two by two; sideways a panel under the bar, the four in a row */
 .pz.pz[data-phone] .offer { top: auto; bottom: 0; left: 0; right: 0; transform: none; width: auto; max-width: none; max-height: calc(100% - var(--sat) - var(--bar-h)); overflow: auto; border-radius: calc(var(--r) * 0.8) calc(var(--r) * 0.8) 0 0; border-width: 1px 0 0; gap: calc(var(--r) * 0.5); padding: calc(var(--r) * 1.1) calc(var(--pad) + var(--sar)) calc(var(--r) * 1 + var(--sab)) calc(var(--pad) + var(--sal)); }
 .pz.pz[data-phone] .offer .t { font-size: calc(var(--r) * 1.7); } .pz.pz[data-phone] .offer > .lab, .pz.pz[data-phone] .offer .lab, .pz.pz[data-phone] .ml .lab, .pz.pz[data-phone] .facts4 .f .lab { font-size: 12px; }
@@ -423,7 +479,7 @@
 .pz.pz[data-phone] .models { top: calc(var(--sat) + var(--bar-h)); bottom: 0; left: 0; right: 0; transform: none; width: auto; max-width: none; max-height: none; border-radius: 0; border-width: 1px 0 0; padding: calc(var(--r) * 0.6) calc(var(--pad) + var(--sar)) calc(var(--r) * 1 + var(--sab)) calc(var(--pad) + var(--sal)); }
 .pz.pz[data-phone=wide] .models { top: calc(var(--sat) + 4px); bottom: 4px; left: 50%; right: auto; transform: translateX(-50%); width: min(calc(var(--r) * 40), calc(100% - var(--pad) * 2)); border-radius: calc(var(--r) * 0.6); border-width: 1px; }
 .pz.pz[data-phone] .models .hh { position: sticky; top: calc(var(--r) * -0.6); background: var(--card); padding: calc(var(--r) * 0.3) 0; margin-bottom: calc(var(--r) * 0.3); z-index: 1; } .pz.pz[data-phone] .models .hh .chip { min-height: var(--chip); }
-.pz.pz[data-phone] .ml { padding: calc(var(--r) * 0.9) 0 calc(var(--r) * 0.9) calc(var(--r) * 0.7); } .pz.pz[data-phone] .ml .t { font-size: calc(var(--r) * 1.35); } .pz.pz[data-phone] .ml .mst { margin-left: 0; flex-basis: 100%; }
+.pz.pz[data-phone] .ml { padding: calc(var(--r) * 0.9) 0 calc(var(--r) * 0.9) calc(var(--r) * 0.7); } .pz.pz[data-phone] .ml .t { font-size: calc(var(--r) * 1.35); } .pz.pz[data-phone] .ml .mst { margin-left: 0; flex-basis: 100%; } .pz.pz[data-phone] .ml .facts4 .f:not(.dim) b { font-size: calc(var(--r) * 1.1); white-space: nowrap; } /* ("November 2025" ran out of its half of the list at 360 wide) */
 .pz.pz[data-phone] .ml .acts { flex-wrap: wrap; justify-content: flex-start; gap: calc(var(--r) * 0.4); } .pz.pz[data-phone] .ml .acts .chip { min-height: var(--chip); } .pz.pz[data-phone] .ml .using { font-size: 12px; min-height: var(--chip); display: inline-flex; align-items: center; }
 /* the leaderboard: the history's sheet. A game is two lines (who and how it went; when, how long, which checkpoint),
    and the whole row presses the name. Under Menu before a battle and at the end; "Board" beside History in one. */
@@ -540,6 +596,7 @@
 .pz.pz[data-phone=wide] .hud > .card { max-height: calc(var(--pz-h) - var(--sat) - var(--sab) - var(--bar-h) - var(--r) * 1.4); overflow-y: auto; overscroll-behavior: contain; }
 .pz.pz[data-phone=wide][data-phase=over] .top .runs { white-space: normal; flex: 0 1 auto; min-width: 84px; line-height: 13px; }
 .pz.pz[data-phone=wide][data-phase=over] .top input.me { min-width: max(44px, calc(var(--r) * 5.5)); flex-shrink: 0; }
+.pz.pz[data-phone=wide][data-tight][data-phase=over] .top .title { display: none; } /* sideways under 832 px the end's bar holds the mark of where it ran, the name, Play again, Leaderboard, History and Menu: in a phone's own faces they need 654 px of 644 with the title, and Leaderboard and Menu stood off the window's edge. The title gives, as it does upright at the end */
 
 /* A MOVE SHOWS ITS NAME, ITS TYPE AND ITS PP SIDEWAYS TOO, AND NO NAME IS EVER CUT OR BROKEN (a player's note on a name on two
    lines: "I dont like the name breaking from the middle"; the rule from a phone turned, where the row
@@ -596,30 +653,40 @@
 
 
 /* [times] The mark on a move's button (ca358e5: "4×", "½×", "0×"; on a phone only, where no pointer can be held over a move). Upright it stands a little lower and flatter than the desktop's tab: the first row's then stands on no word of the line over the tray ("its pick"), and the second row's does not reach the row above. Sideways it is the desktop's, at the chip's top right corner. */
-.pz.pz[data-phone=tall] .move .xm { top: calc(var(--r) * -0.35); padding: 1px calc(var(--r) * 0.3); }
+.pz.pz[data-phone=tall] .move .xm { top: calc(var(--r) * -0.25); padding: 1px calc(var(--r) * 0.3); } /* (its top is the tray's own top edge: 2 px higher it stood in the row over the tray, on the feet of that row's letters as a phone's own faces draw them) */
 .pz.pz[data-phone=wide] .move .xm { top: -10px; right: 2px; padding: 1px 3px; } /* sideways a name may run to the chip's right end on its one line ("High Jump Kick" ends 31 px short of it at 644 wide): the tab is flat and narrow, at the very corner, 6 px of it inside the chip, above the name's line */
 /* [short strip] Where the strip between the scene and the tray is under 4r (a small phone with 18 px taken: 360 x 626, the strip 3r), a two-line sentence with a line under it ("A critical hit") stood 61 px tall in 48 and ran together (measured). The sentence's type and leading give way with the strip: 17 px/1.25 at 4r, 15 px/1.14 at 3r; the line under it comes closer. Nothing changes where the strip is whole. */
 .pz.pz[data-phone=tall] .caption .main { font-size: calc(var(--r) * 1.06 - (var(--r) * 4 - var(--strip-h)) * 0.125); line-height: calc(1.25em - (var(--r) * 4 - var(--strip-h)) * 0.15); }
 .pz.pz[data-phone=tall] .caption { padding-bottom: calc((var(--r) * 4 - var(--strip-h)) * 0.15); } /* in the short strip the words stand a little up from the line under it ("its pick"), 3 px clear of it */
 .pz.pz[data-phone=tall][data-phase=play] .caption .main { font-size: calc(var(--r) * 1.15 - (var(--r) * 4 - var(--strip-h)) * 0.22); } /* while a turn plays the sentence is 18.4 px at 4r; 14.9 px at 3r, two lines 34 px */
-.pz.pz[data-phone=tall] .caption .subl { margin-top: calc(var(--r) * 0.3 - (var(--r) * 4 - var(--strip-h)) * 0.2); line-height: 1; }
+.pz.pz[data-phone=tall] .caption .subl { margin-top: max(3px, calc(var(--r) * 0.3 - (var(--r) * 4 - var(--strip-h)) * 0.2)); line-height: 1; } /* (never under 3 px: at 1.6 the letters of a phone's own faces, taller than their lines, met; the sentence gives its size where the strip is then too short: phone.js, [caption]) */
 /* [pick, sideways] "Its pick" block at the scene's lower right began at the far Pokemon's middle whatever it had to say: at 644 wide "you: Explosion 4%" ran out of it at the window's edge. It is as wide as its words now, from the right, and may reach as far left as his plate's right edge before it takes another row. */
 .pz.pz[data-phone=wide] .seat { left: auto; width: max-content; max-width: calc(100% - var(--pad) - var(--sar) - var(--you-x) - var(--ky) * 30px - var(--r) * 1 - var(--you-w, calc(var(--r) * 11.5))); }
 
 /* [bar] THE REAL BAR SIDEWAYS (seen on a real page at 644 x 342: the chance's figure lay under the Board chip). Sideways History and Team stand over the bar's right end and the bar kept room for those two only; a page with a board has Board there too, and it lay over the end of the chance at every sideways size. Room is kept for Board where a page has one, and Team stands clear of Menu (its box lay 3 px over it). As the chance's room shrinks its words go first, then the line with its dot; the FIGURE never gives (whole, nothing over it), and with the words gone it keeps a dot of the line's colour before it, so that it still reads as the chance; a long mark ("on a server · development") takes two lines before the figure is touched. All of it in a battle only: on the first screen and at the end the bar holds other things (the name box, Play again, Leaderboard) and is as it was. */
-.pz.pz[data-phone=wide] .corner.r { right: calc(var(--pad) + var(--sar) + var(--r) * 4.3); }
-.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .top .chip[data-el=more] { margin-left: calc(var(--r) * 10.9); }
-.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]):has(.corner.r [data-el=boardBtn]:not([hidden])) .top .chip[data-el=more] { margin-left: calc(var(--r) * 15.9); }
-.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .top .title { margin-right: calc(var(--r) * 4.9); flex-shrink: 0; }
+.pz.pz[data-phone=wide] .corner.r { right: calc(var(--pad) + var(--sar) + var(--menu-w, calc(var(--r) * 4)) + var(--r) * 0.3); }
+.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .top .chip[data-el=more] { margin-left: var(--cr-w, calc(var(--r) * 10.9)); }
+.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]):has(.corner.r [data-el=boardBtn]:not([hidden])) .top .chip[data-el=more] { margin-left: var(--cr-w, calc(var(--r) * 15.9)); }
+.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .top .title { margin-right: calc(var(--cl-w, calc(var(--r) * 4.3)) + var(--r) * 0.6); flex-shrink: 0; }
 .pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .top > .chip { flex-shrink: 0; }
 .pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .top .runs { white-space: normal; flex: 0 1 auto; min-width: min-content; }
-.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance { container: chance / inline-size; margin: 0 calc(var(--r) * 0.3); min-width: calc(var(--r) * 4.6); justify-content: flex-end; }
+.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance { container: chance / inline-size; margin: 0 calc(var(--r) * 0.3); min-width: max(calc(var(--r) * 4.6), calc(var(--n-w, calc(var(--r) * 3.4)) + var(--r) * 0.95)); justify-content: flex-end; }
 .pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance .n { flex: none; white-space: nowrap; } /* it keeps its 3.4r box beside the line (the line is drawn to the width it had: a figure growing from "–" to "64%" would push it under the figure) */
 .pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance .line { overflow: hidden; } /* and a line drawn for more room than it has now never passes under the figure (asked for: air between the line's end and the figure) */
-.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load])[data-tight] .chance { min-width: calc(var(--r) * 4); } .pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load])[data-tight] .chance .n { font-size: calc(var(--r) * 1.35); }
+.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load])[data-tight] .chance { min-width: max(calc(var(--r) * 4), calc(var(--n-w, calc(var(--r) * 3.4)) + var(--r) * 0.95)); } .pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load])[data-tight] .chance .n { font-size: calc(var(--r) * 1.35); }
 @container chance (max-width: 150px) { .pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance .lab { display: none; } }
 @container chance (max-width: 110px) { .pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance .line, .pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance .band { display: none; } .pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance .n { min-width: 0; }
 	.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .chance .n::before { content: ""; display: inline-block; width: calc(var(--r) * 0.5); height: calc(var(--r) * 0.5); border-radius: 50%; background: var(--you); margin-right: calc(var(--r) * 0.35); vertical-align: 0.14em; } }
+/* [bar, measured] The rooms above were figures chosen for one font's letters, and the screen has no font of its own:
+   in a phone's own faces the three chips over the bar's right end, the title and the chance's figure are each wider,
+   and at 644 wide Menu was pushed off the window's edge with the figure under Board. The rooms are now MEASURED as
+   this device draws them (phone.js writes them on the elements that read them): the turn's mark stands after the title
+   as it is, Menu's room is the three chips' own width, the chips stand against Menu as wide as it is, and the chance
+   is never narrower than its dot and "100%". What gives where the window is narrow (sideways under 832 px): the four
+   chips' letters and sides stand closer (each still a finger's size); then the mark of where it runs takes two lines,
+   the chance's words go, then its line. Menu is whole in the window and the figure is under nothing. */
+.pz.pz[data-phone=wide]:not([data-phase=first]):not([data-phase=over]):not([data-phase=load]) .corner.l { left: calc(var(--pad) + var(--sal) + var(--title-w, calc(var(--r) * 5.6)) + var(--r) * 0.3); }
+.pz.pz[data-phone=wide][data-tight] .top > .chip[data-el=more], .pz.pz[data-phone=wide][data-tight] .top > .chip[data-el=again], .pz.pz[data-phone=wide][data-tight] .top > .chip[data-el=histEnd], .pz.pz[data-phone=wide][data-tight][data-phase=over] .top > .chip[data-el=board], .pz.pz[data-phone=wide][data-tight] .corner.r > .chip { letter-spacing: 0.04em; padding-left: calc(var(--r) * 0.6); padding-right: calc(var(--r) * 0.6); flex-shrink: 0; }
 
 /* ---------- [breakdown] the play breakdown on the end screen (commit 140d06b; breakdown.js), on a phone ----------
    Where a breakdown is on (`.over.rv`, `.tp.rv`). Upright: the counts under the chart's heading, each one unbroken
