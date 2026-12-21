@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { boardFigures, boardChart, boardHtml, playerOf, when, against } from '../board.js';
 import { runsOn, megabytes, trained, count, setsDate, facts, factsLine, needsFetch, playing, offerHtml, modelsHtml, titleOf, titlesOf, creditsAddress, homeLink } from '../first.js';
-import { createBattle, called, percentOf, hpLeft, moveInfo, speciesInfo, workedOut, statNow, standing, before, faster, soleAbility, typesOf, typesChanged, abilityOf, STATS, nextToxic, turnsAsleep, heldBy } from '../model.js';
+import { createBattle, called, percentOf, hpLeft, moveInfo, speciesInfo, workedOut, statNow, standing, before, faster, soleAbility, typesOf, typesChanged, abilityOf, STATS, nextToxic, turnsAsleep, heldBy, BINDS, conditionsOf, bindTurn, wishLeft, restLeft, abilityHold, weatherIdle, weatherMayIdle, weatherNow, sleepLasts, LASTS } from '../model.js';
 import { MOVES, SPECIES, HPIVS } from '../data.js';
 import { chart, versus, timesText } from '../model.js';
 import { rollScene, isScene, drawTerrain, PLACE_NAMES, HOUR_NAMES } from '../terrain.js';
@@ -797,4 +797,145 @@ test('the way home: an address or { href, label, row }; "Home" where no words ar
 	for (const no of ['', '   ', undefined, null, 0, 1, true, {}, [], ['/'], { label: 'Back to Play' }, { href: '' }, { href: null }, { href: { href: '/' } }, 'javascript:alert(1)', { href: 'javascript:alert(1)', label: 'Back' }, { href: 'data:text/html,home' }, 'mailto:someone@example.org', 'file:///etc/passwd'])
 		assert.equal(homeLink(no, page), null, `${JSON.stringify(no)} is no way home`);
 	assert.equal(homeLink('/'), null, 'with no page to read it against, a relative one is none');
+});
+
+// ---------- conditions: the made positions, held to what the simulator itself holds ----------
+// fixtures/made.truth.json is the simulator's own state at each step of each made position (dev/made-truth.mjs).
+// What the screen's model reads from the lines the seat is sent must be the same, for everything the screen shows:
+// nothing missing, nothing that is not there, each count that is certain equal to the simulator's.
+const KEY = { 'Perish Song': 'perishsong', Encore: 'encore', Yawn: 'yawn', confusion: 'confusion', 'Destiny Bond': 'destinybond', 'Must recharge': 'mustrecharge', Charging: 'twoturnmove', Loafing: 'truantTurn', 'Flash Fire': 'flashfire', 'Leech Seed': 'leechseed', Substitute: 'substitute', Attract: 'attract' };
+const NOT_SHOWN = new Set(['trapper', 'stall', 'focuspunch', 'choicelock', 'substitutebroken', 'solarbeam', 'status:fnt', 'status:tox', 'slp: turns given back when it next comes in']); // the holder's own mark; Protect's count of repeats; within one turn; his own request says it; a marker; the charging move's twin; major statuses
+function seenOf(S) { const out = {};
+	for (const id of ['p1', 'p2']) { const side = S.sides[id], m = side.active, v = {};
+		if (m && !m.fainted) { for (const c of conditionsOf(S, m)) v[KEY[c.id] || 'unknown:' + c.id] = c.id === 'Perish Song' ? c.left : c.id === 'Yawn' ? c.left : true;
+			const h = heldBy(m); if (h) v[BINDS.includes(h) ? 'partiallytrapped' : 'trapped'] = true; const r = restLeft(m); if (r !== null) v.rest = r;
+			if (Object.keys(v).length) out[`${id}:${m.name}`] = v; }
+		const sv = {}; if (side.conds.Spikes) sv.spikes = side.conds.Spikes; if (wishLeft(S, side)) sv['slot:wish'] = wishLeft(S, side); if (Object.keys(sv).length) out[`${id}:side`] = sv; }
+	if (S.weather) out.weather = S.weatherStays ? 0 : S.weatherLeft; return out; }
+function wantOf(hidden, got) { const out = {};
+	for (const [who, v] of Object.entries(hidden)) { if (who === 'weather') { out.weather = Object.values(v)[0]; continue; } const w = {};
+		for (const [k, x] of Object.entries(v)) { if (NOT_SHOWN.has(k)) continue; if (k === 'status:slp') { if (got[who] && got[who].rest !== undefined) w.rest = x - 1; continue; } // a sleep's length is hidden but for a Rest's: the simulator's count is one more than the turns it still cannot move
+			w[k] = k === 'perishsong' || k === 'yawn' || k === 'spikes' || k === 'slot:wish' ? x : true; }
+		if (Object.keys(w).length) out[who] = w; }
+	return out; }
+const canon = (o) => JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k] && typeof o[k] === 'object' ? Object.keys(o[k]).sort().map((j) => [j, o[k][j]]) : o[k]]));
+test('the made positions: what the simulator holds on each Pokemon, each side and the field, step by step', () => {
+	const T = JSON.parse(fs.readFileSync(new URL('fixtures/made.truth.json', here), 'utf8')), ids = Object.keys(T), shown = {}, wrong = []; let steps = 0;
+	assert.equal(ids.length, 52);
+	for (const id of ids) { const f = JSON.parse(fs.readFileSync(new URL(`../../engine/fixtures/made/${id}.json`, here), 'utf8')), b = createBattle(), ev = f.events; let i = -1;
+		for (let k = 0; k < ev.length && i + 1 < T[id].length; k++) { if (ev[k].type !== 'lines') continue; for (const l of ev[k].lines) b.apply(l); if (ev[k + 1] && ev[k + 1].type === 'request') b.request(ev[k + 1].request); i++; steps++;
+			const got = seenOf(b.state), want = wantOf(T[id][i], got); for (const v of Object.values(got)) if (typeof v === 'object') for (const key of Object.keys(v)) shown[key] = (shown[key] || 0) + 1;
+			if (canon(got) !== canon(want)) wrong.push(`${id} step ${i + 1}: the screen ${JSON.stringify(got)} / the simulator ${JSON.stringify(want)}`); } }
+	assert.deepEqual(wrong, [], `${wrong.length} of ${steps} steps differ`);
+	for (const key of ['perishsong', 'encore', 'yawn', 'confusion', 'destinybond', 'mustrecharge', 'twoturnmove', 'truantTurn', 'flashfire', 'leechseed', 'substitute', 'attract', 'partiallytrapped', 'trapped', 'rest', 'spikes', 'slot:wish']) assert.ok(shown[key] > 0, `no step shows ${key}`);
+});
+
+test('conditions: every one has its words, its rank and a sentence; a certain count is a figure, a hidden length a turn', () => {
+	const T = JSON.parse(fs.readFileSync(new URL('fixtures/made.truth.json', here), 'utf8')), seen = new Map(), turns = { Encore: [], confusion: [] }, binds = []; let encoreMove = '', encoreUsed = '';
+	for (const id of Object.keys(T)) { const f = JSON.parse(fs.readFileSync(new URL(`../../engine/fixtures/made/${id}.json`, here), 'utf8')), b = createBattle();
+		for (const e of f.events) { if (e.type === 'request') b.request(e.request); if (e.type !== 'lines') continue;
+			for (const l of e.lines) { if (id === 'made-encore' && encoreMove && !encoreUsed && /^\|move\|p1a: /.test(l)) encoreUsed = l.split('|')[3]; b.apply(l); }
+			for (const sd of Object.values(b.state.sides)) { const m = sd.active; if (!m) continue; for (const c of conditionsOf(b.state, m)) { seen.set(c.id + '|' + c.name + '|' + (c.left ?? ''), c); if (turns[c.id]) turns[c.id].push(c.turn); if (c.id === 'Encore' && !encoreMove) encoreMove = c.name; } const bt = bindTurn(b.state, m); if (bt) binds.push(bt); } } }
+	for (const c of seen.values()) { assert.ok(c.name && c.short && c.says, `${c.id}: name, short form and sentence`); assert.ok([1, 2, 3].includes(c.rank), `${c.id}: a rank`); assert.ok(!(c.left && c.turn), `${c.id}: a count of turns left or the turn it is in, never both`);
+		if (c.left !== undefined && c.left !== null) assert.ok(Number.isInteger(c.left) && c.left >= 1 && c.left <= 3, `${c.id}: turns left ${c.left}`); assert.ok(c.short.length <= c.name.length, `${c.id}: the short form is no longer than the name`); }
+	const ids = new Set([...seen.values()].map((c) => c.id)); for (const id of ['Perish Song', 'Encore', 'Yawn', 'confusion', 'Destiny Bond', 'Must recharge', 'Charging', 'Loafing', 'Flash Fire', 'Leech Seed', 'Substitute', 'Attract']) assert.ok(ids.has(id), `${id} arises in a made position`);
+	assert.deepEqual([...seen.values()].filter((c) => c.id === 'Perish Song').map((c) => c.left).sort(), [1, 2, 3]); // as its lines state it
+	assert.ok(/^Encore: \S/.test(encoreMove) && encoreMove === `Encore: ${encoreUsed}`, `the Encore names the move it binds to: "${encoreMove}", then it used ${encoreUsed}`);
+	assert.ok(turns.Encore.length > 1 && turns.Encore.every((t, i) => t >= 1 && (!i || t >= turns.Encore[i - 1])), `an Encore's turns only rise: ${turns.Encore}`);
+	assert.ok(binds.length > 1 && binds.every((t, i) => !i || t >= binds[i - 1] || t === 1 || t === 2), `a bind's turns: ${binds}`);
+	assert.ok([...seen.values()].find((c) => c.id === 'Charging').name === 'Charging: Solar Beam');
+});
+
+test('conditions: confusion is told by its tries, and after the fourth it is known to end', () => {
+	const b = createBattle(); for (const l of ['|switch|p1a: Snorlax|Snorlax, L80, M|100/100', '|switch|p2a: Gengar|Gengar, L80, M|100/100', '|turn|1', '|-start|p1a: Snorlax|confusion']) b.apply(l);
+	const m = b.state.sides.p1.active, says = () => conditionsOf(b.state, m).map((c) => `${c.name}${c.turn ? ' turn ' + c.turn : ''}: ${c.says}`).join();
+	const got = [says()]; for (let i = 0; i < 4; i++) { b.apply('|-activate|p1a: Snorlax|confusion'); b.apply(`|turn|${i + 2}`); got.push(says()); }
+	assert.deepEqual(got, [0, 1, 2, 3].map((k) => `Confused turn ${k + 1}: May hurt itself when it moves. Lasts 1 to 4 tries; ${k} so far.`).concat('Confusion ends: Its confusion ends at its next move.'));
+	b.apply('|-end|p1a: Snorlax|confusion'); assert.equal(says(), '');
+});
+
+test('conditions: a hold by Mean Look stays when its holder passes the baton, and ends when the newcomer leaves', () => {
+	// the simulator's own lines for this (design notes: a scripted battle, the holder using Baton Pass)
+	const b = createBattle(), held = () => heldBy(b.state.sides.p1.active);
+	for (const l of ['|switch|p1a: Snorlax|Snorlax, L80, M|100/100', '|switch|p2a: Umbreon|Umbreon, L80, M|100/100', '|turn|1', '|move|p2a: Umbreon|Mean Look|p1a: Snorlax', '|-activate|p1a: Snorlax|trapped', '|turn|2']) b.apply(l);
+	assert.equal(held(), 'Mean Look');
+	for (const l of ['|move|p2a: Umbreon|Baton Pass|p2a: Umbreon', '|switch|p2a: Skarmory|Skarmory, L80, M|100/100|[from] Baton Pass', '|turn|3']) b.apply(l);
+	assert.equal(held(), 'Mean Look', 'the newcomer holds it');
+	for (const l of ['|switch|p2a: Blissey|Blissey, L80, F|100/100', '|turn|4']) b.apply(l);
+	assert.equal(held(), '', 'free once the one that holds it has left');
+});
+
+test('conditions: held by an ability, by the rule and only from what is revealed', () => {
+	const mon = (species, more = {}) => ({ species, name: species, fainted: false, vols: [], ...more }), hold = (a, t) => { const h = abilityHold(a, t); return h ? (h.maybe ? 'may be' : h.by) : ''; };
+	const wob = mon('Wobbuffet'), dug = mon('Dugtrio', { ability: 'Arena Trap' }), mag = mon('Magneton', { ability: 'Magnet Pull' });
+	assert.equal(soleAbility(wob), 'Shadow Tag'); assert.equal(hold(wob, mon('Snorlax')), 'Shadow Tag'); assert.equal(hold(wob, mon('Skarmory')), 'Shadow Tag');
+	assert.equal(hold(mag, mon('Skarmory')), 'Magnet Pull'); assert.equal(hold(mag, mon('Snorlax')), '');
+	assert.equal(hold(dug, mon('Snorlax')), 'Arena Trap'); assert.equal(hold(dug, mon('Skarmory')), '', 'a Flying type is not on the ground');
+	assert.equal(soleAbility(mon('Gengar')), 'Levitate'); assert.equal(hold(dug, mon('Gengar')), '', 'a species whose only ability is Levitate');
+	const may = Object.keys(SPECIES).find((sp) => { const row = SPECIES[sp]; return row[4] && row[4].length > 1 && row[4].includes('Levitate') && !speciesInfo(sp).types.includes('Flying'); });
+	if (may) { assert.equal(hold(dug, mon(may)), 'may be', `${may} may have Levitate`); assert.equal(hold(dug, mon(may, { ability: 'Levitate' })), ''); assert.equal(hold(dug, mon(may, { ability: SPECIES[may][4].find((x) => x !== 'Levitate') })), 'Arena Trap'); }
+	assert.equal(hold(mon('Snorlax'), mon('Skarmory')), ''); assert.equal(hold(dug, mon('Snorlax', { fainted: true })), '');
+});
+
+test('conditions: a weather has no effect while Cloud Nine or Air Lock is in, and acts again when it leaves; a Rest is counted', () => {
+	const f = JSON.parse(fs.readFileSync(new URL('../../engine/fixtures/made/made-drizzle.json', here), 'utf8')), b = createBattle(), got = [];
+	for (const e of f.events) { if (e.type === 'request') b.request(e.request); if (e.type !== 'lines') continue; for (const l of e.lines) b.apply(l); if (b.state.weather) got.push(`${b.state.weather}:${weatherIdle(b.state) || 'acts'}:${weatherNow(b.state) || 'none'}`); }
+	assert.ok(got.some((g) => /:Golduck:none$/.test(g)), `idle while Golduck is in: ${got}`); assert.ok(got.some((g) => /:acts:(RainDance|Sandstorm)$/.test(g)), `acting otherwise: ${got}`);
+	const r = JSON.parse(fs.readFileSync(new URL('../../engine/fixtures/made/made-rest.json', here), 'utf8')), c = createBattle(), rests = [];
+	for (const e of r.events) { if (e.type === 'request') c.request(e.request); if (e.type !== 'lines') continue; for (const l of e.lines) c.apply(l); const v = restLeft(c.state.sides.p1.active); if (v !== null) rests.push(v); }
+	assert.deepEqual(rests, [2, 1, 0], 'two turns it cannot move, then the turn it wakes');
+	const s = JSON.parse(fs.readFileSync(new URL('../../engine/fixtures/made/made-sleep.json', here), 'utf8')), d = createBattle(); let any = false;
+	for (const e of s.events) { if (e.type === 'request') d.request(e.request); if (e.type !== 'lines') continue; for (const l of e.lines) d.apply(l); if (restLeft(d.state.sides.p1.active) !== null) any = true; }
+	assert.equal(any, false, 'a sleep that is not a Rest has no count');
+});
+
+test('conditions: how long a hidden length may last is what the simulator\'s clean harness gave; an Encore\'s by whether its target had acted', () => {
+	const T = JSON.parse(fs.readFileSync(new URL('fixtures/lengths.truth.json', here), 'utf8')), span = (o) => { const k = Object.keys(o).map(Number); return [Math.min(...k), Math.max(...k)]; };
+	assert.deepEqual(LASTS.encore, span(T.encoreFast.lengths)); assert.deepEqual(LASTS.encoreActed, span(T.encoreSlow.lengths)); assert.deepEqual(LASTS.bind, span(T.wrap.lengths)); assert.deepEqual(LASTS.bind, span(T.wrapFast.lengths));
+	assert.deepEqual(LASTS.confusionTries, span(T.confFast.tries)); assert.deepEqual(LASTS.confusionTries, span(T.confSlow.tries)); assert.deepEqual(LASTS.sleepTries, span(T.sleepFast.tries)); assert.deepEqual(LASTS.sleepTries, span(T.sleepSlow.tries));
+	assert.deepEqual(span(T.rest.tries), [2, 2]); for (const c of Object.values(T)) if (c.cases !== undefined) assert.ok(c.cases >= 2000, `${c.name}: ${c.cases} cases`);
+	const start = ['|switch|p1a: Alakazam|Alakazam, L80, M|100/100', '|switch|p2a: Snorlax|Snorlax, L80, M|100/100', '|turn|1', '|move|p2a: Snorlax|Curse|p2a: Snorlax', '|move|p1a: Alakazam|Calm Mind|p1a: Alakazam', '|turn|2'];
+	const says = (lines) => { const b = createBattle(); for (const l of [...start, ...lines]) b.apply(l); return conditionsOf(b.state, b.state.sides.p2.active).map((c) => `${c.name} turn ${c.turn}: ${c.says}`).join(); };
+	assert.equal(says(['|move|p1a: Alakazam|Encore|p2a: Snorlax', '|-start|p2a: Snorlax|Encore', '|move|p2a: Snorlax|Curse|p2a: Snorlax', '|turn|3']), 'Encore: Curse turn 2: Must repeat it. Lasts 3 to 6 turns, or until its PP runs out.');
+	assert.equal(says(['|move|p2a: Snorlax|Curse|p2a: Snorlax', '|move|p1a: Alakazam|Encore|p2a: Snorlax', '|-start|p2a: Snorlax|Encore', '|turn|3']), 'Encore: Curse turn 2: Must repeat it. Lasts 4 to 7 turns, or until its PP runs out.');
+	assert.equal(says(['|cant|p2a: Snorlax|par', '|move|p1a: Alakazam|Encore|p2a: Snorlax', '|-start|p2a: Snorlax|Encore', '|turn|3']).endsWith('Lasts 4 to 7 turns, or until its PP runs out.'), true, 'a turn lost is acting too');
+	const mon = (species, more = {}) => ({ species, name: species, fainted: false, vols: [], status: 'slp', ...more });
+	assert.deepEqual(sleepLasts(mon('Snorlax')), [1, 4]); assert.equal(sleepLasts(mon('Snorlax', { rest: true })), null); assert.equal(sleepLasts(mon('Girafarig')), null, 'it may have Early Bird'); assert.equal(restLeft(mon('Girafarig', { rest: true })), null);
+});
+
+test('conditions: his own ability holds their Pokemon, and a weather is idle, in the made positions', () => {
+	const play = (id, see) => { const f = JSON.parse(fs.readFileSync(new URL(`../../engine/fixtures/made/${id}.json`, here), 'utf8')), b = createBattle(), out = []; for (let k = 0; k < f.events.length; k++) { const e = f.events[k]; if (e.type === 'request') b.request(e.request); if (e.type !== 'lines') continue; for (const l of e.lines) b.apply(l); if (f.events[k + 1] && f.events[k + 1].type === 'request') { b.request(f.events[k + 1].request); out.push(see(b.state)); } } return out; };
+	const held = (S) => { const h = abilityHold(S.sides.p1.active, S.sides.p2.active); return h ? (h.maybe ? 'may be' : h.by) : ''; };
+	for (const [id, by] of [['made-arenatrap-yours', 'Arena Trap'], ['made-shadowtag-yours', 'Shadow Tag'], ['made-magnetpull-yours', 'Magnet Pull']]) { const got = play(id, held); assert.equal(got[0], by, `${id}: ${got}`); assert.ok(got.includes(''), `${id}: free once his Pokemon has left: ${got}`); }
+	const air = play('made-airlock', (S) => `${S.weather || '-'}:${weatherIdle(S) || '-'}`); assert.ok(air.includes('RainDance:Rayquaza') && air.includes('RainDance:-'), `Air Lock is its species' only ability, so it is known: ${air}`);
+	const cloud = play('made-cloudnine', (S) => `${S.weather || '-'}:${weatherIdle(S) || '-'}:${weatherMayIdle(S) || '-'}`); assert.ok(cloud.includes('RainDance:Golduck:-') && cloud.includes('RainDance:-:-'), `every Golduck this format deals has Cloud Nine, so it is known with no line: ${cloud}`);
+	const may = Object.keys(SPECIES).filter((sp) => { const row = SPECIES[sp]; return row[4] && row[4].length > 1 && (row[4].includes('Cloud Nine') || row[4].includes('Air Lock')); }), S0 = (sp, ability) => ({ weather: 'RainDance', sides: { p1: { active: { species: 'Snorlax', name: 'Snorlax', fainted: false, vols: [], ability: 'Thick Fat' } }, p2: { active: { species: sp, name: sp, fainted: false, vols: [], ability } } } });
+	for (const sp of may) { assert.equal(weatherIdle(S0(sp, '')), '', `${sp}: not known`); assert.equal(weatherMayIdle(S0(sp, '')), sp, `${sp}: may be`); } assert.equal(weatherMayIdle(S0('Snorlax', '')), ''); assert.equal(weatherIdle(S0('Snorlax', 'Cloud Nine')), 'Snorlax', 'an ability once seen');
+	const own = play('made-drizzle', (S) => `${S.weather || '-'}:${weatherIdle(S) || '-'}`); assert.ok(own.some((c) => /:Golduck$/.test(c)), `his own Golduck's Cloud Nine is known: ${own}`);
+});
+
+test('the turn limit: each warning is a sentence and a row of History; other talk of the simulator is left out', () => {
+	const b = createBattle(), say = (l) => { const e = b.apply(l); return e ? `${e.kind}: ${e.text}` : null; };
+	for (const l of ['|switch|p1a: Wobbuffet|Wobbuffet, L80, M|100/100', '|switch|p2a: Wobbuffet|Wobbuffet, L80, F|100/100', '|turn|500']) b.apply(l);
+	assert.equal(say('|bigerror|You will auto-tie if the battle doesn\'t end in 500 turns (on turn 1000).'), 'text: This battle will end in a tie at turn 1000: 500 turns left.');
+	assert.equal(b.state.tieLeft, 500); b.apply('|turn|999');
+	assert.equal(say('|bigerror|You will auto-tie if the battle doesn\'t end in 1 turn (on turn 1000).'), 'text: This battle will end in a tie at turn 1000: 1 turn left.');
+	assert.equal(say('|bigerror|Something else the simulator says.'), null); assert.equal(say('|error|[Invalid choice] Can\'t move'), null); assert.deepEqual(b.state.unknown, []);
+	const rows = b.state.history.filter((r) => /tie at turn 1000/.test(r.text)); assert.equal(rows.length, 2); assert.ok(rows.every((r) => r.kind === 'note'));
+	assert.equal(say('|message|It is turn 1000. You have hit the turn limit!'), 'text: It is turn 1000. You have hit the turn limit!'); assert.equal(say('|tie'), 'win: The battle ended in a tie.');
+});
+
+test('conditions: a Rest\'s count with Sleep Talk: the turns talked through just before it left are given back', () => {
+	// six courses as the pinned simulator played them (Rest, then each turn: a plain sleeping turn "z", a Sleep Talk turn "t", out and back "o")
+	const run = (course) => { const b = createBattle(), X = 'p1a: Snorlax', got = []; let turn = 1; for (const l of ['|switch|' + X + '|Snorlax, L80, M|100/100', '|switch|p1a: Blissey|Blissey, L80, F|100/100', '|switch|' + X + '|Snorlax, L80, M|100/100', '|switch|p2a: Skarmory|Skarmory, L80, M|100/100', '|turn|1', '|move|' + X + '|Rest|' + X, '|-status|' + X + '|slp|[from] move: Rest', '|turn|2']) b.apply(l);
+		const mon = () => b.state.sides.p1.mons.find((m) => m.name === 'Snorlax'); got.push(restLeft(mon()));
+		for (const c of course) { if (c === 'o') { b.apply('|switch|p1a: Blissey|Blissey, L80, F|100/100'); b.apply(`|turn|${++turn + 1}`); b.apply('|switch|' + X + '|Snorlax, L80, M|100/100|[from] slp'.replace('|[from] slp', '')); b.apply(`|turn|${++turn + 1}`); }
+			else { if (restLeft(mon()) === 0) { b.apply('|-curestatus|' + X + '|slp|[msg]'); got.push('awake'); break; } b.apply('|cant|' + X + '|slp'); if (c === 't') { b.apply('|move|' + X + '|Sleep Talk|' + X); b.apply('|move|' + X + '|Body Slam|p2a: Skarmory|[from] Sleep Talk'); } b.apply(`|turn|${++turn + 1}`); }
+			got.push(restLeft(mon())); } return got.join(' '); };
+	assert.equal(run('ttz'), '2 1 0 awake', 'A: Sleep Talk changes nothing while it stays');
+	assert.equal(run('tozzz'), '2 1 2 1 0 awake', 'B: one turn talked through, out and back: two more');
+	assert.equal(run('zozz'), '2 1 1 0 awake', 'C: a plain sleeping turn, out and back: one more');
+	assert.equal(run('ottz'), '2 2 1 0 awake', 'D: out at once and back: two, as usual');
+	assert.equal(run('ttozzz'), '2 1 0 2 1 0 awake', 'E: two turns talked through, both given back');
+	assert.equal(run('ztozz'), '2 1 0 1 0 awake', 'F: only the Sleep Talk turn after the plain one is given back');
 });

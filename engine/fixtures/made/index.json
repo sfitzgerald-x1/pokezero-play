@@ -1,0 +1,527 @@
+{
+ "v": 1,
+ "made": true,
+ "note": "Made positions, not battles against the bot: see each file's `position`.",
+ "fixtures": [
+  {
+   "id": "made-perishsong",
+   "file": "made-perishsong.json",
+   "title": "Perish Song: both stay in to the end (a made position)",
+   "turns": 6,
+   "covers": [
+    "Perish Song: both stay in to the end"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-perishsong-switch",
+   "file": "made-perishsong-switch.json",
+   "title": "Perish Song: you switch out at 2 and come back (a made position)",
+   "turns": 4,
+   "covers": [
+    "Perish Song: you switch out at 2 and come back"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-perishsong-batonpass",
+   "file": "made-perishsong-batonpass.json",
+   "title": "Perish Song carried by Baton Pass (a made position)",
+   "turns": 4,
+   "covers": [
+    "Perish Song carried by Baton Pass"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-perishsong-soundproof",
+   "file": "made-perishsong-soundproof.json",
+   "title": "Perish Song against Soundproof (a made position)",
+   "turns": 3,
+   "covers": [
+    "Perish Song against Soundproof"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-confusion",
+   "file": "made-confusion.json",
+   "title": "confusion from Signal Beam, until it ends (a made position)",
+   "turns": 10,
+   "covers": [
+    "confusion from Signal Beam, until it ends"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-leechseed",
+   "file": "made-leechseed.json",
+   "title": "Leech Seed, then you switch out (a made position)",
+   "turns": 5,
+   "covers": [
+    "Leech Seed, then you switch out"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-leechseed-rapidspin",
+   "file": "made-leechseed-rapidspin.json",
+   "title": "Leech Seed removed by Rapid Spin (a made position)",
+   "turns": 4,
+   "covers": [
+    "Leech Seed removed by Rapid Spin"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-substitute",
+   "file": "made-substitute.json",
+   "title": "Substitute, hit until it breaks (a made position)",
+   "turns": 5,
+   "covers": [
+    "Substitute, hit until it breaks"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-encore",
+   "file": "made-encore.json",
+   "title": "Encore, until it ends (a made position)",
+   "turns": 11,
+   "covers": [
+    "Encore, until it ends"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-yawn",
+   "file": "made-yawn.json",
+   "title": "Yawn (a made position)",
+   "turns": 4,
+   "covers": [
+    "Yawn"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-yawn-switch",
+   "file": "made-yawn-switch.json",
+   "title": "Yawn, and you switch out before it lands (a made position)",
+   "turns": 4,
+   "covers": [
+    "Yawn, and you switch out before it lands"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-wrap",
+   "file": "made-wrap.json",
+   "title": "Wrap (partial trapping), until it ends (a made position)",
+   "turns": 9,
+   "covers": [
+    "Wrap (partial trapping), until it ends"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-wrap-user-leaves",
+   "file": "made-wrap-user-leaves.json",
+   "title": "Wrap, and the one that wrapped switches out (a made position)",
+   "turns": 5,
+   "covers": [
+    "Wrap, and the one that wrapped switches out"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-meanlook",
+   "file": "made-meanlook.json",
+   "title": "Mean Look, then its user switches out (a made position)",
+   "turns": 5,
+   "covers": [
+    "Mean Look, then its user switches out"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-shadowtag",
+   "file": "made-shadowtag.json",
+   "title": "Shadow Tag (an ability that traps) (a made position)",
+   "turns": 3,
+   "covers": [
+    "Shadow Tag (an ability that traps)"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-arenatrap",
+   "file": "made-arenatrap.json",
+   "title": "Arena Trap (an ability that traps) (a made position)",
+   "turns": 2,
+   "covers": [
+    "Arena Trap (an ability that traps)"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-destinybond-2",
+   "file": "made-destinybond-2.json",
+   "title": "Destiny Bond takes you with it (a made position)",
+   "turns": 4,
+   "covers": [
+    "Destiny Bond takes you with it"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-destinybond-lapses",
+   "file": "made-destinybond-lapses.json",
+   "title": "Destiny Bond lapses when its user moves again (a made position)",
+   "turns": 4,
+   "covers": [
+    "Destiny Bond lapses when its user moves again"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-attract",
+   "file": "made-attract.json",
+   "title": "Cute Charm infatuates, then its owner switches out (a made position)",
+   "turns": 9,
+   "covers": [
+    "Cute Charm infatuates, then its owner switches out"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-flashfire",
+   "file": "made-flashfire.json",
+   "title": "Flash Fire, then out and in again (a made position)",
+   "turns": 6,
+   "covers": [
+    "Flash Fire, then out and in again"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-hyperbeam",
+   "file": "made-hyperbeam.json",
+   "title": "Hyper Beam: must recharge (no Truant) (a made position)",
+   "turns": 4,
+   "covers": [
+    "Hyper Beam: must recharge (no Truant)"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-truant",
+   "file": "made-truant.json",
+   "title": "Truant: Slaking, Return and Hyper Beam (a made position)",
+   "turns": 11,
+   "covers": [
+    "Truant: Slaking, Return and Hyper Beam"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-solarbeam",
+   "file": "made-solarbeam.json",
+   "title": "Solar Beam: a turn to charge (a made position)",
+   "turns": 4,
+   "covers": [
+    "Solar Beam: a turn to charge"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-focuspunch",
+   "file": "made-focuspunch.json",
+   "title": "Focus Punch: hit while focusing, then not (a made position)",
+   "turns": 2,
+   "covers": [
+    "Focus Punch: hit while focusing, then not"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-protect",
+   "file": "made-protect.json",
+   "title": "Protect, three times running, and Endure (a made position)",
+   "turns": 5,
+   "covers": [
+    "Protect, three times running, and Endure"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-choiceband",
+   "file": "made-choiceband.json",
+   "title": "A Choice Band locks you into a move; and the other side holds one (a made position)",
+   "turns": 6,
+   "covers": [
+    "A Choice Band locks you into a move; and the other side holds one"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-colorchange",
+   "file": "made-colorchange.json",
+   "title": "Color Change, then out and in again (a made position)",
+   "turns": 5,
+   "covers": [
+    "Color Change, then out and in again"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-transform",
+   "file": "made-transform.json",
+   "title": "Transform, then out (a made position)",
+   "turns": 5,
+   "covers": [
+    "Transform, then out"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-trace",
+   "file": "made-trace.json",
+   "title": "Trace and Intimidate on coming in; Forecast under rain (a made position)",
+   "turns": 5,
+   "covers": [
+    "Trace and Intimidate on coming in; Forecast under rain"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-trick",
+   "file": "made-trick.json",
+   "title": "Trick and Knock Off: an item changes hands or is lost (a made position)",
+   "turns": 4,
+   "covers": [
+    "Trick and Knock Off: an item changes hands or is lost"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-flinch",
+   "file": "made-flinch.json",
+   "title": "A flinch (Rock Slide) (a made position)",
+   "turns": 8,
+   "covers": [
+    "A flinch (Rock Slide)"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-sleep",
+   "file": "made-sleep.json",
+   "title": "Sleep by Spore, until you wake (a made position)",
+   "turns": 9,
+   "covers": [
+    "Sleep by Spore, until you wake"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-sleep-switch",
+   "file": "made-sleep-switch.json",
+   "title": "Sleep by Spore, out for a turn and in again (a made position)",
+   "turns": 10,
+   "covers": [
+    "Sleep by Spore, out for a turn and in again"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-rest",
+   "file": "made-rest.json",
+   "title": "Rest: sleep of a known length (a made position)",
+   "turns": 6,
+   "covers": [
+    "Rest: sleep of a known length"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-rest-sleeptalk",
+   "file": "made-rest-sleeptalk.json",
+   "title": "Rest, then Sleep Talk on both sleeping turns, staying in (a made position)",
+   "turns": 7,
+   "covers": [
+    "Rest, then Sleep Talk on both sleeping turns, staying in"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-rest-sleeptalk-switch",
+   "file": "made-rest-sleeptalk-switch.json",
+   "title": "Rest, one sleeping turn on Sleep Talk, then out and back: that turn is given back (a made position)",
+   "turns": 11,
+   "covers": [
+    "Rest, one sleeping turn on Sleep Talk, then out and back: that turn is given back"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-rest-sleeptalk-twice-switch",
+   "file": "made-rest-sleeptalk-twice-switch.json",
+   "title": "Rest, both sleeping turns on Sleep Talk, then out and back: both are given back (a made position)",
+   "turns": 12,
+   "covers": [
+    "Rest, both sleeping turns on Sleep Talk, then out and back: both are given back"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-toxic",
+   "file": "made-toxic.json",
+   "title": "Toxic: growing damage, then out and in again (a made position)",
+   "turns": 8,
+   "covers": [
+    "Toxic: growing damage, then out and in again"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-boosts",
+   "file": "made-boosts.json",
+   "title": "Stat stages: Swords Dance, Curse, Belly Drum, Intimidate, Haze (a made position)",
+   "turns": 6,
+   "covers": [
+    "Stat stages: Swords Dance, Curse, Belly Drum, Intimidate, Haze"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-batonpass",
+   "file": "made-batonpass.json",
+   "title": "Baton Pass carries a Substitute, Leech Seed, stat stages and a Mean Look (a made position)",
+   "turns": 8,
+   "covers": [
+    "Baton Pass carries a Substitute, Leech Seed, stat stages and a Mean Look"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-spikes",
+   "file": "made-spikes.json",
+   "title": "Spikes: three layers, a fourth, coming in on them, Rapid Spin (a made position)",
+   "turns": 10,
+   "covers": [
+    "Spikes: three layers, a fourth, coming in on them, Rapid Spin"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-wish",
+   "file": "made-wish.json",
+   "title": "Wish: comes true a turn later; for whoever stands there (a made position)",
+   "turns": 10,
+   "covers": [
+    "Wish: comes true a turn later; for whoever stands there"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-wish-other",
+   "file": "made-wish-other.json",
+   "title": "Wish made by the other side (a made position)",
+   "turns": 5,
+   "covers": [
+    "Wish made by the other side"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-raindance",
+   "file": "made-raindance.json",
+   "title": "Rain Dance: five turns; then Sunny Day over it (a made position)",
+   "turns": 11,
+   "covers": [
+    "Rain Dance: five turns; then Sunny Day over it"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-arenatrap-yours",
+   "file": "made-arenatrap-yours.json",
+   "title": "YOUR Arena Trap holds the other side (nothing says so) (a made position)",
+   "turns": 5,
+   "covers": [
+    "YOUR Arena Trap holds the other side (nothing says so)"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-shadowtag-yours",
+   "file": "made-shadowtag-yours.json",
+   "title": "YOUR Shadow Tag holds the other side (nothing says so) (a made position)",
+   "turns": 5,
+   "covers": [
+    "YOUR Shadow Tag holds the other side (nothing says so)"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-magnetpull-yours",
+   "file": "made-magnetpull-yours.json",
+   "title": "YOUR Magnet Pull holds the other side’s Steel type (nothing says so) (a made position)",
+   "turns": 5,
+   "covers": [
+    "YOUR Magnet Pull holds the other side’s Steel type (nothing says so)"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-magnetpull",
+   "file": "made-magnetpull.json",
+   "title": "Magnet Pull (an ability that traps a Steel type) (a made position)",
+   "turns": 4,
+   "covers": [
+    "Magnet Pull (an ability that traps a Steel type)"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-cloudnine",
+   "file": "made-cloudnine.json",
+   "title": "Rain by a move, and a Cloud Nine Pokémon comes in and leaves (no line names it) (a made position)",
+   "turns": 7,
+   "covers": [
+    "Rain by a move, and a Cloud Nine Pokémon comes in and leaves (no line names it)"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-airlock",
+   "file": "made-airlock.json",
+   "title": "Rain by a move, and an Air Lock Pokémon comes in and leaves (no line names it) (a made position)",
+   "turns": 7,
+   "covers": [
+    "Rain by a move, and an Air Lock Pokémon comes in and leaves (no line names it)"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-sand-cloudnine",
+   "file": "made-sand-cloudnine.json",
+   "title": "Sand by an ability (permanent), and a Cloud Nine Pokémon comes in and leaves (a made position)",
+   "turns": 6,
+   "covers": [
+    "Sand by an ability (permanent), and a Cloud Nine Pokémon comes in and leaves"
+   ],
+   "made": true
+  },
+  {
+   "id": "made-drizzle",
+   "file": "made-drizzle.json",
+   "title": "Drizzle (weather by an ability), Sand Stream over it, Cloud Nine (a made position)",
+   "turns": 8,
+   "covers": [
+    "Drizzle (weather by an ability), Sand Stream over it, Cloud Nine"
+   ],
+   "made": true
+  }
+ ]
+}

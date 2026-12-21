@@ -308,10 +308,13 @@ asleep 2`, the count Showdown's own client gives as "Turns asleep". It is the nu
 "fast asleep" and could not move, counted from those lines; waking sets it to nothing, a new sleep or a Rest to 0.
 In Gen 3 it is KEPT through a switch out and back: the pinned simulator keeps the sleep's clock (only Gen 5 starts
 it again) and the client keeps its count. What the simulator gives in Gen 3: a move's sleep lasts one to four
-turns; Rest is exactly two turns asleep, and it wakes and moves on the third. The screen says how long it HAS
-slept and never when it will wake: for a move's sleep that is not known, and for Rest it can be shifted (Early
-Bird; a turn of Sleep Talk just before switching out is given back). `dev/fixtures/sim-sleep.json` is a scripted
-battle that checks the count against the simulator's lines.
+turns; Rest is exactly two turns asleep, and it wakes and moves on the third. For a move's sleep the screen says
+how long it HAS slept and never when it will wake (the card adds "of 1 to 4", the proven limits). A REST'S
+sleep says its certain count in the same place: `Rest 2`, `Rest 1`, then `wakes this turn` (see Conditions).
+One thing shifts it, and exactly: the sleeping turns it spent on Sleep Talk, one after another, just before it
+left are given back when it returns, and the count says so. It is not said of a Pokémon that may have Early
+Bird, which sleeps half as long; there the turns asleep stand as for any sleep.
+`dev/fixtures/sim-sleep.json` is a scripted battle that checks the count against the simulator's lines.
 
 ## The first screen, the models and the leaderboard (only when a page asks)
 
@@ -826,6 +829,71 @@ attacking type against every type and pair of types by its own functions (2,601 
 for what stops a move outright. The model test holds `chart()` and `versus()` to all of them; the proof holds each
 card to the simulator's chart for the types the simulator itself held at every choice of four scripted battles.
 
+## Conditions: what is on a Pokémon, a side and the field
+
+Everything a move, an ability or an item of this format can put on a Pokémon beside its major status, on a side or
+on the field is kept by the model from the lines the seat is sent, and said on the plate and in the card. The
+engine hands the screen no state of conditions; what no line says the model counts itself.
+
+**What is kept, and from what.** Perish Song from its own lines, which state the count each turn (`perish3`, `2`,
+`1`). Encore, with the move it binds to (the last move that Pokémon used). Yawn. Confusion, with its tries (each
+has a line). A bind (Wrap) and a hold (Mean Look, Spider Web), freed when the holder leaves; no line says so.
+Destiny Bond, until that Pokémon next moves. A recharge and a charging move, each for the one turn. Truant's
+loafing turn: no line announces it, so it is the turn after each turn the Pokémon moved in, once its ability is
+known. Flash Fire's boost. A wish on a side: its only line is the move's own, and none comes where it lands on a
+full HP, so it is counted (always the end of the next turn). Leech Seed, Substitute, attraction, Spikes, the
+weather. A switch clears what is on a Pokémon; Baton Pass hands on what the simulator hands on, a hold included:
+the held stays held when its holder passes the baton, and a held Pokémon passes its hold to the newcomer.
+
+**Two forms of count, told apart by a word.** A bold figure after the name is the TURNS LEFT, this one included,
+and stands only where it is certain: `Perish 2`, `Yawn 1`, `Wish 1` (and a screen's or a move's weather's turns).
+`· turn 2` says WHICH TURN OF IT THIS IS, where the simulator hides the length: Encore, a bind, confusion. What has
+passed is a fact. How long it MAY last is said on the card only, from limits proven for this simulator where
+nothing ends it early (`LASTS` in `model.js`, held by the model test to `dev/fixtures/lengths.truth.json`, 3,000
+seeds a case): an Encore 3 to 6 turns, or 4 to 7 where its target had already acted that turn, "or until its PP
+runs out"; a bind 3 to 6 turns; confusion 1 to 4 tries (after the fourth, `Confusion ends` is certain). What is
+true of this turn is said in words: `Must recharge`, `Charging: Solar Beam`, `Loafs this turn`.
+
+**What decides a turn is never put away.** Each chip has a rank (`data-rank`): 1 for a count that faints it or
+frees it, a move it is bound to, a turn it cannot act, a hold, a wish; 2 for the rest; 3 for what the scene itself
+shows (Spikes, Leech Seed, Substitute: `data-scene`). First-rank chips are one size up (12 px at least), and a
+count of 1 that lands something at this turn's end is filled (`Perish 1`, `Yawn 1`). A plate grows by a row of
+chips at a time. Where it would come to lie on what is drawn of a Pokémon, the weather's label, the other plate,
+the corner's chips, the tray, the column or the panel (further than with no chip at all), chips give way to one
+that says how many, `+N`: the third rank first, then the second; the first never. `fitChips()` measures this each
+time a plate is drawn or comes to rest; a chip wider than its plate breaks between its name and its turn, never
+inside a name. The card lists every condition, those that gave way too, each with a sentence; a card is moved to
+stand whole inside the window, and one too tall for it says its conditions by name only. Each chip also carries a
+short form (`data-short`) for an arrangement with less room.
+
+**Three things no line says.** A REST's sleep is of a known length: `Rest 2`, `Rest 1`, `wakes this turn` beside
+the status (see Turns asleep for where it is not said). HELD BY AN ABILITY: the other side's plate says it is held
+by his own Shadow Tag (everything), Magnet Pull (a Steel type) or Arena Trap (what stands on the ground: not a
+Flying type, not Levitate), by the simulator's rule and only from what is revealed: where its species may have a
+Levitate not yet seen, `May be held`. His own plate says the same of theirs from his request, as before. A
+WEATHER WITH NO EFFECT: while a Pokémon whose ability is known to be Air Lock or Cloud Nine is in, the weather's
+label says `no effect while Golduck is in` (its turns still run, and it acts again when that Pokémon leaves), and
+nothing is worked out from the weather meanwhile (Speed, a move's times).
+
+**What cannot arise** from this format's moves, abilities and items keeps the plain name chip it had (Taunt,
+Disable, Torment, a Ghost's Curse, Future Sight and others; a screen keeps its turns).
+
+**The checks.** `engine/fixtures/made/` holds 52 made positions, one or more for each condition, each a short
+scripted exchange in the simulator. `dev/fixtures/made.truth.json` is what the simulator itself held at every step
+of each (its volatiles with their counts, the sides' conditions, the weather), written from the same run by
+`dev/made-truth.mjs`. The model test plays every position and holds the model to it step by step: nothing missing,
+nothing that is not there, each certain count equal. The proof's scenario "conditions" plays every position on
+the page and holds the plates' chips, a Rest's count and the weather's label to the same file at every choice,
+then holds the plates at their fullest, and their cards, at four sizes with the panel shut and open.
+
+## The turn limit
+
+A battle that cannot end by play (two Pokémon that hold each other and cannot hurt each other) is ended by the
+simulator as a tie at turn 1000. From turn 500 it warns of this (at 500, 600, 700, 800 and 900, then every ten
+turns, then every turn from 990). Each warning is said where the battle's sentence stands, as the turn begins and
+while he chooses: "This battle will end in a tie at turn 1000: 500 turns left." It is a row of History each
+time. Nothing stands on the bar, and nothing is said before the simulator says it.
+
 ## Remembering PP
 
 A request gives PP only for the Pokémon that is in. For the others the model counts from the lines: a move's PP
@@ -906,6 +974,9 @@ No battle here is a person's game. Every one was made by a program of ours on th
   seeds are 10, 17 and 92.
 - **`dev/fixtures/chart.truth.json`**: the simulator's own answers (every attacking type against every pair of
   types, and some one-turn battles), written by `dev/gen-chart-truth.cjs`.
+- **`dev/fixtures/made.truth.json`** and **`lengths.truth.json`**: the simulator's own state at each step of the
+  made positions (`dev/made-truth.mjs`, from the run that made `engine/fixtures/made/`), and how long each hidden
+  length lasted over 3,000 seeds a case in a harness where nothing ends it early.
 
 In the `sim-` battles the "chance" numbers are stand-ins shaped from the HP balance, not a network's, and the name
 "Trainer 9150" is made up. Each of the eighteen comes out byte for byte the same when made again by its program

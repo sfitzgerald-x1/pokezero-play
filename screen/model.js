@@ -190,6 +190,67 @@ export const BINDS = ['Wrap', 'Bind', 'Clamp', 'Fire Spin', 'Whirlpool', 'Sand T
 export const heldBy = (m) => (m && !m.fainted ? BINDS.find((b) => m.vols.includes(b)) || (m.vols.includes('trapped') ? m.heldMove || 'trapped' : '') : '');
 // The two screens last five turns in Gen 3, counted as Showdown's client counts them: one fewer at each new turn.
 export const SCREENS = ['Reflect', 'Light Screen'];
+// HOW LONG A HIDDEN LENGTH MAY LAST, proven for this simulator where nothing ends it early (no switch, no faint, the
+// move's PP left): dev/fixtures/lengths.truth.json, 3,000 seeds a case, which the model test holds these to. In
+// turns, the turn its start line came in being the first: an Encore 3 to 6, or 4 to 7 where its target had already
+// acted that turn (a move or a turn lost); a bind 3 to 6. In tries to move: confusion and sleep 1 to 4.
+export const LASTS = { encore: [3, 6], encoreActed: [4, 7], bind: [3, 6], confusionTries: [1, 4], sleepTries: [1, 4] };
+// A count as it is KNOWN. `left`: the turns left, this one included, where the lines state it (Perish Song) or it
+// cannot be otherwise (Yawn, a wish). `turn`: which turn of it this is, where the simulator draws its length
+// unseen (Encore, a bind, confusion): what has passed is a fact, what is left is not, and no range is given for it.
+export const leftText = (n) => (n ? String(n) : '');
+const turnOf = (S, x) => Math.max(1, S.turn - (x.at ?? S.turn) + 1);
+export function bindTurn(S, m) { const b = m && BINDS.find((x) => m.vols.includes(x)); return b && m.vd && m.vd[b] ? turnOf(S, m.vd[b]) : 0; }
+// each: { id, name, short, left, turn, rank, due, scene, says }. rank 1: never to be put away (a count that faints it or
+// frees it, a move it is bound to, a turn it cannot act); 2: kept where there is room; 3: also shown in the scene or of
+// small weight. due: something lands on it when the count runs out.
+export function conditionsOf(S, m) {
+	const out = [], d = (m && m.vd) || {}; if (!m || m.fainted) return out;
+	for (const v of m.vols) { if (v === 'trapped' || BINDS.includes(v)) continue; const x = d[v] || {}; let c;
+		if (v === 'Perish Song') { const n = x.n ?? 3; c = { name: 'Perish', short: 'Perish', left: n, rank: 1, due: true, says: n <= 1 ? 'Faints at the end of this turn unless it leaves.' : `Faints in ${n} turns unless it leaves.` }; }
+		else if (v === 'Encore') c = { name: x.move ? `Encore: ${x.move}` : 'Encore', short: x.move ? `Enc: ${x.move}` : 'Encore', turn: turnOf(S, x), rank: 1, says: `Must repeat ${x.move ? 'it' : 'its last move'}. Lasts ${LASTS[x.acted ? 'encoreActed' : 'encore'].join(' to ')} turns, or until its PP runs out.` };
+		else if (v === 'Yawn') c = { name: 'Yawn', short: 'Yawn', left: 1, rank: 1, due: true, says: 'Falls asleep at the end of this turn unless it leaves.' };
+		else if (v === 'confusion') { const a = x.tries || 0, hi = Math.max(0, 4 - a); c = hi ? { name: 'Confused', short: 'Conf', turn: turnOf(S, x), rank: 2, says: `May hurt itself when it moves. Lasts ${LASTS.confusionTries.join(' to ')} tries; ${a} so far.` } : { name: 'Confusion ends', short: 'Conf ends', rank: 2, says: 'Its confusion ends at its next move.' }; } // confusion lasts four tries at most, by the simulator's rule, and each try has its line: after the fourth the next is known to end it
+		else if (v === 'Destiny Bond') c = { name: 'Destiny Bond', short: 'D. Bond', left: null, rank: 1, says: 'If it faints before it next moves, its attacker faints too.' };
+		else if (v === 'Must recharge') c = { name: 'Must recharge', short: 'Recharge', left: null, rank: 1, says: 'Cannot move this turn.' };
+		else if (v === 'Charging') c = { name: `Charging: ${x.move || 'a move'}`, short: x.move || 'Charging', left: null, rank: 1, says: `Uses ${x.move || 'its move'} this turn.` };
+		else if (v === 'Loafing') c = { name: 'Loafs this turn', short: 'Loafs', left: null, rank: 1, says: 'Cannot move this turn: Truant.' };
+		else if (v === 'Flash Fire') c = { name: 'Flash Fire', short: 'Flash Fire', left: null, rank: 2, says: 'Its Fire moves are stronger while it stays in.' };
+		else if (v === 'Leech Seed') c = { name: 'Leech Seed', short: 'Seeded', left: null, rank: 3, scene: true, says: 'Loses HP to the other side each turn.' };
+		else if (v === 'Curse') c = { name: 'Curse', short: 'Curse', left: null, rank: 2, says: 'Loses a quarter of its HP each turn.' };
+		else if (v === 'Substitute') c = { name: 'Substitute', short: 'Sub', left: null, rank: 3, scene: true, says: 'A substitute takes hits in its place.' };
+		else if (v === 'Attract') c = { name: 'Attract', short: 'Attract', left: null, rank: 2, says: 'May be unable to move while the one it loves stays in.' };
+		else c = { name: v, short: v, left: null, rank: 3, says: '' };
+		out.push({ id: v, ...c }); }
+	return out.sort((p, q) => p.rank - q.rank);
+}
+// What an ability may be, where it is not yet seen: any of its species' own.
+const mayHave = (m, ability) => { const a = abilityOf(m); if (a) return a === ability; const from = m.tf ? m.tf.target : m, sp = rowOf(from.species) || []; return (sp[4] || []).includes(ability); };
+// A Rest's sleep is the one sleep of a known length: two turns it cannot move, awake at the third (its status line
+// says it came from Rest; each sleeping turn has its own line). One thing shifts it, exactly: the sleeping turns it
+// spent on Sleep Talk one after another just before it left are given back when it returns (a plain sleeping turn
+// sets that note back to nothing). Not said of a Pokemon that may have Early Bird, which sleeps half as long.
+export function restLeft(m) { return m && !m.fainted && m.status === 'slp' && m.rest && !mayHave(m, 'Early Bird') ? Math.max(0, 2 - (m.sleepN || 0) + (m.sleepBack || 0)) : null; }
+// Held by an ability, by the simulator's rule for this generation, from what is revealed: Shadow Tag holds all;
+// Magnet Pull a Steel type; Arena Trap what stands on the ground (not a Flying type, not Levitate). A Levitate not
+// yet seen cannot be known: where its species may have it, the answer is "may be".
+export function abilityHold(holder, target) {
+	if (!holder || !target || holder.fainted || target.fainted) return null; const a = abilityOf(holder) || soleAbility(holder), types = typesOf(target);
+	if (a === 'Shadow Tag') return { by: a }; if (a === 'Magnet Pull') return types.includes('Steel') ? { by: a } : null; if (a !== 'Arena Trap') return null;
+	if (types.includes('Flying')) return null; const ta = abilityOf(target) || soleAbility(target); if (ta === 'Levitate') return null; return !ta && mayHave(target, 'Levitate') ? { by: a, maybe: true } : { by: a };
+}
+// A weather has no effect while a Pokemon with Air Lock or Cloud Nine is in; no line says so, and the weather's own
+// lines go on. Known once that ability is (seen, or its species' only one). weatherNow: the weather that acts.
+export function weatherIdle(S) { if (!S || !S.weather) return ''; for (const side of Object.values(S.sides)) { const m = side.active; if (m && !m.fainted && ['Air Lock', 'Cloud Nine'].includes(abilityOf(m) || soleAbility(m))) return called(m); } return ''; }
+// …and where one that is in MAY have such an ability, not yet seen (no line ever shows it): that much can be said.
+export function weatherMayIdle(S) { if (!S || !S.weather || weatherIdle(S)) return ''; for (const side of Object.values(S.sides)) { const m = side.active; if (m && !m.fainted && !abilityOf(m) && (mayHave(m, 'Air Lock') || mayHave(m, 'Cloud Nine'))) return called(m); } return ''; }
+export const weatherNow = (S) => (S && S.weather && !weatherIdle(S) ? S.weather : null);
+// a sleep that is not a Rest: how many tries it may last, where Early Bird cannot shorten it
+export const sleepLasts = (m) => (m && m.status === 'slp' && !m.rest && !mayHave(m, 'Early Bird') ? LASTS.sleepTries : null);
+// what a side's condition does, for the card
+export const sideSays = (cond) => ({ Spikes: 'Hurts a Pokemon of this side on the ground as it comes in.', Reflect: 'Halves physical damage to this side.', 'Light Screen': 'Halves special damage to this side.', Safeguard: 'Keeps status conditions off this side.', Mist: 'Keeps this side\u2019s stats from being lowered.' }[cond] || '');
+// a wish made on a side: it lands at the end of the turn after it was made
+export const wishLeft = (S, side) => (side && side.wish ? Math.max(1, side.wish.at + 2 - S.turn) : 0);
 const clean = (s) => String(s || '').replace(/^(move|ability|item): /, '');
 const plain = (id) => { const v = moveInfo(id).id; return v.startsWith('hiddenpower') ? 'hiddenpower' : v; }; // a move's id without its Hidden Power type
 
@@ -221,7 +282,7 @@ export function createBattle() {
 		const [species, ...rest] = String(details || name).split(', ');
 		const level = Number((rest.find((x) => /^L\d+$/.test(x)) || 'L100').slice(1)), gender = rest.find((x) => x === 'M' || x === 'F') || '';
 		if (!m) {
-			m = { side: sideId, name, species, look: species, level, gender, hp: 1, cur: 100, max: 100, exact: false, status: '', boosts: {}, vols: [], fainted: false, active: false, seen: {}, item: '', ability: '', pp: {}, moves: null, stats: null };
+			m = { side: sideId, name, species, look: species, level, gender, hp: 1, cur: 100, max: 100, exact: false, status: '', boosts: {}, vols: [], vd: {}, fainted: false, active: false, seen: {}, item: '', ability: '', pp: {}, moves: null, stats: null };
 			side.mons.push(m);
 		} else if (details) { m.species = species; m.level = level; m.gender = gender; }
 		return m;
@@ -261,15 +322,20 @@ export function createBattle() {
 		case 'start': S.started = true; return null;
 		case 'turn': S.turn = Number(a[2]) || S.turn + 1; lastMove = null; lastHit = null; group++;
 			for (const side of Object.values(S.sides)) for (const k of Object.keys(side.left)) if (side.left[k] > 1) side.left[k]--;
+			for (const side of Object.values(S.sides)) { if (side.wish && S.turn > side.wish.at + 1) side.wish = null; // a wish lands at the end of the turn after it is made, with no line where its Pokemon is at full HP
+				const m = side.active; if (!m) continue; m.vols = m.vols.filter((v) => v !== 'Loafing' && !(v === 'Must recharge' && S.turn > (m.vd[v] || {}).at + 1));
+				if (m.movedNow && !m.fainted && (abilityOf(m) || soleAbility(m)) === 'Truant') m.vols.push('Loafing'); m.movedNow = false; m.acted = false; } // Truant: it loafs the turn after each turn it moved in
 			return out('turn', null, null, { turn: S.turn });
 		case 'upkeep': lastMove = null; group++; return null;
 		case 'switch': case 'drag': case 'replace': {
 			const side = sideOf(a[2]), name = a[2].slice(a[2].indexOf(': ') + 2), prev = side.active, m = mon(side.id, name, a[3]);
 			group++; lastMove = null;
-			const passed = /Baton Pass/i.test(from) && prev && prev !== m ? { boosts: { ...prev.boosts }, vols: prev.vols.filter((v) => PASSED.has(v)) } : null; // Baton Pass hands on stat changes and some conditions
-			if (prev && prev !== m) { prev.active = false; prev.boosts = {}; prev.vols = []; own(prev); prev.heldBy = null; prev.heldMove = ''; letGo(prev); }
+			const keeps = (v) => PASSED.has(v) || v === 'trapped' || BINDS.includes(v), baton = /Baton Pass/i.test(from) && prev && prev !== m;
+			const passed = baton ? { boosts: { ...prev.boosts }, vols: prev.vols.filter(keeps), vd: Object.fromEntries(Object.entries(prev.vd).filter(([v]) => keeps(v))), heldBy: prev.heldBy, heldMove: prev.heldMove } : null;
+			const kept = baton && foeOf(prev) && foeOf(prev).heldBy === prev && foeOf(prev).vols.includes('trapped') ? foeOf(prev) : null; // the one it holds by Mean Look or Spider Web stays held by the newcomer // Baton Pass hands on stat changes and some conditions
+			if (prev && prev !== m) { prev.active = false; prev.boosts = {}; prev.vols = []; prev.vd = {}; prev.movedNow = false; own(prev); prev.heldBy = null; prev.heldMove = ''; if (kept) kept.heldBy = m; else letGo(prev); }
 			m.active = true; own(m); setHp(m, a[4]); m.fainted = false; side.active = m; m.toxN = 0; // bad poison starts again from a sixteenth when it comes in
-			if (passed) { m.boosts = passed.boosts; m.vols = passed.vols; }
+			m.movedNow = false; m.acted = false; if (m.talkK) { m.sleepBack = (m.sleepBack || 0) + m.talkK; m.talkK = 0; m.talkWas = 0; } /* the sleeping turns it spent on Sleep Talk just before it left are given back as it returns */ if (passed) { m.boosts = passed.boosts; m.vols = passed.vols; m.vd = passed.vd; if (heldBy(m)) { m.heldBy = passed.heldBy; m.heldMove = passed.heldMove; } }
 			const withdrew = prev && prev !== m && !prev.fainted && c === 'switch';
 			const text = c === 'drag' ? `${N(m)} was dragged out!` : mine(m) ? `Go! ${m.name}!` : `${S.names[side.id] || 'The opponent'} sent out ${m.name}!`;
 			if (withdrew) row('switch', prev, mine(prev) ? `${prev.name}, come back!` : `${S.names[side.id] || 'The opponent'} withdrew ${prev.name}!`);
@@ -285,6 +351,8 @@ export function createBattle() {
 		case 'move': {
 			const m = find(a[2]); if (!m) return null;
 			let info = moveInfo(a[3]);
+			m.vols = m.vols.filter((v) => v !== 'Destiny Bond' && v !== 'Charging'); m.movedNow = true; m.acted = true; if (info.id === 'sleeptalk' && m.status === 'slp') m.talkK = (m.talkWas || 0) + 1; /* a sleeping turn spent on Sleep Talk is noted: see restLeft */ if (!a.includes('[still]')) m.lastMove = info.name; // Destiny Bond stands until its next move; a charged move goes off
+			if (info.id === 'wish') { const side = S.sides[m.side]; side.wish = { at: S.turn, by: m.name, was: side.wish || null }; } // no line says a wish was made: the move's own line does
 			const tf = m.tf; // transformed, its moves are the copied ones, counted apart from its own
 			if (info.id === 'hiddenpower') { const typed = ((tf ? tf.moves : m.moves) || []).map(moveInfo).find((x) => x.id.startsWith('hiddenpower')); if (typed) info = { ...typed, name: 'Hidden Power' }; }
 			const target = a[4] && a[4].includes(': ') ? find(a[4]) : null;
@@ -298,18 +366,18 @@ export function createBattle() {
 			return out('move', m, text, { move: info, target: target && target !== m ? target : null, miss: a.includes('[miss]'), still: a.includes('[still]') });
 		}
 		case 'cant': {
-			const m = find(a[2]); if (!m) return null; const why = clean(a[3]), n = N(m); if (why === 'slp') m.sleepN = (m.sleepN || 0) + 1;
+			const m = find(a[2]); if (!m) return null; const why = clean(a[3]), n = N(m); if (why === 'slp') { m.sleepN = (m.sleepN || 0) + 1; m.talkWas = m.talkK || 0; m.talkK = 0; } m.vols = m.vols.filter((v) => v !== 'Must recharge' && v !== 'Charging'); m.acted = true; if (why === 'Truant') m.movedNow = false;
 			const text = { par: `${n} is paralyzed! It can't move!`, slp: `${n} is fast asleep.`, frz: `${n} is frozen solid!`, flinch: `${n} flinched and couldn't move!`, recharge: `${n} must recharge!`, Attract: `${n} is immobilized by love!`, Truant: `${n} is loafing around!`, Taunt: `${n} can't use ${a[4] || 'that move'} after the taunt!`, Disable: `${n}'s ${a[4] || 'move'} is disabled!`, nopp: `${n} has no PP left for ${a[4] || 'that move'}!`, 'Focus Punch': `${n} lost its focus and couldn't move!` }[why] || `${n} can't move!`;
 			group++; lastMove = null; row('cant', m, text);
 			return out('cant', m, text);
 		}
 		case 'faint': {
-			const m = find(a[2]); if (!m) return null; m.fainted = true; m.hp = 0; m.cur = 0; m.status = ''; m.boosts = {}; m.vols = []; own(m); m.heldBy = null; m.heldMove = ''; letGo(m);
+			const m = find(a[2]); if (!m) return null; m.fainted = true; m.hp = 0; m.cur = 0; m.status = ''; m.boosts = {}; m.vols = []; m.vd = {}; own(m); m.heldBy = null; m.heldMove = ''; letGo(m);
 			const text = `${N(m)} fainted!`; row('faint', m, text);
 			turnNote().faints.push({ name: N(m), by: lastHit && lastHit.mon === m ? lastHit.by : '' });
 			return out('faint', m, text);
 		}
-		case '-damage': case '-heal': case '-sethp': {
+		case '-damage': case '-heal': case '-sethp': { if (/move: Wish/.test(a.join('|'))) { const who = find(a[2]); if (who) S.sides[who.side].wish = null; }
 			const m = find(a[2]); if (!m) return null; const before = m.hp, delta = setHp(m, a[3]); learn(from.startsWith('item') ? m : of || m, from);
 			if (c === '-damage' && from === 'psn' && m.status === 'tox') m.toxN = Math.min(15, (m.toxN || 0) + 1);
 			const n = N(m), f = clean(from), heal = c === '-heal' || (c === '-sethp' && delta > 0), direct = !from && c === '-damage';
@@ -346,18 +414,18 @@ export function createBattle() {
 			return out(heal ? 'heal' : 'damage', m, direct ? null : text, { delta, before, direct, from: f, num, crit });
 		}
 		case '-status': {
-			const m = find(a[2]); if (!m) return null; m.status = a[3]; m.toxN = 0; m.sleepN = 0; learn(of || m, from); const n = N(m);
+			const m = find(a[2]); if (!m) return null; m.status = a[3]; m.toxN = 0; m.sleepN = 0; m.rest = a[3] === 'slp' && /move: Rest/.test(from); m.talkK = 0; m.talkWas = 0; m.sleepBack = 0; learn(of || m, from); const n = N(m);
 			const text = { brn: `${n} was burned!`, par: `${n} is paralyzed! It may be unable to move!`, psn: `${n} was poisoned!`, tox: `${n} was badly poisoned!`, slp: from === 'move: Rest' ? `${n} went to sleep!` : `${n} fell asleep!`, frz: `${n} was frozen solid!` }[a[3]] || `${n} was afflicted!`;
 			row('status', m, text, { sub: true });
 			return out('status', m, text, { status: a[3] });
 		}
 		case '-curestatus': {
-			const m = find(a[2]); if (!m) return null; m.status = ''; m.toxN = 0; m.sleepN = 0; learn(m, from);
+			const m = find(a[2]); if (!m) return null; m.status = ''; m.toxN = 0; m.sleepN = 0; m.rest = false; learn(m, from);
 			const text = a[3] === 'slp' ? `${N(m)} woke up!` : a[3] === 'frz' ? `${N(m)} thawed out!` : `${N(m)}'s status cleared!`;
 			if (!a.includes('[silent]')) row('status', m, text, { sub: true });
 			return out('cure', m, a.includes('[silent]') ? null : text);
 		}
-		case '-cureteam': { const m = find(a[2]); if (!m) return null; for (const x of S.sides[m.side].mons) { x.status = ''; x.toxN = 0; x.sleepN = 0; } const text = `${team(m.side, true)} was cured!`; row('status', m, text, { sub: true }); return out('cure', m, text); }
+		case '-cureteam': { const m = find(a[2]); if (!m) return null; for (const x of S.sides[m.side].mons) { x.status = ''; x.toxN = 0; x.sleepN = 0; x.rest = false; } const text = `${team(m.side, true)} was cured!`; row('status', m, text, { sub: true }); return out('cure', m, text); }
 		case '-boost': case '-unboost': {
 			const m = find(a[2]); if (!m) return null; const n = Number(a[4]) * (c === '-boost' ? 1 : -1);
 			if (n) { m.boosts[a[3]] = Math.max(-6, Math.min(6, (m.boosts[a[3]] || 0) + n)); if (!m.boosts[a[3]]) delete m.boosts[a[3]]; }
@@ -393,13 +461,13 @@ export function createBattle() {
 		}
 		case '-start': case '-end': {
 			const m = find(a[2]); if (!m) return null; let what = clean(a[3]); const n = N(m), on = c === '-start'; learn(m, a[3].startsWith('ability') ? a[3] : '');
-			if (/^perish\d$/.test(what)) { const text = `${n}'s perish count fell to ${what.slice(6)}.`; if (!a.includes('[silent]')) row('vol', m, text, { sub: true }); return out('vol', m, a.includes('[silent]') ? null : text, { what: 'Perish Song', on: true }); }
+			if (/^perish\d$/.test(what)) { const text = `${n}'s perish count fell to ${what.slice(6)}.`; if (!a.includes('[silent]')) row('vol', m, text, { sub: true }); if (!m.vols.includes('Perish Song')) m.vols.push('Perish Song'); m.vd['Perish Song'] = { n: Number(what.slice(6)) }; return out('vol', m, a.includes('[silent]') ? null : text, { what: 'Perish Song', on: true }); }
 			if (/^stockpile\d$/.test(what)) what = 'Stockpile';
 			if (what === 'typechange') { // Color Change, Conversion, Conversion 2, Camouflage: its type from now until it leaves
 				learn(m, from);
 				m.types = String(a[4] || '').split('/').filter(Boolean); const type = m.types.join('/'), by = clean(from);
 				const text = by ? `${n}'s ${by} made it the ${type} type!` : `${n}'s type changed to ${type}!`; row('vol', m, text, { sub: true }); return out('vol', m, text, { what, on, types: m.types.slice() }); }
-			if (on) { if (!m.vols.includes(what) && !['Future Sight', 'Doom Desire', 'Mimic', 'Flash Fire', 'Bide'].includes(what)) m.vols.push(what); } else { m.vols = m.vols.filter((x) => x !== what); if (BINDS.includes(what) && !heldBy(m)) m.heldBy = null; }
+			if (on) { if (!m.vols.includes(what) && !['Future Sight', 'Doom Desire', 'Mimic', 'Bide'].includes(what)) { m.vols.push(what); m.vd[what] = { at: S.turn, tries: 0, acted: !!m.acted, move: what === 'Encore' ? m.lastMove || '' : '' }; } } else { delete m.vd[what]; m.vols = m.vols.filter((x) => x !== what); if (BINDS.includes(what) && !heldBy(m)) m.heldBy = null; }
 			const text = on
 				? ({ Substitute: `${n} put in a substitute!`, confusion: a.includes('[fatigue]') ? `${n} became confused due to fatigue!` : `${n} became confused!`, 'Leech Seed': `${n} was seeded!`, Encore: `${n} must do an encore!`, Taunt: `${n} fell for the taunt!`, Disable: `${n}'s ${a[4] || 'move'} was disabled!`, Attract: `${n} fell in love!`, Curse: `${of ? N(of) : 'Its foe'} cut its own HP and put a curse on ${N(m, false)}!`, Nightmare: `${n} began having a nightmare!`, 'Focus Energy': `${n} is getting pumped!`, Ingrain: `${n} planted its roots!`, Yawn: `${n} grew drowsy!`, Torment: `${n} was subjected to torment!`, 'Future Sight': `${n} foresaw an attack!`, 'Doom Desire': `${n} chose Doom Desire as its destiny!`, Uproar: `${n} caused an uproar!`, Stockpile: `${n} stockpiled!`, Mimic: `${n} learned ${a[4] || 'a move'}!`, 'Flash Fire': `The power of ${N(m, false)}'s Fire-type moves rose!`, Bide: `${n} is storing energy!`, Foresight: `${n} was identified!`, 'Mud Sport': "Electricity's power was weakened!", 'Water Sport': "Fire's power was weakened!" }[what] || `${n}: ${what}!`)
 				: ({ Substitute: `${n}'s substitute faded!`, confusion: `${n} snapped out of its confusion!`, Encore: `${n}'s encore ended!`, Taunt: `${n} shook off the taunt!`, Disable: `${n}'s move is no longer disabled!`, Attract: `${n} got over its infatuation!`, 'Future Sight': `${n} took the Future Sight attack!`, 'Doom Desire': `${n} took the Doom Desire attack!`, Uproar: `${n} calmed down.`, 'Leech Seed': `${n} was freed from Leech Seed!`, Bide: `${n} unleashed its energy!` }[what] || `${n}'s ${what} ended!`);
@@ -409,6 +477,7 @@ export function createBattle() {
 		case '-singleturn': case '-singlemove': {
 			const m = find(a[2]); if (!m) return null; const what = clean(a[3]), n = N(m);
 			const text = { Protect: `${n} protected itself!`, Detect: `${n} protected itself!`, Endure: `${n} braced itself!`, 'Focus Punch': `${n} is tightening its focus!`, 'Magic Coat': `${n} shrouded itself with Magic Coat!`, Snatch: `${n} waits for a target to make a move!`, 'Destiny Bond': `${n} is trying to take its foe down with it!`, Grudge: `${n} wants its foe to bear a grudge!`, Rage: `${n}'s rage is building!`, 'Follow Me': `${n} became the center of attention!`, 'Helping Hand': `${n} is ready to help!` }[what] || `${n}: ${what}!`;
+			if (what === 'Destiny Bond' && !m.vols.includes(what)) m.vols.push(what);
 			row('vol', m, text, { sub: true });
 			return out('vol', m, text, { what, on: true, brief: true });
 		}
@@ -416,10 +485,10 @@ export function createBattle() {
 			const m = a[2] ? find(a[2]) : null, what = clean(a[3]), n = m ? N(m) : ''; learn(m, a[3] || '');
 			let text = null;
 			if (what === 'Protect' || what === 'Detect') text = `${n} protected itself!`;
-			else if (what === 'confusion') text = `${n} is confused!`;
+			else if (what === 'confusion') { text = `${n} is confused!`; if (m && m.vd.confusion) m.vd.confusion.tries++; }
 			else if (what === 'Substitute') text = a.includes('[damage]') ? `The substitute took damage for ${N(m, false)}!` : null;
 			else if (what === 'trapped') { text = `${n} can no longer escape!`; if (m) { if (!m.vols.includes('trapped')) m.vols.push('trapped'); m.heldBy = of || foeOf(m); m.heldMove = lastMove && ['Mean Look', 'Block', 'Spider Web'].includes(lastMove.move) ? lastMove.move : ''; } }
-			else if (BINDS.includes(what)) { if (m) { if (!m.vols.includes(what)) m.vols.push(what); m.heldBy = of || foeOf(m); } text = { Wrap: `${n} was wrapped by ${of ? N(of, false) : 'its foe'}!`, Bind: `${n} was squeezed by ${of ? N(of, false) : 'its foe'}!`, Clamp: `${of ? N(of) : 'Its foe'} clamped ${N(m, false)}!`, 'Fire Spin': `${n} was trapped in the vortex!`, Whirlpool: `${n} was trapped in the vortex!`, 'Sand Tomb': `${n} was trapped by Sand Tomb!` }[what]; }
+			else if (BINDS.includes(what)) { if (m) { if (!m.vols.includes(what)) { m.vols.push(what); m.vd[what] = { at: S.turn }; } m.heldBy = of || foeOf(m); } text = { Wrap: `${n} was wrapped by ${of ? N(of, false) : 'its foe'}!`, Bind: `${n} was squeezed by ${of ? N(of, false) : 'its foe'}!`, Clamp: `${of ? N(of) : 'Its foe'} clamped ${N(m, false)}!`, 'Fire Spin': `${n} was trapped in the vortex!`, Whirlpool: `${n} was trapped in the vortex!`, 'Sand Tomb': `${n} was trapped by Sand Tomb!` }[what]; }
 			else if (what === 'Destiny Bond') text = `${n} took its attacker down with it!`;
 			else if (what === 'Grudge') text = `${n}'s ${a[4] || 'move'} lost all its PP due to the grudge!`;
 			else if (what === 'Spite') text = `It reduced the PP of ${N(m, false)}'s ${a[4] || 'move'} by ${a[5] || '?'}!`;
@@ -450,7 +519,7 @@ export function createBattle() {
 		case '-resisted': { if (lastMove) lastMove.tags.push('resisted'); row('note', lastMove && lastMove.user, "It's not very effective\u2026", { sub: true }); return out('note', a[2] ? find(a[2]) : null, "It's not very effective\u2026", { tag: 'nve' }); }
 		case '-immune': { const m = find(a[2]); learn(m, from); const text = m ? `It doesn't affect ${N(m, false)}\u2026` : "It had no effect\u2026"; row('note', lastMove && lastMove.user, text, { sub: true }); return out('note', m, text, { tag: 'immune' }); }
 		case '-miss': { const t = a[3] ? find(a[3]) : null, text = t ? `${N(t)} avoided the attack!` : `${a[2] ? N(find(a[2])) : 'It'}'s attack missed!`; row('note', lastMove && lastMove.user, text, { sub: true }); return out('note', t, text, { tag: 'miss' }); }
-		case '-fail': { const text = 'But it failed!'; row('note', lastMove && lastMove.user, text, { sub: true }); return out('note', a[2] ? find(a[2]) : null, text, { tag: 'fail' }); }
+		case '-fail': { if (lastMove && lastMove.move === 'Wish' && lastMove.user) { const side = S.sides[lastMove.user.side]; if (side.wish && side.wish.at === S.turn && side.wish.by === lastMove.user.name) side.wish = side.wish.was; } const text = 'But it failed!'; row('note', lastMove && lastMove.user, text, { sub: true }); return out('note', a[2] ? find(a[2]) : null, text, { tag: 'fail' }); }
 		case '-notarget': { row('note', null, 'But there was no target\u2026', { sub: true }); return out('note', null, 'But there was no target\u2026', { tag: 'fail' }); }
 		case '-nothing': { row('note', null, 'But nothing happened!', { sub: true }); return out('note', null, 'But nothing happened!', { tag: 'fail' }); }
 		case '-ohko': { row('note', null, "It's a one-hit KO!", { sub: true }); return out('note', null, "It's a one-hit KO!", { tag: 'crit' }); }
@@ -459,18 +528,24 @@ export function createBattle() {
 			const m = find(a[2]); if (!m) return null; const n = N(m);
 			const text = { 'Solar Beam': `${n} absorbed light!`, 'Sky Attack': `${n} became cloaked in a harsh light!`, 'Razor Wind': `${n} whipped up a whirlwind!`, 'Skull Bash': `${n} tucked in its head!`, Fly: `${n} flew up high!`, Dig: `${n} burrowed its way under the ground!`, Dive: `${n} hid underwater!`, Bounce: `${n} sprang up!` }[a[3]] || `${n} is preparing ${a[3]}!`;
 			if (lastMove) { lastMove.text = text; lastMove.bold = null; }
+			if (!m.vols.includes('Charging')) m.vols.push('Charging'); m.vd.Charging = { at: S.turn, move: moveInfo(a[3]).name };
 			return out('note', m, text, { tag: 'prepare', replace: true });
 		}
 		case '-anim': { // a two-turn move going off at once (Solar Beam in the sun): the move itself, now
 			const m = find(a[2]); if (!m) return null; const info = moveInfo(a[3]), target = a[4] && a[4].includes(': ') ? find(a[4]) : null, text = `${N(m)} used ${info.name}!`;
-			if (lastMove && lastMove.user === m) { lastMove.text = text; lastMove.bold = info.name; }
+			if (lastMove && lastMove.user === m) { lastMove.text = text; lastMove.bold = info.name; } m.vols = m.vols.filter((v) => v !== 'Charging');
 			return out('move', m, text, { move: info, target: target && target !== m ? target : null, miss: false, still: false });
 		}
-		case '-mustrecharge': case '-center': case '-hint': return null;
+		case '-mustrecharge': { const m = find(a[2]); if (m && !m.vols.includes('Must recharge')) { m.vols.push('Must recharge'); m.vd['Must recharge'] = { at: S.turn }; } return null; }
+		case '-center': case '-hint': return null;
 		case '-message': case 'message': { const text = a.slice(2).join('|'); if (!text) return null; row('note', null, text, { sub: true }); return out('text', null, text); }
+		// THE TURN LIMIT. From turn 500 the simulator warns that the battle will be a tie at turn 1000 (at 500, 600, 700,
+		// 800 and 900, then every ten turns, then every turn from 990), in a `bigerror` line after the turn's own. It is
+		// said in a sentence and kept in History each time; any other such line is the simulator's talk and is left out.
+		case 'bigerror': { const t = /auto-tie if the battle doesn't end in (\d+) turns? \(on turn (\d+)\)/.exec(a.slice(2).join('|')); if (!t) return null; const left = Number(t[1]), text = `This battle will end in a tie at turn ${t[2]}: ${left} ${left === 1 ? 'turn' : 'turns'} left.`; S.tieAt = Number(t[2]); S.tieLeft = left; row('note', null, text, { sub: true }); return out('text', null, text); }
 		case 'win': { S.over = { winner: a[2] }; row('end', null, `${a[2]} won the battle!`); return out('win', null, `${a[2]} won the battle!`, { winner: a[2] }); }
 		case 'tie': { S.over = { winner: null }; row('end', null, 'The battle ended in a tie.'); return out('win', null, 'The battle ended in a tie.', { winner: null }); }
-		case '': case 't:': case 'gametype': case 'gen': case 'tier': case 'rule': case 'rated': case 'clearpoke': case 'poke': case 'teampreview': case 'seed': case 'inactive': case 'inactiveoff': case 'request': case 'debug': case 'init': case 'title': case 'j': case 'J': case 'l': case 'L': case 'n': case 'N': case 'c': case 'c:': case 'raw': case 'html': case 'uhtml': case 'uhtmlchange': case 'split': case 'error': case 'bigerror': case 'done': case 'sentchoice': case 'choice':
+		case '': case 't:': case 'gametype': case 'gen': case 'tier': case 'rule': case 'rated': case 'clearpoke': case 'poke': case 'teampreview': case 'seed': case 'inactive': case 'inactiveoff': case 'request': case 'debug': case 'init': case 'title': case 'j': case 'J': case 'l': case 'L': case 'n': case 'N': case 'c': case 'c:': case 'raw': case 'html': case 'uhtml': case 'uhtmlchange': case 'split': case 'error': case 'done': case 'sentchoice': case 'choice':
 			return null;
 		default:
 			S.unknown.push(line); return null;

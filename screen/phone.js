@@ -173,7 +173,7 @@ export function phoneLayout(pz, mode, W, H, relayout) {
 // of where things stand, not of where they are in the middle of a move, and it is taken again whenever a plate
 // changes size, a Pokemon is stood, or Spikes land (phoneWatch).
 function phoneRoom(pz) { if (pz._phoneNames) pz._phoneNames();
-	delete pz.dataset.squeeze; delete pz.dataset.squeezeYou; const mode = pz.dataset.phone; if (mode !== 'tall' && mode !== 'wide') return;
+	delete pz.dataset.squeeze; delete pz.dataset.squeezeYou; const chips = () => { if (pz._phoneChips) pz._phoneChips(); }; chips(); /* [chips] the rows are fitted anew for the room measured below, and again when a plate gives way */ const mode = pz.dataset.phone; if (mode !== 'tall' && mode !== 'wide') return;
 	const q = (s) => pz.querySelector(s), sc = q('.scene').getBoundingClientRect(), num = (k) => Number(pz.style.getPropertyValue(k)) || 1;
 	// a picture's standing box, from its target's own place in its slot (the slot is hung by its middle and its foot)
 	const stood = (key) => { const slot = q('.slot.' + key), hit = slot && slot.querySelector('.hit:not(.d)'); if (!hit || hit.hidden || !hit.offsetHeight) return null; const u = num(key === 'net' ? '--un' : '--uy'), left = sc.left + slot.offsetLeft - slot.offsetWidth / 2 + hit.offsetLeft, top = sc.top + slot.offsetTop - slot.offsetHeight + hit.offsetTop;
@@ -182,13 +182,21 @@ function phoneRoom(pz) { if (pz._phoneNames) pz._phoneNames();
 	// sideways, in a short window (a small phone turned: 644 x 360), his own plate with two lines of chips grew up into the other
 	// side's picture: there too it gives up its chips (they are in its card). It is measured where it stands, chips and all.
 	if (mode === 'wide') { pz.style.removeProperty('--you-w'); if (theirs && up('you')) { const over = () => { const plate = q('.hud.you .plate').getBoundingClientRect(); return plate.top < theirs.bottom + 1 && plate.bottom > theirs.top && plate.left < theirs.right && plate.right > theirs.left ? plate : null; };
-			if (over()) pz.dataset.squeezeYou = '1'; const still = over(); // (the flag takes its chips off at once: phone.css) with a status line it may still reach the picture's foot: then it is made narrower, to end before the picture (128 px at least)
-			if (still) pz.style.setProperty('--you-w', Math.max(128, Math.floor(theirs.left - 3 - still.left)) + 'px'); } return; }
+			if (over()) { pz.dataset.squeezeYou = '1'; chips(); } const still = over(); // (the flag takes its chips off at once: phone.css) with a status line it may still reach the picture's foot: then it is made narrower, to end before the picture (128 px at least)
+			if (still) { pz.style.setProperty('--you-w', Math.max(128, Math.floor(theirs.left - 3 - still.left)) + 'px'); chips(); } }
+		// [chips] sideways the two plates share one band of the scene: their plate grows down with its chips (its marks hang
+		// under it) and his grows up. Where their block would reach his plate, THEIR plate gives way first (his own keeps
+		// its lines), then his.
+		// (their marks hang under their plate and over his picture's place: a line more of chips on their plate lowers them into his picture, so there too their plate gives way)
+		if (mine && up('net')) { const six = q('.hud.net .pips'), s = six && six.getClientRects().length ? six.getBoundingClientRect() : null; if (s && s.bottom - 11 > mine.top - 1 && s.right >= mine.left && s.left <= mine.right && q('.hud.net .plate .mods .mod')) { pz.dataset.squeeze = '1'; chips(); } }
+		if (up('net') && up('you')) { const meet = () => { const a = q('.hud.net .plate').getBoundingClientRect(), six = q('.hud.net .pips'), s = six && six.getClientRects().length ? six.getBoundingClientRect() : null, b = q('.hud.you .plate').getBoundingClientRect(); if (!a.height || !b.height) return false; return (a.bottom > b.top - 1 && a.left < b.right && a.right > b.left) || (!!s && s.bottom - 11 > b.top - 1 && s.left < b.right && s.right > b.left); };
+			if (meet()) { if (!pz.dataset.squeeze) { pz.dataset.squeeze = '1'; chips(); } if (meet() && !pz.dataset.squeezeYou) { pz.dataset.squeezeYou = '1'; chips(); } } }
+		return; }
 	// the other side's block ends with its marks' discs, 11 px above their row's foot
-	if (mine && up('net')) for (const level of ['1', '2']) { const six = q('.hud.net .pips'); if (!six) break; const pips = six.getBoundingClientRect(); if (pips.bottom - 11 <= mine.top - 1 || pips.right < mine.left || pips.left > mine.right) break; pz.dataset.squeeze = level; }
+	if (mine && up('net')) for (const level of ['1', '2']) { const six = q('.hud.net .pips'); if (!six) break; const pips = six.getBoundingClientRect(); if (pips.bottom - 11 <= mine.top - 1 || pips.right < mine.left || pips.left > mine.right) break; pz.dataset.squeeze = level; chips(); }
 	// his own plate, where it will stand (its foot on the scene's, or over his Spikes), not where a move has it now
 	if (theirs && up('you')) { const plate = q('.hud.you .plate').getBoundingClientRect(), foot = sc.bottom - 6 - (q('.spikes.you:is([data-n="1"], [data-n="2"], [data-n="3"])') ? 36 : 0);
-		if (foot - plate.height < theirs.bottom + 1 && plate.left < theirs.right && plate.right > theirs.left) pz.dataset.squeezeYou = '1'; }
+		if (foot - plate.height < theirs.bottom + 1 && plate.left < theirs.right && plate.right > theirs.left) { pz.dataset.squeezeYou = '1'; chips(); } }
 }
 // [formes] A name of twelve letters or more ("Deoxys-Defense": a forme is called by its forme) is marked, and set a
 // size smaller in phone.css, so that the whole of it stands on its plate and in its place on the first screen: the
@@ -226,7 +234,7 @@ function phoneWatch(pz) {
 	// else says which turn the line speaks of: the bar's corner names the new one). Nothing is ended in an ellipsis.
 	{ const cap = pz.querySelector('.caption'), main = cap && cap.querySelector('.main'), sub = cap && cap.querySelector('.subl'), seat = pz.querySelector('.seat'); let busy = false;
 		const ink = (e) => { const rg = document.createRange(); rg.selectNodeContents(e); return rg.getBoundingClientRect(); };
-		const words = (least) => { if (sub.hasAttribute('data-fit')) sub.removeAttribute('data-fit'); if (main.style.fontSize) main.style.fontSize = ''; if (sub.style.marginTop) sub.style.marginTop = ''; if (pz.dataset.phone !== 'tall') return true; // true: the strip's words are whole in it, the sentence at `least` px or more
+		const words = (least) => { if (sub.hasAttribute('data-fit')) sub.removeAttribute('data-fit'); if (main.style.fontSize) main.style.fontSize = ''; if (sub.style.marginTop) sub.style.marginTop = ''; if (pz.dataset.phone === 'wide' && main.textContent && main.getClientRects().length) { const box = cap.getBoundingClientRect(), wide = () => { const m = ink(main); return m.left < box.left - 0.6 || m.right > box.right + 0.6; }; for (let px = Math.floor(parseFloat(getComputedStyle(main).fontSize) * 2) / 2; wide() && px > 12;) { px -= 0.5; main.style.fontSize = px + 'px'; } } /* [said at a choice] sideways the sentence is one line: one longer than its strip (the simulator's warning of the turn limit) gives half pixels too */ if (pz.dataset.phone !== 'tall') return true; // true: the strip's words are whole in it, the sentence at `least` px or more
 			if (sub.textContent && sub.scrollWidth > sub.clientWidth + 1) sub.setAttribute('data-fit', '');
 			if (!main.textContent || !main.getClientRects().length) return true; const box = cap.getBoundingClientRect(), under = () => sub.textContent && sub.getClientRects().length > 0, cut = () => { const rg = document.createRange(); rg.selectNodeContents(main); const tops = [...rg.getClientRects()].filter((x) => x.width > 0.5).map((x) => x.top).sort((a, b) => a - b), gap = parseFloat(getComputedStyle(main).fontSize) * 0.5; let n = tops.length ? 1 : 0; for (let i = 1; i < tops.length; i++) if (tops[i] - tops[i - 1] > gap) n++; return n > 2; }; // a third line laid out (the clamp hides it, a range still counts it); NOT scrollHeight: a face whose letters are taller than its line (a phone's serif) reads 2 px over with nothing cut
 			const lower = () => { if (sub.style.marginTop) sub.style.marginTop = ''; if (!under()) return; const over = ink(main).bottom - ink(sub).top + 1; if (over > 0) sub.style.marginTop = (parseFloat(getComputedStyle(sub).marginTop) + Math.ceil(over)) + 'px'; }; // the letters of a face are taller than its lines: where the sentence's feet would reach the line under it, that line stands that much lower (1 px clear)
@@ -246,6 +254,40 @@ function phoneWatch(pz) {
 	{ const over = pz.querySelector('[data-el=over]');
 		const fit = () => { if (!pz.dataset.phone) return; for (const c of over.querySelectorAll('.rvb .c')) { const ws = c.querySelectorAll('.why .w1'); if (!ws.length) continue; if (c.dataset.row) delete c.dataset.row; const room = c.clientWidth; let wide = false; for (const w of ws) if (w.getBoundingClientRect().width > room + 0.5) wide = true; if (wide) c.dataset.row = '1'; } };
 		if (over) { new MutationObserver(fit).observe(over, { childList: true, subtree: true }); new ResizeObserver(fit).observe(over); window.addEventListener('resize', fit); pz._phoneLuck = fit; } }
+	// [chips] A plate's chips, by the markup's rank (data-rank: 1 decides this turn; a chip without one counts as 2).
+	// Their plate keeps one line of them and his own two. Where they do not fit as this device draws them, each step
+	// is taken only where the one before did not do: the lesser chips give way to "+N", rank 3 before 2 and the last
+	// before the first (the card, which a press on the plate opens, lists every one); the chips of rank 1 take their
+	// short form (data-short; a hidden length's "turn 2" is "t2"); their plate takes a second line; rank 1 steps from
+	// 14 px to 12, then a third line; past that the row says so (data-full) and a check fails. A chip of rank 1 is
+	// never put away or cut: it wraps. Where
+	// a plate gives way to a picture (phoneRoom: data-squeeze, data-squeeze-you) the lesser chips all go and rank 1
+	// keeps ONE line (data-keep shows the row, which phone.css otherwise puts away whole); there "+N" goes before
+	// rank 1 is made smaller. Read again whenever a
+	// plate's chips or its size change, and by phoneRoom at once when it sets or lifts a squeeze. Off a phone it
+	// undoes what it did.
+	{ const rank = (c) => +c.dataset.rank || 2, rows = (ms) => { const mids = []; for (const c of ms.children) { if (!c.getClientRects().length) continue; const b = c.getBoundingClientRect(), m = (b.top + b.bottom) / 2; if (!mids.some((t) => Math.abs(t - m) < 7)) mids.push(m); } return mids.length; };
+		const fits = (ms, lines) => ms.scrollWidth <= ms.clientWidth + 1 && rows(ms) <= lines, clear = (ms, own) => { for (const c of ms.querySelectorAll('.mod.more[data-by=phone]')) c.remove(); for (const c of own) { c.classList.remove('away'); delete c.dataset.tiny; } for (const k of ['short', 'small', 'tiny', 'snug', 'full', 'keep', 'nomore']) delete ms.dataset[k]; ms._chips = ''; };
+		let busy = false, obs = null;
+		const fit = () => { if (busy) return; busy = true;
+			try { for (const key of ['net', 'you']) { const ms = pz.querySelector(`.hud.${key} .plate .mods`); if (!ms) continue; const own = [...ms.children].filter((c) => !c.classList.contains('more'));
+				if (!pz.dataset.phone) { if (ms.dataset.fit) { clear(ms, own); delete ms.dataset.fit; } continue; }
+				const tight = !!(key === 'net' ? pz.dataset.squeeze : pz.dataset.squeezeYou), sig = (tight ? 't' : 'n') + ms.clientWidth + '|' + own.map((c) => rank(c) + c.textContent).join('|'); if (ms._chips === sig && ms.dataset.fit && own.every((c) => c._fit)) continue; /* (the screen draws a plate's chips anew without a change: the new ones are not yet fitted, though the row's words are the same) */
+				clear(ms, own); ms.dataset.fit = '1'; if (tight && own.some((c) => rank(c) === 1)) ms.dataset.keep = '1'; if (!own.length || !ms.getClientRects().length) continue; /* (put away whole, or empty: fitted when it shows) */
+				ms._chips = sig; for (const c of own) c._fit = 1; const lesser = own.map((c, i) => [c, i]).filter(([c]) => rank(c) > 1 && (tight || !c.classList.contains('type')) /* (a changed Pokemon's types stay on its plate: they are put away only where the plate gives way, as before) */ && c.getClientRects().length > 0 /* (not one phone.css has put away already because the scene itself shows it: Spikes, a Substitute, Leech Seed upright) */).sort((a, b) => rank(b[0]) - rank(a[0]) || b[1] - a[1]), lines = tight || key === 'net' ? 1 : 2; let more = null, n = 0;
+				const away = (c) => { if (!more) { more = document.createElement('span'); more.className = 'mod more'; more.dataset.by = 'phone'; ms.append(more); } c.classList.add('away'); more.textContent = '+' + ++n; };
+				// (before a chip is put away, and before each further one, the chips are tried standing closer, 2 px beside their words for 4: two screens' counts, or two types and the count, then share the line. Kept only where it makes them fit)
+				const ok = () => { if (fits(ms, lines)) return true; ms.dataset.snug = '1'; if (fits(ms, lines)) return true; delete ms.dataset.snug; return false; };
+				if (tight) for (const [c] of lesser) away(c); if (tight ? fits(ms, lines) : ok()) continue;
+				if (!tight) for (const [c] of lesser) { away(c); if (ok()) break; } if (fits(ms, lines)) continue;
+				ms.dataset.short = '1'; if (fits(ms, lines)) continue;
+				const tiny = () => { for (const c of own) if (rank(c) === 1 && (c.dataset.short || '').includes(':')) c.dataset.tiny = c.dataset.short.split(':')[0]; ms.dataset.tiny = '1'; }; /* (the last form of a chip that names a move, "Enc: Curse": without the move, which the card has) */
+				if (tight) { if (more) { more.remove(); more = null; ms.dataset.nomore = '1'; if (fits(ms, 1)) continue; } ms.dataset.small = '1'; if (fits(ms, 1)) continue; tiny(); if (fits(ms, 1)) continue; ms.dataset.snug = '1'; /* (three deciding chips on a plate that has given way, 2 px too wide for its line: they stand closer, with less beside their words, before a second line is taken; the second line made his plate reach the other side's picture where it stands over his Spikes) */ if (!fits(ms, 1) && !fits(ms, 2)) ms.dataset.full = '1'; continue; } /* (three deciding chips on a plate that has given way: a second line at the smallest size, kept low: phone.css) */ /* (where the plate gives way and its one line is full, "+N" itself goes before a deciding chip is made smaller) */
+				if (fits(ms, 2)) continue; ms.dataset.small = '1'; if (fits(ms, 2) || fits(ms, 3)) continue; tiny(); if (!fits(ms, 2) && !fits(ms, 3)) ms.dataset.full = '1'; }
+				// what is put away is counted in words, "2 more", wherever that fits the lines the row has taken; "+2" (which beside "+2 Atk" reads as a stat's chip) only where the line is otherwise full
+				for (const key of ['net', 'you']) { const ms = pz.querySelector(`.hud.${key} .plate .mods`), m = ms && ms.querySelector('.mod.more[data-by=phone]'); if (!m || !m.getClientRects().length || !/^\+\d+$/.test(m.textContent)) continue; const was = m.textContent, r0 = rows(ms); m.textContent = was.slice(1) + ' more'; if (ms.scrollWidth > ms.clientWidth + 1 || rows(ms) > r0) m.textContent = was; } } /* (a third line before a move's name is given up: where there is no room for it the plate gives way, and that is fitted above) */ /* (a third line only at the smaller size; past it the chips still wrap, all on show, and the row is marked full) */
+			finally { if (obs) obs.takeRecords(); busy = false; } };
+		obs = new MutationObserver(fit); for (const p of pz.querySelectorAll('.hud .plate')) { obs.observe(p, { childList: true, characterData: true, subtree: true }); new ResizeObserver(fit).observe(p); } window.addEventListener('resize', fit); pz._phoneChips = fit; }
 	// The first screen's scene is another box than a battle's, so the layout is asked for again when one gives way to
 	// the other. Within one turn of the page's script the phase can leave the first screen and come back (a name
 	// changed there: the screen is reset, then the six are shown), and a layout made in between is the battle's: so it

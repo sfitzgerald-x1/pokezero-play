@@ -750,3 +750,35 @@
 .pz.pz[data-phone] .rvb .c[data-row] { grid-column: 1 / -1; }
 .pz.pz[data-phone] .detail .then .rvt { display: flex; flex-wrap: wrap; white-space: normal; margin: calc(var(--r) * 0.3) 0 0; gap: calc(var(--r) * 0.2) calc(var(--r) * 0.4); }
 .pz.pz[data-phone] .detail .then .rvt > * { white-space: nowrap; }
+
+/* [chips] A plate's chips by rank (the markup's data-rank: 1 decides this turn and is never put away). Those of rank 1
+   are a size up (--cs is a chip's size: 14 px, the lesser 12). Their plate keeps one line of chips and his own two;
+   where they do not fit as this device draws them, phone.js takes these steps in order: the lesser ones give way,
+   rank 3 before rank 2, to "+N" (the card, which a press on the plate opens, lists them all); rank 1 takes its short
+   form (data-short: the name only, its count kept; a hidden length's "turn 2" is "t2", for a bare figure after a name
+   means turns left); their plate takes a second line; rank 1 steps down to 12 px. Nothing fades out of sight: the
+   row is fitted, not masked. Where a plate gives way to a picture its lesser chips go and rank 1 keeps one line. */
+.pz.pz[data-phone] .plate .mod { --cs: 12px; } .pz.pz[data-phone] .plate .mod[data-rank="1"] { --cs: 14px; font-size: var(--cs); line-height: 16px; order: -4; }
+.pz.pz[data-phone] .plate .mods[data-small] .mod[data-rank="1"] { --cs: 12px; line-height: 13px; }
+.pz.pz[data-phone] .plate .mod.away { display: none; }
+.pz.pz[data-phone] .plate .mod.more { order: 4; }
+.pz.pz[data-phone] .hud.net .plate .mods[data-fit], .pz.pz[data-phone] .hud.you .plate .mods[data-fit] { -webkit-mask-image: none; mask-image: none; max-height: none; flex-wrap: wrap; align-items: center; } /* (the lines are counted by phone.js; the older rules above mask their row and cap his) */
+.pz.pz[data-phone][data-squeeze] .hud.net .plate .mods[data-keep], .pz.pz[data-phone][data-squeeze-you] .hud.you .plate .mods[data-keep] { display: flex; }
+.pz.pz[data-phone=wide][data-squeeze] .hud.net .plate .mods:not([data-keep]) { display: none; } /* (sideways too their plate may give way: to his plate, phone.js) */
+.pz.pz[data-phone] .plate .mods[data-short] .mod[data-short]:not(.side) > .t { font-size: 0; } /* the name gives place to its short form; its count (b) keeps its place. (A side's chip, "Wish 1", has no shorter name) */
+.pz.pz[data-phone] .plate .mods[data-short] .mod[data-short]:not(.side)::before { content: attr(data-short); }
+.pz.pz[data-phone] .plate .mods[data-short] .mod[data-short]:not(.side) > .t > b { font-size: var(--cs); margin-left: 0.3em; }
+.pz.pz[data-phone] .plate .mods[data-short][data-tiny] .mod[data-short][data-tiny]:not(.side)::before { content: attr(data-tiny); } /* (a chip that names a move, without the move: phone.js, the last form) */
+.pz.pz[data-phone] .hud .plate .mods[data-keep][data-tiny] { gap: 1px 3px; margin-top: 1px; } /* (a plate that gives way and still needs a second line keeps it as low as it can) */
+.pz.pz[data-phone] .hud .plate .mods[data-keep][data-snug] { gap: 1px 2px; } .pz.pz[data-phone] .hud .plate .mods[data-snug] { column-gap: 2px; } .pz.pz[data-phone] .hud .plate .mods[data-snug] .mod { padding-left: 2px; padding-right: 2px; } /* (chips stand closer before one is put away, and three deciding chips on a plate that has given way before they take a second line: phone.js) */
+.pz.pz[data-phone] .plate .mods[data-short] .mod i > .w { font-size: 0; }
+.pz.pz[data-phone] .plate .mods[data-short] .mod i > .w::before { content: "t"; font-size: var(--cs); }
+/* A status with words after it ("SLP" and "wakes this turn"; "Rest 2") is wider than his plate's line at 360 wide: the
+   words then stand under the status, whole, and not off the window's edge. */
+.pz.pz[data-phone] .plate .who .cond { flex-wrap: wrap; max-width: 100%; row-gap: 2px; }
+/* [said at a choice] Something said after the turn's own line stays while he chooses (the simulator's warning of the
+   turn limit: "This battle will end in a tie at turn 1000: 500 turns left."). On a phone the sentence has no place
+   of its own at a choice: upright it is the narrow gap between the turn's label and the strip's chips, sideways it
+   lies on his plate's words. The screen's calm note says it there (view.js, [phone]) and History keeps it; no
+   sentence is shown at a choice (one left by a window turned mid-choice would be cut, or lie on the plate). */
+.pz.pz[data-phone][data-phase=choose] .caption .main { display: none; }

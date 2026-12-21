@@ -32,12 +32,14 @@
 <div id="stage"></div>
 <script type="module">
 import { mountStage } from '../index.js';
+const madeIndex = fetch('../../engine/fixtures/made/index.json').then((r) => r.json()); // the made positions' list, asked for at once, beside the recorded battles' below
 import { replayEngine } from '../../engine/replay-engine.js';
 const q = new URLSearchParams(location.search);
 if (q.get('phone') === '0') document.querySelector('link[href$="phone.css"]').remove();
 const index = await (await fetch('../../engine/fixtures/index.json')).json();
 const fixtures = [...index.fixtures.map((f) => new URL('../../engine/fixtures/' + f.file, location.href)), ...['sim-win', 'sim-weather', 'sim-mirror', 'sim-substitute', 'sim-kit', 'sim-versus', 'sim-skies', 'sim-spikes', 'sim-toxic', 'sim-spikesfar', 'sim-seed', 'sim-trap', 'sim-screens', 'sim-sleep', 'sim-place', 'sim-types', 'sim-ditto', 'sim-castform'].map((id) => new URL(`fixtures/${id}.json`, location.href))];
 const inner = replayEngine({ board: new URL('../../engine/fixtures/board.json', location.href), fixtures, pace: Number(q.get('pace') || 0), think: 150, lenient: q.get('lenient') === '1', seat: q.get('seat') === 'after' ? 'after' : q.get('seat') === 'never' ? 'never' : 'locked', breakdown: q.get('breakdown') === '1', breakdownPace: q.has('breakdownPace') ? Number(q.get('breakdownPace')) : 400 });
+const made = await madeIndex; fixtures.push(...made.fixtures.map((f) => new URL('../../engine/fixtures/made/' + f.file, location.href))); // made positions, one or more for each condition: not battles against the bot (?fixture=made-perishsong …)
 let first = q.get('fixture'), current = null;
 // What the network would have played from the visitor's seat ("seat" events). The recorded battles of the engine hold
 // real ones, and the replay engine gives them. Address options, for building and proving the screen:
@@ -124,7 +126,7 @@ function withLeave(b) {
 // Whenever any of these is on, a tag in the corner says the figures are examples.
 const firstOn = q.get('first') === '1', boardOn = ['1', '2', '3'].includes(q.get('board'));
 if (firstOn || boardOn) {
-	const urlOf = (id) => { const e = index.fixtures.find((f) => f.id === id); return e ? new URL('../../engine/fixtures/' + e.file, location.href) : new URL(`fixtures/${id}.json`, location.href); };
+	const urlOf = (id) => { const e = index.fixtures.find((f) => f.id === id), m = made.fixtures.find((f) => f.id === id); return e ? new URL('../../engine/fixtures/' + e.file, location.href) : m ? new URL('../../engine/fixtures/made/' + m.file, location.href) : new URL(`fixtures/${id}.json`, location.href); };
 	const wantId = first || index.fixtures[0].id; let rec = null; const recorded = async () => (rec ||= await (await fetch(urlOf(wantId))).json());
 	if (firstOn) {
 		const state = ['absent', 'kept', 'newer', 'server'].includes(q.get('models')) ? q.get('models') : 'absent', where = state === 'server' ? 'server' : 'device';
