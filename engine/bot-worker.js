@@ -11,6 +11,7 @@
 //   { type: 'tables', labels }                  the versions whose tables this bot's package is (see BOOT: _tables)
 //   { type: 'breakdown', key, record, options }  a finished battle's record worked through (see breakdown() below)
 //   { type: 'breakdown-stop', why }
+//   { type: 'breakdown-hidden', hidden }           the page went out of sight, or came back (the background waits meanwhile)
 // Messages out:
 //   { type: 'progress', what, done, total }  { type: 'ready', timings }  { type: 'failed', message, download? }
 //   { type: 'event', id, event }                the contract's events (engine/README.md)
@@ -18,6 +19,7 @@
 //   { type: 'resumed', id, ok, why }            a rebuild finished (its events follow), or could not be done
 //   { type: 'replayed', key, result }  { type: 'stats', stats }
 //   { type: 'breakdown', key, entry, k, n } for each choice, then { done, timings }, { failed } or { stopped }
+//   { type: 'breakdown-kept', bd, seed, sig, one } a choice's heavy part, for the page to keep on the device (see BDV)
 'use strict';
 
 const now = () => performance.now();
@@ -277,14 +279,14 @@ function start(id, name, seeds, resume, seatKept, more = {}) {
 	const stream = new Sim.BattleStream(), players = Sim.getPlayerStreams(stream);
 	seeds = seeds || { battle: seed(), p1: seed(), p2: seed() };
 	const replay = resume ? { p1: resume.filter((l) => l.startsWith('>p1 ')), p2: resume.filter((l) => l.startsWith('>p2 ')), held: [], request: null } : null;
-	const b = { id, name, seeds, stream, players, replay, busy: 0, rqid: 0, open: null, lines: 0, turn: 0, thinking: [], policy: [], decisions: 0, over: false, forfeited: false, closed: false, refusals: 0,
+	const b = { id, name, seeds, stream, players, replay, busy: 0, touched: 0, openAt: 0, shown: 0, obs: [], early: more.early || null, kept: more.kept || null, format: (version && version.format) || config.format || 'gen3randombattle', rqid: 0, open: null, lines: 0, turn: 0, thinking: [], policy: [], decisions: 0, over: false, forfeited: false, closed: false, refusals: 0,
 		game: game0, input: [] };
 	state.battles.set(id, b);
 	// "From your seat": a second copy of the bot, owner p1, fed the visitor's stream alone. What it would have played
 	// at a request is held here until that request's choice is locked (accepted, and the turn's lines out), and only
 	// then given out. `log` is everything given out so far (kept with the battle, and put in its record).
 	const seatWhen = (config.shows || {}).seat || 'never';
-	const seat = b.seat = seatWhen === 'never' ? null : { game: beginOn(id + '/seat', 'p1', 1000 + state.battles.size), n: 0, sent: null, played: null, byRq: new Map(), queue: Promise.resolve(), releasing: null,
+	const seat = b.seat = seatWhen === 'never' ? null : { game: beginOn(id + '/seat', 'p1', 1000 + state.battles.size), n: 0, sent: null, played: null, byRq: new Map(), queue: Promise.resolve(), releasing: null, pend: 0,
 		log: Array.isArray(seatKept) ? seatKept.slice() : [], broken: null };
 
 	const emit = (event) => {
@@ -308,6 +310,7 @@ function start(id, name, seeds, resume, seatKept, more = {}) {
 			seat.log.push(event);
 			if (seatWhen === 'locked') emit(event);
 			if (!b.replay && !b.over) saved();
+			bdEarly(b); // (this choice is locked and on record: its heavy part may be worked out)
 		});
 	};
 	// The visitor's stream, one message of it, to the copy. The copy takes the messages strictly in order, and has
@@ -318,6 +321,7 @@ function start(id, name, seeds, resume, seatKept, more = {}) {
 		if (!seat) return;
 		let done; const answer = new Promise((resolve) => { done = resolve; });
 		if (asked !== null) { for (const k of seat.byRq.keys()) if (k !== seat.sent) seat.byRq.delete(k); seat.byRq.set(asked, answer); } // a request that was replaced unanswered is never given out
+		seat.pend++;
 		seat.queue = seat.queue.then(async () => {
 			if (seat.broken || b.closed) return done(null);
 			try {
@@ -329,7 +333,7 @@ function start(id, name, seeds, resume, seatKept, more = {}) {
 				if (b.closed) return done(null);
 				done({ ...(await think(seat.game, true)), n });
 			} catch (error) { seat.broken = String(error && error.message || error).split('\n').slice(-1)[0].slice(0, 200); done(null); }
-		});
+		}).then(() => { seat.pend--; }, () => { seat.pend--; });
 	};
 	// the rebuild is over when every recorded input has gone back in, the bot is idle, and the visitor has a request
 	// open (or the battle ended): then everything held goes out, in the order a screen expects after a resume
@@ -344,6 +348,7 @@ function start(id, name, seeds, resume, seatKept, more = {}) {
 		if (seat && seatWhen === 'locked') for (const e of seat.log) post({ type: 'event', id, event: e }); // what was given out before the reload
 		if (r.request && !ended) post({ type: 'event', id, event: r.request });
 		saved();
+		bdEarly(b); // (a battle brought back: its choices so far, worked out again in the background)
 	};
 	const abandon = (why) => { if (!b.replay) return; b.replay = null; b.closed = true; state.battles.delete(id); try { stream.destroy(); } catch {} post({ type: 'resumed', id, ok: false, why }); };
 	write(`>start ${JSON.stringify({ formatid: (version && version.format) || config.format || 'gen3randombattle', seed: seeds.battle })}`);
@@ -356,12 +361,12 @@ function start(id, name, seeds, resume, seatKept, more = {}) {
 		for await (const chunk of players.p1) {
 			if (b.closed) break;
 			let batch = [], ended = null, past = false, asked = null;
-			const flush = () => { if (batch.length) { release(); emit({ type: 'lines', lines: batch }); batch = []; } }; // lines after a choice: it is locked
+			const flush = () => { if (batch.length) { release(); emit({ type: 'lines', lines: batch }); b.shown += batch.length; batch = []; } }; // lines after a choice: it is locked
 			for (const line of chunk.split('\n')) {
 				if (line === '') continue;
 				if (line.startsWith('|request|')) {
 					flush();
-					const request = JSON.parse(line.slice(9)); request.rqid = ++b.rqid; b.open = request.wait ? null : b.rqid; asked = b.open;
+					const request = JSON.parse(line.slice(9)); request.rqid = ++b.rqid; b.open = request.wait ? null : b.rqid; asked = b.open; if (!request.wait) b.openAt = now();
 					emit({ type: 'request', rqid: b.rqid, request });
 					if (b.replay && !request.wait && b.replay.p1.length) { b.replay.request = null; past = true; write(b.replay.p1.shift()); }
 				} else if (line.startsWith('|error|')) {
@@ -380,6 +385,7 @@ function start(id, name, seeds, resume, seatKept, more = {}) {
 			flush();
 			toSeat(chunk.split('\n'), asked, past);
 			if (!ended) caughtUp(false);
+			bdEarly(b);
 			if (ended && !b.over) {
 				b.over = true; b.open = null;
 				await b.botDone; // every estimate of the bot's is out before the end
@@ -433,6 +439,7 @@ function choose(id, choice, rqid) {
 	if (!b || b.over || b.closed || rqid !== b.open) return;
 	if (!/^(move|switch) [a-z0-9 ]{1,40}$/i.test(choice) && choice !== 'default') return post({ type: 'event', id, event: { type: 'refused', rqid, message: '[Invalid choice] Not a move or a switch.' } });
 	if (b.seat) { b.seat.sent = rqid; b.seat.played = choice; }
+	b.touched = now(); if (b.openAt) { b.obs.push({ gap: b.touched - b.openAt, n: b.shown }); if (b.obs.length > 200) b.obs.shift(); } b.shown = 0; // (how soon after its request each press came, and how many lines the screen had to show before it)
 	b.write(`>p1 ${choice}`);
 }
 function forfeit(id) {
@@ -441,7 +448,7 @@ function forfeit(id) {
 	// Before a choice of his has been taken there is nothing to give up (config.leave): the battle is put away
 	// unplayed, and the page keeps its deal. A choice the simulator refused is not a choice.
 	if (state.config.leave && b.input.filter((l) => l.startsWith('>p1 ')).length <= b.refusals) { close(id); return post({ type: 'event', id, event: { type: 'left' } }); }
-	b.forfeited = true;
+	b.forfeited = true; b.touched = now();
 	post({ type: 'event', id, event: { type: 'lines', lines: [`|-message|${b.name} forfeited.`] } });
 	b.write('>forcelose p1');
 }
@@ -471,7 +478,8 @@ function stats() {
 	const sorted = (k) => state.decisions.map((d) => d[k]).sort((a, b) => a - b), at = (xs, f) => (xs.length ? Math.round(xs[Math.min(xs.length - 1, Math.floor(f * xs.length))] * 10) / 10 : null);
 	const row = (k) => { const xs = sorted(k); return { median: at(xs, 0.5), p95: at(xs, 0.95), worst: at(xs, 1) }; };
 	const seatRow = (() => { const xs = state.seatDecisions.map((d) => d.all).sort((a, b) => a - b); return { decisions: xs.length, median: at(xs, 0.5), p95: at(xs, 0.95), worst: at(xs, 1) }; })();
-	return { decisions: state.decisions.length, threads: state.threads, seat: seatRow, ms: { all: row('all'), python: row('python'), network: row('network') }, wasmBytes: state.py ? state.py._module.HEAPU8.length : 0, timings: state.timings, tables: state.tables || [] };
+	return { decisions: state.decisions.length, threads: state.threads, seat: seatRow, ms: { all: row('all'), python: row('python'), network: row('network') }, wasmBytes: state.py ? state.py._module.HEAPU8.length : 0, timings: state.timings, tables: state.tables || [],
+		breakdown: { game: { ...BD.game }, early: { choices: BD.early.choices, block: Math.round(BD.early.block), held: BD.ctx ? BD.ctx.c.heavy.size : 0, took: BD.ctx ? BD.ctx.c.took : 0, given: BD.ctx ? BD.ctx.c.given : 0, miss: BD.ctx ? BD.ctx.c.miss : [], keptLeft: BD.ctx ? [...BD.ctx.c.kept.keys()] : [], heldKeys: BD.ctx ? [...BD.ctx.c.heavy.keys()] : [], pumping: !!(BD.ctx && BD.ctx.pumping) }, presses: BD.presses.slice() } };
 }
 
 let queue = Promise.resolve();
@@ -485,10 +493,52 @@ let queue = Promise.resolve();
 // reached (four alike can hide a one-in-three event). The network is asked once for each DIFFERENT turn: what a
 // seat saw is all the network reads, so a turn seen before costs no asking.
 // The dice come from the battle's own seeds: the same battle gives the same breakdown, here and anywhere.
-// IT NEVER COSTS A BATTLE: it does not start while a battle is being played; one thing at a time through `serial`;
-// the worker's other work is let in before every asking; and it stops when a battle starts or when told (bdStop).
-const BD = { run: 0, seq: 0, why: 'asked' };
+// IT NEVER COSTS A BATTLE: one thing at a time through `serial`; the worker's other work is let in before every
+// asking; a finished battle's breakdown does not start while a battle is being played, and stops when one starts or
+// when told (bdStop).
+// DURING A BATTLE (the page's `shows.breakdownEarly`; bdEarly() below). Each choice has a HEAVY part, its samples,
+// which needs only that turn's state, both sides' inputs and what the seat's copy said of it: all on record the
+// moment the choice is locked and its turn has resolved. And a LIGHT part ("after", the luck, the marks), which
+// needs his next locked choice or the end. The heavy parts are worked out in the background as the battle goes,
+// oldest first, and kept with the battle's own context (bdOpen()): in this worker's memory and nowhere else. At the
+// end the same breakdown() takes each heavy part that is there and works out the rest: the same code on the same
+// dice, so a choice worked out during a battle and one worked out after it have the same figures.
+// The background asks the network only while the worker is idle (the bot's decision for the open request and the
+// seat's advice for it both done, nothing pressed in the last moment, the page on show), and looks again before
+// every asking. An asking once begun is not interrupted: a press that lands during one waits for that one asking
+// (BD.presses says of each press how long it waited to be read here, whether such an asking was under way, and how
+// long after its request it was made).
+// PACED (the page's `shows.breakdownEarly: 'paced'`): the background keeps out of the way of a press it can expect.
+// (1) A player who presses at once is left alone. The background can do nothing for him (a choice takes longer to
+//     work out than he takes to press) and would only be in the way of every press. So while his last press came
+//     sooner after its request than HURRY, it begins no asking; his choices are worked out when he slows down, or
+//     at the end.
+// (2) HIS RHYTHM. How long he takes from a request to his press depends mostly on how much the screen had to show
+//     first, and the worker knows that (the number of lines the turn produced). A line is fitted through his last
+//     twelve presses (the gap, against that number), and in each turn the background begins no asking later than
+//     the fitted gap, less twice the line's usual miss, less an asking's length and a margin. With two or three
+//     presses to go on it takes the soonest of them in the line's place; with fewer it expects nothing and works
+//     freely. Measured (20 Dec, a regular player): with Fast on, presses that met an asking fell from 31% to 3%, and
+//     68 of 73 choices were still there at the end; at ordinary pace every choice was. A person's pace varies more.
+// Of the game just played the worker also counts the two figures that say how a person fared (stats().bd.game):
+// presses that met an asking of the background's, and choices whose heavy part was there at the end.
+const BD = { run: 0, seq: 0, why: 'asked', ctx: null, hidden: false, blocks: [], presses: [], early: { choices: 0, block: 0, usual: 0 }, game: { presses: 0, met: 0, there: null, choices: null } };
 const bdStop = (why) => { BD.run++; BD.why = why || 'asked'; };
+// KEPT ON THE DEVICE (the engine's `shows.breakdownKeep`; browser-engine.js writes and reads it): each heavy part, as it
+// is worked out, is given to the page ({ type: 'breakdown-kept' }) with what it was worked out FROM: the mark of every
+// input before its round (bdMark, a running sum over the lines), the round's own inputs, the choice's number, his
+// option and the pick. WITHIN A ROUND THE TWO SIDES' INPUTS COUNT IN EITHER ORDER: a live battle records the bot's
+// first (it decides while he chooses) and a battle brought back after a reload records his first; the simulator
+// takes them in either order to the same turn, so the mark is a sum within a round and the round's inputs are kept
+// his side first (bdRound). A kept part is taken back only where all of that is the same again here (take()), under the
+// same seeds, options and BDV, the breakdown's own version: raise BDV whenever the rule or the dice change, in
+// browser-engine.js too. Anything else is dropped and worked out afresh.
+const bdRound = (inputs) => JSON.stringify([...inputs.filter((x) => x[0] === 'p1'), ...inputs.filter((x) => x[0] !== 'p1')]);
+const bdSeed = (s) => JSON.stringify([s.battle, s.p1, s.p2]); // (the seeds as one text, whatever order their keys came in)
+const BDV = 1, bdMark = (h, text) => { for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } h ^= 10; return Math.imul(h, 16777619) >>> 0; };
+const bdKept = (k, seed, sig) => (k && k.bd === BDV && k.seed === seed && k.sig === sig && Array.isArray(k.heavy) ? k.heavy.filter((x) => Array.isArray(x) && x.length === 2 && x[1] && typeof x[1] === 'object') : null);
+const bdDrop = () => { if (BD.ctx) { BD.ctx.c.drop(); BD.ctx = null; } };
+const bdAbs = (t) => performance.timeOrigin + t;
 const bdChannel = new MessageChannel(), bdWaiting = []; bdChannel.port1.onmessage = () => bdWaiting.shift()?.();
 const bdPause = () => new Promise((resolve) => { bdWaiting.push(resolve); bdChannel.port2.postMessage(0); });
 // one update's lines as a side sees them (a private line is marked |split|pN: the next line is that side's, the one after everyone else's)
@@ -518,113 +568,194 @@ const bdMarks = (chunks, tie) => { const Sim = self.PSSim, out = [], side = (x) 
 		else if (k === 'upkeep' || k === 'turn') move = null; }
 	if (tie && first !== null) out.unshift({ kind: 'tie', side: first });
 	return out; };
-async function breakdown(key, record, o = {}) {
-	const my = ++BD.run, live = () => BD.run === my, Sim = self.PSSim, { fn, net, session, config } = state, t0 = now(), tag = `bd${++BD.seq}:`;
-	const out = (m) => post({ type: 'breakdown', key, ...m });
-	const BAND = Number.isFinite(o.band) ? o.band : 0.02, CAP = Number.isFinite(o.cap) ? o.cap : 32, LEAST = Number.isFinite(o.least) ? o.least : 8, FAR = 0.10, EDGE = 0.05, LUCKY = 0.10, T = { replay: 0, first: null, runs: 0, forks: 0, copies: 0, net: 0, inputs: 0, copy: 0, feed: 0, sim: 0, waited: 0, block: 0 };
+const bdSig = (o) => JSON.stringify([Number.isFinite(o.band) ? o.band : null, Number.isFinite(o.cap) ? o.cap : null, Number.isFinite(o.least) ? o.least : null, o.reads || null, o.simLabel || null]);
+// ONE BATTLE'S BREAKDOWN AS FAR AS IT HAS GOT: the battle again from its seeds and inputs (its state kept at every
+// round of choices), the two seats rebuilt from their own streams, and each choice's heavy part once worked out.
+// It takes the battle's inputs as they come, or all at once: the same inputs in the same order, so the same states.
+function bdOpen(seeds, format, log0, o = {}) {
+	const Sim = self.PSSim, { fn, net, session } = state, n = ++BD.seq, tag = `bd${n}:`, reads = o.reads || null;
+	const BAND = Number.isFinite(o.band) ? o.band : 0.02, CAP = Number.isFinite(o.cap) ? o.cap : 32, LEAST = Number.isFinite(o.least) ? o.least : 8;
+	const T = { replay: 0, runs: 0, forks: 0, copies: 0, net: 0, inputs: 0, copy: 0, feed: 0, sim: 0, waited: 0, block: 0, states: 0 };
+	const names = [1, 2].map((i) => JSON.parse(log0[i].slice(log0[i].indexOf('{'))).name), box = { p1: [], p2: [], updates: 0 };
+	const battle = new Sim.Battle({ formatid: format, seed: seeds.battle, send: null }); battle.send = bdWire(box);
+	battle.setPlayer('p1', { name: names[0], seed: seeds.p1 }); battle.sendUpdates(); battle.setPlayer('p2', { name: names[1], seed: seeds.p2 }); battle.sendUpdates();
+	const c = { tag, names, box, battle, groups: [], cur: null, forced: false, lines: [], heavy: new Map(), kept: new Map(), keeping: !!o.keep, took: 0, mark: 2166136261, skip: new Set(), T, seed: bdSeed(seeds), format, given: 0, miss: [], closed: 0, sig: bdSig(o), dead: false, onBlock: null };
+	const seat1 = tag + 'p1', seat2 = tag + 'p2', base = seed16(seeds.battle);
+	let mark = 0, rq = 0, read = 0, at1 = 0, at2 = null, seated = false, last = now();
+	// the number the page gave each of his requests (every request of his stream counts, a waiting one too)
+	const requests = () => { for (; read < box.p1.length; read++) if (box.p1[read].some((l) => l.startsWith('|request|'))) rq++; return rq; };
 	// the worker's other work is let in before every copy of a seat and after every sample: nothing here holds it for
-	// longer than one asking of the network (T.block: the longest it was held)
-	let last = now(); const breathe = async () => { if (now() - last > 12) { const a = now(); T.block = Math.max(T.block, a - last); await bdPause(); T.waited += now() - a; last = now(); } };
+	// longer than one asking of the network (T.block: the longest it was held). `mark`: work begins (again) now.
+	c.begin = () => { last = now(); };
+	c.breathe = async () => { if (now() - last > 12) { const a = now(); T.block = Math.max(T.block, a - last); if (c.onBlock) c.onBlock(last, a); await bdPause(); T.waited += now() - a; last = now(); } };
 	const ask = (seat) => serial(async () => {
 		const a = now(), kinds = net.inputs.map((i) => i.type), proxy = fn.bdDecide(seat, kinds), blobs = proxy.toJs(); proxy.destroy();
 		const feeds = {}; net.inputs.forEach((input, i) => { const raw = blobs[i].slice(); feeds[input.name] = new self.ort.Tensor(input.type, new ARRAY[input.type](raw.buffer, 0, raw.byteLength / ARRAY[input.type].BYTES_PER_ELEMENT), input.shape); });
 		const b = now(), res = await session.run(feeds); T.inputs += b - a; T.net += now() - b; T.runs += 1;
 		return { logits: Array.from(res[net.outputs.policy].data), value: Number(res[net.outputs.value].data[0]) };
 	});
+	// the battle's inputs from where this context has got to. -> false when stopped on the way
+	c.advance = async (log, live) => { const a0 = now();
+		while (c.lines.length < log.length) {
+			const line = log[c.lines.length], before = c.mark; c.mark = (c.mark + bdMark(bdMark(2166136261, String(c.closed)), line)) >>> 0; c.lines.push(line); // (a sum within a round: the two sides' inputs stand in either order, see BDV)
+			const m = /^>(p[12]) (.*)$/.exec(line);
+			if (!m) { const f = /^>forcelose (p[12])/.exec(line); if (f && !battle.ended) { battle.lose(f[1]); battle.sendUpdates(); c.forced = true; } continue; }
+			if (battle.ended) continue;
+			if (!c.cur) { c.cur = { inputs: [], n1: box.p1.length, n2: box.p2.length, state: JSON.stringify(battle.toJSON()), even: null, pre: before }; c.groups.push(c.cur); mark = box.updates; T.states += c.cur.state.length;
+				try { const a = battle.sides[0].active[0], b = battle.sides[1].active[0], pr = (mon) => mon.moveSlots.map((x) => battle.dex.moves.get(x.id).priority); if (a && b && !a.fainted && !b.fainted && a.getActionSpeed() === b.getActionSpeed()) c.cur.even = [pr(a), pr(b)]; } catch { c.cur.even = null; } }
+			const asked = requests(), ok = battle.choose(m[1], m[2]); battle.sendUpdates(); c.cur.inputs.push([m[1], m[2], !!ok]); if (ok && m[1] === 'p1') c.cur.rqid = asked;
+			if (box.updates > mark) { c.cur = null; c.closed++; }
+			await c.breathe(); if (!live()) { T.replay += now() - a0; return false; }
+		}
+		T.replay += now() - a0; return true; };
+	c.fits = (seeds2, format2, log, sig) => !c.dead && c.seed === bdSeed(seeds2) && c.format === format2 && c.sig === sig && c.lines.length <= log.length && c.lines.every((l, i) => l === log[i]);
+	c.mine = () => c.groups.filter((g) => g.inputs.some((x) => x[0] === 'p1' && x[2]));
+	// THE HEAVY PART of one choice: `his` option, and the network's pick where that differs, sampled on the same dice.
+	// j: the choice's number among his locked choices (the dice are the battle's seed, j and the sample's number).
+	// `gate`: looked at before every asking (the background's "is the worker idle?"). -> null when stopped on the way
+	c.work = async (j, g, d, his, lastOk, live, gate) => {
+		const matched = d.played === d.top, pick = d.options[d.top].choice;
+		if (!seated) { if (reads === null) fn.bdSeat(seat1, tag + 'a', 'p1', 5000 + n * 2); else fn.bdSeat(seat1, tag + 'a', 'p1', 5000 + n * 2, reads); seated = true; }
+		if (g.n1 > at1) { const a = now(); fn.bdFeed(seat1, JSON.stringify(box.p1.slice(at1, g.n1))); at1 = g.n1; T.feed += now() - a; }
+		const memo1 = new Map(), memo2 = new Map(), pause = async () => { await c.breathe(); return live() && (!gate || await gate()); };
+		const sample = async (option, dice) => {
+			const a = now(), b2 = { p1: [], p2: [], updates: 0 }, f = Sim.Battle.fromJSON(g.state); f.restart(bdWire(b2)); f.prng = new Sim.PRNG(dice.join(',')); T.forks += 1;
+			for (let i = 0; i < g.inputs.length; i++) { const ok = f.choose(g.inputs[i][0], i === lastOk ? option : g.inputs[i][1]); f.sendUpdates(); if (i === lastOk && !ok) { T.sim += now() - a; return { why: 'refused' }; } }
+			T.sim += now() - a;
+			for (let guard = 0; bdNeed(f) === 'p2'; guard++) {   // the other side's forced switch inside the turn
+				if (guard > 3) return { why: 'stuck' };
+				const k2 = bdPlain(b2.p2); let choice = memo2.get(k2);
+				if (choice === undefined) {
+					if (!(await pause())) return { why: 'stopped' };
+					const t = now();
+					if (at2 === null) { if (reads === null) fn.bdSeat(seat2, tag + 'b', 'p2', 5001 + n * 2); else fn.bdSeat(seat2, tag + 'b', 'p2', 5001 + n * 2, reads); at2 = 0; }
+					if (at2 < g.n2) { fn.bdFeed(seat2, JSON.stringify(box.p2.slice(at2, g.n2))); at2 = g.n2; }
+					const todo = fn.bdFork(seat2, tag + 'y', JSON.stringify(b2.p2)); T.copies += 1; T.copy += now() - t;
+					if (todo !== 'decide') { fn.bdDrop(tag + 'y'); return { why: 'stuck' }; }
+					const r = await ask(tag + 'y'); choice = fn.bdChosen(tag + 'y', r.logits); fn.bdDrop(tag + 'y'); memo2.set(k2, choice);
+				}
+				const t = now(), ok = f.choose('p2', choice); f.sendUpdates(); T.sim += now() - t; if (!ok) return { why: 'stuck' };
+			}
+			const need = bdNeed(f);
+			if (need === 'end') return { value: f.winner === names[0] ? 1 : f.winner === names[1] ? 0 : 0.5 };
+			if (need !== 'p1' && need !== 'both') return { why: 'stuck' };
+			const k1 = bdPlain(b2.p1); let value = memo1.get(k1);
+			if (value === undefined) {
+				if (!(await pause())) return { why: 'stopped' };
+				const t = now(), todo = fn.bdFork(seat1, tag + 'x', JSON.stringify(b2.p1)); T.copies += 1; T.copy += now() - t;
+				if (todo !== 'decide') { fn.bdDrop(tag + 'x'); return { why: 'stuck' }; }
+				const r = await ask(tag + 'x'); fn.bdDrop(tag + 'x'); value = (r.value + 1) / 2; memo1.set(k1, value);
+			}
+			return { value };
+		};
+		const A = [], B = []; let why = null;
+		const flat = (x) => Math.max(...x) - Math.min(...x) < 1e-9, band = (x) => 1.96 * bdSd(x) / Math.sqrt(x.length);
+		while (A.length < CAP && !why) {
+			for (let s = A.length, to = s + 4; s < to && !why; s++) {
+				const dice = [0, 1, 2, 3].map((q) => (base + j * 104729 + s * 1299709 + q * 15485863 + 11) % 65536);
+				const a = await sample(his, dice); if (!live() || a.why === 'stopped') return null;
+				if (a.why) { why = a.why; break; }
+				if (!matched) { const b = await sample(pick, dice); if (!live() || b.why === 'stopped') return null; if (b.why) { why = 'pick-' + b.why; break; } B.push(b.value); }
+				A.push(a.value); if (!(await pause())) return null;
+			}
+			if (why) break;
+			if (A.length < LEAST) continue;   // (four alike can hide a one-in-three event; a turn seen before costs no asking, so more are nearly free)
+			const D = matched ? null : A.map((x, i) => x - B[i]);
+			if (flat(A) && (matched || flat(B))) break;
+			if (band(A) <= BAND && (matched || band(D) <= BAND)) break;
+		}
+		return { j, his, pick, matched, A, B, why };
+	};
+	// what the device kept of this battle's heavy parts: taken back one at a time, each only where it was worked out
+	// from exactly what stands here; and each new one given to the page to keep
+	c.preload = (list) => { for (const [rqid, h] of list || []) { c.kept.set(rqid, h); c.given++; } };
+	c.take = (rqid, j, g, his, pick, matched) => { const k = c.kept.get(rqid); if (!k) return null; c.kept.delete(rqid);
+		const nums = (x) => Array.isArray(x) && x.length <= CAP && x.every((v) => typeof v === 'number' && Number.isFinite(v));
+		{ const now = { j, his, pick, matched, pre: g.pre, inputs: bdRound(g.inputs) }, bad = Object.keys(now).find((f) => k[f] !== now[f]); if (bad && c.miss.length < 4) c.miss.push([rqid, bad, String(k[bad]).slice(0, 160), String(now[bad]).slice(0, 160)]); } // (development: why a kept part was not taken)
+		if (k.j !== j || k.his !== his || k.pick !== pick || k.matched !== matched || k.pre !== g.pre || k.inputs !== bdRound(g.inputs) || !nums(k.A) || !nums(k.B) || !(k.why === null || typeof k.why === 'string') || (!k.why && (k.A.length < 1 || (!matched && k.B.length !== k.A.length)))) return null;
+		c.took++; return { j, his, pick, matched, A: k.A, B: k.B, why: k.why }; };
+	c.keep = (rqid, g, h) => { if (c.keeping) post({ type: 'breakdown-kept', bd: BDV, seed: c.seed, sig: c.sig, one: [rqid, { ...h, pre: g.pre, inputs: bdRound(g.inputs) }] }); };
+	c.drop = () => { c.dead = true; try { fn.bdClear(tag); } catch {} };
+	return c;
+}
+// THE HEAVY PARTS OF THE BATTLE BEING PLAYED, in the background (start()'s `early`; see the head of this section):
+// called at each lock and after each message of the visitor's stream; one choice at a time, oldest first. It gives
+// way for good when the battle's own breakdown is asked for (breakdown() takes over what is left).
+function bdEarly(b) {
+	if (!b.early || !b.seat || b.seat.broken || b.replay || b.input.length < 3) return;
+	let x = BD.ctx;
+	if (x && x.id !== b.id) { bdDrop(); x = null; }
+	if (!x) {
+		try { x = BD.ctx = { id: b.id, over: false, pumping: null, c: bdOpen(b.seeds, b.format, b.input, b.early) }; x.c.preload(bdKept(b.kept, x.c.seed, x.c.sig)); } catch { b.early = null; return; }
+		x.c.onBlock = (from, to) => { BD.early.block = Math.max(BD.early.block, to - from); BD.early.usual = Math.max(to - from, BD.early.usual * 0.9); BD.blocks.push([bdAbs(from), bdAbs(to)]); if (BD.blocks.length > 400) BD.blocks.splice(0, 200); };
+	}
+	if (x.over || x.pumping) return;
+	const c = x.c, live = () => !c.dead && !(b.closed && !b.over);
+	// (paced, above: the press to expect in this turn, and whether it is too late in the turn to begin an asking)
+	const HURRY = 700, PACED = b.early.pace === 'paced', margin = () => Math.max(150, BD.early.usual) * 1.1 + 50;
+	const expect = () => { const o = b.obs; if (o.length < 2) return Infinity;
+		if (o.length >= 4) { const w = o.slice(-12), mean = (f) => w.reduce((a, x) => a + f(x), 0) / w.length, mx = mean((x) => x.n), my = mean((x) => x.gap), sxx = mean((x) => (x.n - mx) ** 2), c = sxx > 0 ? Math.max(0, mean((x) => (x.n - mx) * (x.gap - my)) / sxx) : 0, t = my - c * mx, miss = Math.sqrt(mean((x) => (x.gap - t - c * x.n) ** 2)); return t + c * b.shown - 2 * miss; }
+		return Math.min(...o.map((x) => x.gap)); };
+	const late = () => { if (!PACED || b.over) return false; const last = b.obs[b.obs.length - 1]; if (last && last.gap < HURRY) return true; return b.open !== null && now() - b.openAt > expect() - margin(); };
+	const idle = async () => { let waited = false;
+		while (live() && !x.over && (BD.hidden || (!b.over && (b.busy > 0 || b.seat.pend > 0 || now() - b.touched < 60)) || late())) { waited = true; await new Promise((resolve) => setTimeout(resolve, 25)); }
+		if (waited) c.begin(); return live(); };
+	x.pumping = (async () => {
+		try {
+			while (await idle() && !x.over) {
+				c.begin(); if (!(await c.advance(b.input, live))) break;
+				const todo = b.seat.log.filter((t) => t && t.kind === 'seat' && t.data && !c.heavy.has(t.data.rqid) && !c.skip.has(t.data.rqid)).sort((a, q) => a.data.rqid - q.data.rqid)[0];
+				if (!todo) break;
+				const d = todo.data, mine = c.mine(), j = mine.findIndex((g) => g.rqid === d.rqid), g = mine[j];
+				if (j < 0 || g === c.cur) break;   // (its turn has not resolved here yet: the next lock comes back to it)
+				const lastOk = g.inputs.reduce((a, q, i) => (q[0] === 'p1' && q[2] ? i : a), -1), his = g.inputs[lastOk][1];
+				if (d.played === null || d.played === undefined || !d.options[d.played] || d.options[d.played].choice !== his) { c.skip.add(d.rqid); continue; }
+				const was = c.take(d.rqid, j, g, his, d.options[d.top].choice, d.played === d.top), h = was || await c.work(j, g, d, his, lastOk, live, idle); if (!h) break;
+				c.heavy.set(d.rqid, h); if (!was) { c.keep(d.rqid, g, h); BD.early.choices++; }
+			}
+		} catch { /* what is left is the end's to work out, and to say where it could not */ } finally { x.pumping = null; }
+	})();
+}
+async function breakdown(key, record, o = {}) {
+	const my = ++BD.run, live = () => BD.run === my, t0 = now(), FAR = 0.10, EDGE = 0.05, LUCKY = 0.10;
+	const out = (m) => post({ type: 'breakdown', key, ...m });
+	let c = null, own = false;
 	try {
 		if (state.battles.size && [...state.battles.values()].some((b) => !b.over && !b.closed)) return out({ stopped: 'battle' });
 		if (!record || !record.seed || !Array.isArray(record.inputLog) || record.inputLog.length < 4) return out({ failed: 'record' });
 		if (o.simLabel && o.simLabel !== state.simLabel) return out({ failed: 'version' });
+		// ---- this battle's context: the one its background work left, where there is one; else a new one
+		const log = record.inputLog, format = record.format || state.config.format || 'gen3randombattle', kept = BD.ctx;
+		if (kept && kept.c.fits(record.seed, format, log, bdSig(o))) { kept.over = true; if (kept.pumping) await kept.pumping; if (!live()) return out({ stopped: BD.why }); c = kept.c; }
+		else { bdDrop(); c = bdOpen(record.seed, format, log, o); own = true; c.preload(bdKept(o.kept, c.seed, c.sig)); } // (another battle's background work, or one made otherwise, is of no use here)
+		const T = c.T, had = c.heavy.size; let first = null, there = 0;
 		// ---- the battle again, from its seeds and inputs, its state kept at every round of choices
-		const log = record.inputLog, names = [1, 2].map((i) => JSON.parse(log[i].slice(log[i].indexOf('{'))).name), box = { p1: [], p2: [], updates: 0 };
-		const battle = new Sim.Battle({ formatid: record.format || config.format || 'gen3randombattle', seed: record.seed.battle, send: null }); battle.send = bdWire(box);
-		battle.setPlayer('p1', { name: names[0], seed: record.seed.p1 }); battle.sendUpdates(); battle.setPlayer('p2', { name: names[1], seed: record.seed.p2 }); battle.sendUpdates();
-		const groups = []; let cur = null, mark = 0, forced = false;
-		// the number the page gave each of his requests (every request of his stream counts, a waiting one too)
-		let rq = 0, read = 0; const requests = () => { for (; read < box.p1.length; read++) if (box.p1[read].some((l) => l.startsWith('|request|'))) rq++; return rq; };
-		for (const line of log) {
-			const m = /^>(p[12]) (.*)$/.exec(line);
-			if (!m) { const f = /^>forcelose (p[12])/.exec(line); if (f && !battle.ended) { battle.lose(f[1]); battle.sendUpdates(); forced = true; } continue; }
-			if (battle.ended) break;
-			if (!cur) { cur = { inputs: [], n1: box.p1.length, n2: box.p2.length, state: JSON.stringify(battle.toJSON()), even: null }; groups.push(cur); mark = box.updates;
-				try { const a = battle.sides[0].active[0], b = battle.sides[1].active[0], pr = (mon) => mon.moveSlots.map((x) => battle.dex.moves.get(x.id).priority); if (a && b && !a.fainted && !b.fainted && a.getActionSpeed() === b.getActionSpeed()) cur.even = [pr(a), pr(b)]; } catch { cur.even = null; } }
-			const asked = requests(), ok = battle.choose(m[1], m[2]); battle.sendUpdates(); cur.inputs.push([m[1], m[2], !!ok]); if (ok && m[1] === 'p1') cur.rqid = asked;
-			if (box.updates > mark) cur = null;
-			await breathe(); if (!live()) return out({ stopped: BD.why });
-		}
-		groups.forEach((g, i) => { g.to1 = i + 1 < groups.length ? groups[i + 1].n1 : box.p1.length; });
-		const mine = groups.filter((g) => g.inputs.some((x) => x[0] === 'p1' && x[2]));
+		c.begin(); if (!(await c.advance(log, live))) return out({ stopped: BD.why });
+		const { box, battle, names, forced } = c, mine = c.mine();
 		const seats = (record.thinking || []).filter((t) => t && t.kind === 'seat' && t.data).sort((a, b) => a.data.rqid - b.data.rqid);
 		// each thing the seat said is paired with the choice it was said of, by the request's number. A choice the record
 		// holds nothing for (a battle brought back after a reload can lack the one that was being thought about) has no
 		// entry; a thing said of no choice the inputs account for is not a record to work through.
 		const place = new Map(mine.map((g, i) => [g.rqid, i])), said = new Map(seats.map((t) => [t.data.rqid, t]));
 		if (!seats.length || seats.some((t) => !place.has(t.data.rqid))) return out({ failed: 'pairing', seats: seats.length, choices: mine.length });
-		T.replay = now() - t0; T.states = groups.reduce((a, g) => a + g.state.length, 0);
 		const won = battle.ended ? (battle.winner === names[0] ? 1 : battle.winner === names[1] ? 0 : 0.5) : null;
-		// ---- the two seats, rebuilt from their own streams as the battle went, a step at a time
-		const reads = o.reads || null, seat1 = tag + 'p1', seat2 = tag + 'p2'; let at1 = 0, at2 = null;
-		if (reads === null) fn.bdSeat(seat1, tag + 'a', 'p1', 5000 + BD.seq * 2); else fn.bdSeat(seat1, tag + 'a', 'p1', 5000 + BD.seq * 2, reads);
-		const base = seed16(record.seed.battle);
 		const from = Number.isInteger(o.from) && o.from > 0 ? o.from : 0; let k = from, worked = 0;
 		for (let at = from; at < seats.length; at++) {
 			const j = place.get(seats[at].data.rqid), g = mine[j], d = seats[at].data, lastOk = g.inputs.reduce((a, x, i) => (x[0] === 'p1' && x[2] ? i : a), -1), his = g.inputs[lastOk][1];
 			const entry = { rqid: d.rqid, turn: seats[at].turn, decision: seats[at].decision, forced: !!d.forced, state: 'done', before: d.chance };
-			const done = () => { worked++; if (T.first === null) T.first = now() - t0; out({ entry, k: ++k, n: seats.length }); };
+			const done = () => { worked++; if (first === null) first = now() - t0; out({ entry, k: ++k, n: seats.length }); };
 			if (d.played === null || d.played === undefined || !d.options[d.played] || d.options[d.played].choice !== his) { entry.state = 'could-not'; entry.why = 'record'; entry.grade = null; done(); continue; }
 			const name = (x) => ({ kind: x.kind, name: x.name }), matched = d.played === d.top;
 			Object.assign(entry, { his: name(d.options[d.played]), pick: name(d.options[d.top]), matched });
-			{ const a = now(); fn.bdFeed(seat1, JSON.stringify(box.p1.slice(at1, g.n1))); at1 = g.n1; T.feed += now() - a; }
-			const memo1 = new Map(), memo2 = new Map();
-			const sample = async (option, dice) => {
-				const a = now(), b2 = { p1: [], p2: [], updates: 0 }, f = Sim.Battle.fromJSON(g.state); f.restart(bdWire(b2)); f.prng = new Sim.PRNG(dice.join(',')); T.forks += 1;
-				for (let i = 0; i < g.inputs.length; i++) { const ok = f.choose(g.inputs[i][0], i === lastOk ? option : g.inputs[i][1]); f.sendUpdates(); if (i === lastOk && !ok) { T.sim += now() - a; return { why: 'refused' }; } }
-				T.sim += now() - a;
-				for (let guard = 0; bdNeed(f) === 'p2'; guard++) {   // the other side's forced switch inside the turn
-					if (guard > 3) return { why: 'stuck' };
-					const k2 = bdPlain(b2.p2); let choice = memo2.get(k2);
-					if (choice === undefined) {
-						await breathe(); if (!live()) return { why: 'stopped' };
-						const c = now();
-						if (at2 === null) { if (reads === null) fn.bdSeat(seat2, tag + 'b', 'p2', 5001 + BD.seq * 2); else fn.bdSeat(seat2, tag + 'b', 'p2', 5001 + BD.seq * 2, reads); at2 = 0; }
-						if (at2 < g.n2) { fn.bdFeed(seat2, JSON.stringify(box.p2.slice(at2, g.n2))); at2 = g.n2; }
-						const todo = fn.bdFork(seat2, tag + 'y', JSON.stringify(b2.p2)); T.copies += 1; T.copy += now() - c;
-						if (todo !== 'decide') { fn.bdDrop(tag + 'y'); return { why: 'stuck' }; }
-						const r = await ask(tag + 'y'); choice = fn.bdChosen(tag + 'y', r.logits); fn.bdDrop(tag + 'y'); memo2.set(k2, choice);
-					}
-					const c = now(), ok = f.choose('p2', choice); f.sendUpdates(); T.sim += now() - c; if (!ok) return { why: 'stuck' };
-				}
-				const need = bdNeed(f);
-				if (need === 'end') return { value: f.winner === names[0] ? 1 : f.winner === names[1] ? 0 : 0.5 };
-				if (need !== 'p1' && need !== 'both') return { why: 'stuck' };
-				const k1 = bdPlain(b2.p1); let value = memo1.get(k1);
-				if (value === undefined) {
-					await breathe(); if (!live()) return { why: 'stopped' };
-					const c = now(), todo = fn.bdFork(seat1, tag + 'x', JSON.stringify(b2.p1)); T.copies += 1; T.copy += now() - c;
-					if (todo !== 'decide') { fn.bdDrop(tag + 'x'); return { why: 'stuck' }; }
-					const r = await ask(tag + 'x'); fn.bdDrop(tag + 'x'); value = (r.value + 1) / 2; memo1.set(k1, value);
-				}
-				return { value };
-			};
-			const A = [], B = []; let why = null;
-			const flat = (x) => Math.max(...x) - Math.min(...x) < 1e-9, band = (x) => 1.96 * bdSd(x) / Math.sqrt(x.length);
-			while (A.length < CAP && !why) {
-				for (let s = A.length, to = s + 4; s < to && !why; s++) {
-					const dice = [0, 1, 2, 3].map((q) => (base + j * 104729 + s * 1299709 + q * 15485863 + 11) % 65536);
-					const a = await sample(his, dice); if (!live()) return out({ stopped: BD.why });
-					if (a.why) { why = a.why; break; }
-					if (!matched) { const b = await sample(d.options[d.top].choice, dice); if (!live()) return out({ stopped: BD.why }); if (b.why) { why = 'pick-' + b.why; break; } B.push(b.value); }
-					A.push(a.value); await breathe(); if (!live()) return out({ stopped: BD.why });
-				}
-				if (why) break;
-				if (A.length < LEAST) continue;   // (four alike can hide a one-in-three event; a turn seen before costs no asking, so more are nearly free)
-				const D = matched ? null : A.map((x, i) => x - B[i]);
-				if (flat(A) && (matched || flat(B))) break;
-				if (band(A) <= BAND && (matched || band(D) <= BAND)) break;
-			}
+			// the heavy part: what the background left for exactly this choice, or worked out now
+			let h = c.heavy.get(d.rqid);
+			if (h && h.j === j && h.his === his && h.pick === d.options[d.top].choice) there++;
+			else if ((h = c.take(d.rqid, j, g, his, d.options[d.top].choice, matched))) { c.heavy.set(d.rqid, h); there++; }
+			else { h = await c.work(j, g, d, his, lastOk, live, null); if (!h) return out({ stopped: BD.why }); c.heavy.set(d.rqid, h); c.keep(d.rqid, g, h); }
+			const { A, B, why } = h;
 			if (why) { entry.state = 'could-not'; entry.why = why; entry.grade = matched ? 'matched' : null; done(); continue; }
 			const D = matched ? null : A.map((x, i) => x - B[i]), r4 = (x) => Math.round(x * 1e4) / 1e4, bandOf = (x) => r4(1.96 * bdSd(x) / Math.sqrt(x.length));
-						entry.expected = { his: r4(bdMean(A)), ...(matched ? {} : { pick: r4(bdMean(B)) }) }; entry.band = { his: bandOf(A), ...(matched ? {} : { pick: bandOf(B) }) };
+			entry.expected = { his: r4(bdMean(A)), ...(matched ? {} : { pick: r4(bdMean(B)) }) }; entry.band = { his: bandOf(A), ...(matched ? {} : { pick: bandOf(B) }) };
 			entry.worth = matched ? 0 : r4(bdMean(D)); entry.within = matched ? 0 : bandOf(D);
 			const later = j + 1 < mine.length ? said.get(mine[j + 1].rqid) : null, next = j + 1 < mine.length ? (later ? later.data.chance : null) : (forced ? null : won);
 			entry.after = next === undefined ? null : next; entry.luck = entry.after === null ? null : r4(entry.after - bdMean(A)); entry.lucky = entry.luck !== null && Math.abs(entry.luck) >= LUCKY;
@@ -634,19 +765,25 @@ async function breakdown(key, record, o = {}) {
 			entry.samples = A.length;
 			done();
 		}
-		out({ done: true, worked, timings: { ms: Math.round(now() - t0), replay: Math.round(T.replay), first: Math.round(T.first || 0), runs: T.runs, forks: T.forks, copies: T.copies, net: Math.round(T.net), inputs: Math.round(T.inputs), copy: Math.round(T.copy), feed: Math.round(T.feed), sim: Math.round(T.sim), waited: Math.round(T.waited), block: Math.round(T.block), statesBytes: T.states } });
+		// (timings: this context's whole work, the background's with it; `there`: choices whose heavy part was there when asked for)
+		BD.game.there = there; BD.game.choices = c.heavy.size; // (of the game just played: see PACED)
+		out({ done: true, worked, timings: { ms: Math.round(now() - t0), replay: Math.round(T.replay), first: Math.round(first || 0), runs: T.runs, forks: T.forks, copies: T.copies, net: Math.round(T.net), inputs: Math.round(T.inputs), copy: Math.round(T.copy), feed: Math.round(T.feed), sim: Math.round(T.sim), waited: Math.round(T.waited), block: Math.round(T.block), statesBytes: T.states, there, had, took: c.took } });
 	} catch (error) { out({ failed: 'error', message: String(error && error.message || error).split('\n').slice(-2).join(' ').slice(0, 300) }); }
-	finally { try { fn.bdClear(tag); } catch {} }
+	finally { if (own && c) c.drop(); }
 }
 const seed16 = (seed) => (Number(seed[0]) * 7919 + Number(seed[1]) * 31 + Number(seed[2]) * 7 + Number(seed[3])) % 65536;
 
 self.onmessage = (message) => {
 	const m = message.data;
+	// a press: how long it waited to be read here, and whether an asking of the background's was under way when it was made
+	if (m.type === 'choose' && Number.isFinite(m.at)) { { const b = state.battles.get(m.id), asking = BD.blocks.some(([from, to]) => m.at >= from && m.at < to); BD.game.presses++; if (asking) BD.game.met++; BD.presses.push({ wait: Math.round((bdAbs(now()) - m.at) * 10) / 10, asking, after: b && b.openAt ? Math.round(m.at - bdAbs(b.openAt)) : null }); } if (BD.presses.length > 2000) BD.presses.splice(0, 1000); }
 	queue = queue.then(async () => {
 		if (m.type === 'init') await init(m.config);
-		else if (m.type === 'start') { bdStop('battle'); start(m.id, m.name, m.seeds, m.resume || null, m.seat || null, { version: m.version || null, sim: m.sim || null, simLabel: m.simLabel || null }); }
+		else if (m.type === 'start') { bdStop('battle'); bdDrop(); BD.hidden = !!m.hidden; BD.game = { presses: 0, met: 0, there: null, choices: null }; // (of the battle now begun or brought back: the presses since this page was loaded)
+			 start(m.id, m.name, m.seeds, m.resume || null, m.seat || null, { version: m.version || null, sim: m.sim || null, simLabel: m.simLabel || null, early: m.early || null, kept: m.kept || null }); }
 		else if (m.type === 'breakdown') breakdown(m.key, m.record, m.options || {});
 		else if (m.type === 'breakdown-stop') bdStop(m.why);
+		else if (m.type === 'breakdown-hidden') BD.hidden = !!m.hidden;
 		else if (m.type === 'choose') choose(m.id, m.choice, m.rqid);
 		else if (m.type === 'forfeit') forfeit(m.id);
 		else if (m.type === 'close') close(m.id);

@@ -494,6 +494,45 @@ them), `browser_bot.py`, and `net.json` (the graph's inputs and outputs).
   breakdown is worked out in the same worker after the end, one asking of the network at a time, letting the
   worker's other work in before each; `options.breakdown` (`{ band, cap, least }`) is for tests. It adds about
   10 MB to the worker's memory, once.
+- `shows.breakdownEarly` is `false` unless the options say `shows: { breakdownEarly: true }` (or `'paced'`, below)
+  and the breakdown is on. With it the worker works out each locked choice's samples in the background DURING the battle, oldest first,
+  and the breakdown asked for at the end finds them there. Nothing is shown sooner, and `engine.breakdown` and its
+  stream do not change: entries already worked out simply arrive together. It is the same code on the same dice,
+  so the figures are those of a breakdown worked out after the end. A choice's samples need only its own turn, so
+  they can begin when the choice is locked; its "after", luck and marks need the next locked choice or the end, and
+  are filled in then, as before. The background asks the network only while the worker is idle (the bot's decision
+  and the seat's advice for the open request both done), and looks again before every asking. An asking under way
+  is not interrupted: a press that lands during one waits for that one asking, and is then taken at once. A player
+  who presses faster than it works leaves it behind; what is not done at the end is worked out then. While the page
+  is hidden it waits. What it has worked out is kept in the worker's memory only, with the battle it belongs to:
+  nothing is written to the device and nothing is sent. So a reload loses it: after a reload in mid-battle the
+  choices so far are worked out again in the background, and after a reload at the end the whole breakdown is.
+  `'paced'` is the same, kept out of the way of a press it can expect, by two rules. (1) A player who presses at
+  once is left alone: while his last press came within 0.7 s of its request, the background begins no asking (it
+  could finish nothing in that time and would only be in the way of each press). (2) His rhythm: how long he takes
+  from a request to his press depends mostly on how much the screen had to show first, which the worker knows as the
+  number of lines the turn produced. A line is fitted through his last twelve presses, and in each turn the
+  background begins no asking later than the fitted gap, less twice the line's usual miss, an asking's length and a
+  margin. With two or three presses to go on it takes the soonest of them; with fewer it works freely. Choices it
+  did not reach are worked out at the end, as with the option off. An asking under way is still never interrupted:
+  a press that lands during one waits about a tenth of a second.
+  `engine.stats()` says of the game just played (`breakdown.game`): `presses` and how many of them `met` an asking
+  of the background's, and at the end how many `choices` had their samples `there` already. They count from when
+  the page was last loaded. A page may show them to a tester; they are no part of a game's record. (A page that
+  measures may file them with its own readings; this repository's page files no readings at all.)
+- `shows.breakdownKeep` is `false` unless the options say `shows: { breakdownKeep: true }` and the breakdown is on.
+  With it the breakdown's results are KEPT ON THE DEVICE FOR THE MOST RECENT GAME, so that a reload does not lose
+  them: one note in local storage (`keepBreakdown`, `'pz-browser-breakdown'` unless given). During a battle it holds
+  each choice's samples as they are worked out; once a breakdown is whole it holds the entries. After a reload at
+  the end `engine.breakdown` gives the kept entries at once, with nothing worked out and nothing waited for; after
+  a reload in mid-battle the worker takes back the samples it had and works out only what is missing. The note is
+  held to the game it was made for: the battle's seeds, the options asked (the tables and the simulator's version
+  among them), the model's checksum, the breakdown's own version (`BDV`, raised whenever its rule or dice change),
+  each choice's samples to every input before its round and the round's own inputs, and the whole breakdown to all
+  the battle's inputs. What does not match is dropped and worked out afresh, never shown. It is replaced when the
+  next battle starts, dropped after seven days, and removed by `engine.forgetBreakdown()` (a page calls it when the
+  visitor leaves the battle screen, and with its "forget"). A store that is full or refused keeps nothing and says
+  nothing. The note is sent nowhere and is no part of a game's record.
 - The bot decides while the visitor is still choosing: its estimate arrives as a `thinking` event soon after each
   request, and a turn plays out as soon as the visitor's choice is in.
 - `end.record` holds the seeds and every input (`inputLog`, as the simulator's own stream takes them), the model's

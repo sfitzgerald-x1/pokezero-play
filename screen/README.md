@@ -362,6 +362,22 @@ Two options of `mountStage`, both off unless given, each needing something of th
   there is no link at all. A phone arranges its own: this rule does not show it there. With the focus on it Enter
   opens it (elsewhere on the first screen Enter plays, unless a control has the focus). The development page:
   `?credits=ADDRESS`; the proof's "credits" scenario holds it, its contrast over every place and hour included.
+- **The way home, and About.** Two more addresses a page may give, each read as the credits' is.
+  - `home`: the page's own home, as an address or `{ href, label, row }`. The bar's wordmark is then a link to it,
+    followed in the same tab from the first screen, a battle and the end (a page that brings a battle back on
+    return loses nothing by it). A quiet mark that points back stands before the wordmark in the bar's margin, so
+    that it is seen to be a way back before a pointer finds it; under the pointer or with the focus the two take
+    the accent. The words keep their place, and the press area is the bar's height over nothing else. `label` is
+    the link's tooltip and accessible name; `row` is the words of the same link as a row of a menu, for a screen
+    that puts the wordmark away (a phone: the element `.homerow`, which a desk never shows). Each is "Home" where
+    the page gives none: the screen holds no site's words.
+  - `about`: a page about the game, opened in a new tab. "About PokeZero" stands on one line with Credits in the
+    first screen's corner, on one back with a point between them; where that line would meet Play's column or a
+    name under one of the six (a narrow scene beside an open panel), About stands above Credits instead, by
+    measure (`fitAbout()`). First screen only, as Credits is.
+  With neither address, or with one that is not http or https, the wordmark is plain words and there is no About.
+  The development page: `?home=ADDRESS` (`&homeLabel=WORDS`, `&homeRow=WORDS`), `?about=ADDRESS`; the proof's
+  "home and about" scenario holds both, and the model test every shape of `home`.
 - On an engine whose `describe().leave` is true, the Forfeit control reads "Leave" until a choice of his has
   been taken, and the engine's `left` event brings the first screen back. Taken means: a choice he sent in this
   battle that was not refused; or, in a battle brought back, the engine's `battle.chosen`, or a turn past the
@@ -660,7 +676,9 @@ On the end screen it takes the place of the four turning points and of "You play
   critical hit", "It missed", "It flinched"; a knockout is what came of the dice and a damage roll has no name, so
   those are a figure alone). A chance to win is a large figure with a bar. The lists under it are how often the
   network plays each option, so they are headed "In your place it plays" and "On its side it plays" and their
-  figures are small. A Pokemon he had to send in after the turn's move is a choice too: its figures stand in one
+  figures are small. A heading keeps to one line: where its words and the key "▸ played" do not fit their column
+  together (three columns beside an open panel, in a wider face), the headings give up "it plays" (`fitHeads()`,
+  by measure); the proof's "end headings" scenario holds it with the letters set further apart than any face here. A Pokemon he had to send in after the turn's move is a choice too: its figures stand in one
   line with its options.
 - **While it is worked out** which choices matched is already known (the count and the rings are there at once); the
   other marks arrive choice by choice, a line under the chart says how far it is, and a turn not yet in says "working

@@ -17,7 +17,8 @@
        ?fixture=ID   start with that battle (engine/fixtures/index.json, or sim-win, sim-weather, sim-mirror)
        ?breakdown=1  the recording's play breakdown is offered after the battle (off without it, as an engine that has
                      none); ?breakdownPace=MS between two of its entries (default 400; 0: at once);
-                     ?breakdownSays=failed|broke|stopped|could-not  a MADE-UP fault in it (see below)
+                     ?breakdownSays=failed|broke|stopped|could-not  a MADE-UP fault in it (see below);
+                     ?breakdownSays=luck-two|luck-long  every lucky turn names TWO causes, MADE UP (see below)
        ?lenient=1    a choice other than the recorded one is played as the recorded one, not refused
        ?kind=browser|server   what the engine says it is (describe().kind): the screen says where the bot runs from it
        ?taken=NAME   deal() refuses that name (any case), as an engine does for a name in use: code 'name'
@@ -197,6 +198,8 @@ const spritesGiven = q.get('fx') === 'none' && sprites ? (name, back, kind) => (
 // The recording's play breakdown is the replay engine's own (engine.breakdown). ?breakdownSays= makes a fault in it,
 // MADE UP: failed (nothing can be worked out), broke (an error two fifths of the way), stopped (stopped there, as when
 // a model is fetched), could-not (two of the choices that differ from the pick could not be worked out).
+// luck-two and luck-long change no figure: every lucky turn's causes become "Your critical hit, it missed", or the
+// longest two the screen has words for ("You moved first on a tie, it put you to sleep").
 window.breakdownLog = { asked: 0, stopped: 0 }; // for the proof: how often the screen asked for one, and stopped one
 if (inner.breakdown) engine.breakdown = (record) => { const says = q.get('breakdownSays'), run0 = inner.breakdown(record), run = { events: run0.events, stop: () => { window.breakdownLog.stopped++; run0.stop(); } }; window.breakdownLog.asked++; if (!says) return run;
 	const events = (async function* () { if (says === 'failed') { run0.stop(); yield { type: 'failed', code: 'record' }; return; } let k = 0, n = 0, lost = new Set();
@@ -204,10 +207,11 @@ if (inner.breakdown) engine.breakdown = (record) => { const says = q.get('breakd
 			if (e.type === 'choices') { n = e.n; lost = new Set(e.choices.filter((c) => !c.matched).slice(1, 3).map((c) => c.rqid)); }
 			if (e.type === 'entry') { k++; if ((says === 'broke' || says === 'stopped') && k > Math.floor(n * 0.4)) { run0.stop(); yield says === 'broke' ? { type: 'failed', code: 'error' } : { type: 'stopped', why: 'model' }; return; }
 				if (says === 'could-not' && lost.has(e.entry.rqid)) { const { rqid, turn, decision, forced, his, pick, matched, before } = e.entry; yield { ...e, entry: { rqid, turn, decision, forced, his, pick, matched, before, state: 'could-not', why: 'stuck', grade: matched ? 'matched' : null } }; continue; } }
+			if ((says === 'luck-two' || says === 'luck-long') && e.type === 'entry' && e.entry.lucky === true) { yield { ...e, entry: { ...e.entry, marks: says === 'luck-two' ? [{ kind: 'crit', side: 'you' }, { kind: 'miss', side: 'them' }] : [{ kind: 'tie', side: 'you' }, { kind: 'effect', what: 'slp', side: 'them' }] } }; continue; }
 			yield e; } })();
 	return { events, stop: run.stop }; };
 { const c = q.get('chance'), d0 = engine.describe; if (['after', 'never'].includes(c)) engine.describe = async () => { const d = await d0(); return { ...d, shows: { ...d.shows, chance: c } }; }; }
-const stage = mountStage(document.getElementById('stage'), { engine, name: 'Trainer 9150', sprites: spritesGiven, music: musicOpt, musicBy: q.get('musicBy') || undefined, credits: q.get('credits') || undefined, onControls(e) { const b = document.querySelector('.tray [data-move], .tray [data-switch]'); (window.controlsSeen = window.controlsSeen || []).push({ ...e, t: performance.now(), y: b ? Math.round(b.getBoundingClientRect().top) : null }); }, /* y: where the first control stood when it was told */ stats: q.get('stats') || undefined, scene: q.get('place') || q.get('hour') ? { place: q.get('place') || 'meadow', hour: q.get('hour') || 'day' } : undefined, terrain: q.get('terrain') === 'off' ? false : undefined, foe: q.get('foe') || undefined, games: q.get('games') === 'checked' ? { checked: true } : undefined, first: q.get('first') === '1', board: ['1', '2', '3'].includes(q.get('board')), offerAfter: q.get('offer') === 'now' ? 0 : undefined, onName() {}, onLeaderboard() { window.leaderboardPressed = (window.leaderboardPressed || 0) + 1; } });
+const stage = mountStage(document.getElementById('stage'), { engine, name: 'Trainer 9150', sprites: spritesGiven, music: musicOpt, musicBy: q.get('musicBy') || undefined, credits: q.get('credits') || undefined, about: q.get('about') || undefined, home: q.get('home') ? (q.get('homeLabel') || q.get('homeRow') ? { href: q.get('home'), label: q.get('homeLabel') || undefined, row: q.get('homeRow') || undefined } : q.get('home')) : undefined, onControls(e) { const b = document.querySelector('.tray [data-move], .tray [data-switch]'); (window.controlsSeen = window.controlsSeen || []).push({ ...e, t: performance.now(), y: b ? Math.round(b.getBoundingClientRect().top) : null }); }, /* y: where the first control stood when it was told */ stats: q.get('stats') || undefined, scene: q.get('place') || q.get('hour') ? { place: q.get('place') || 'meadow', hour: q.get('hour') || 'day' } : undefined, terrain: q.get('terrain') === 'off' ? false : undefined, foe: q.get('foe') || undefined, games: q.get('games') === 'checked' ? { checked: true } : undefined, first: q.get('first') === '1', board: ['1', '2', '3'].includes(q.get('board')), offerAfter: q.get('offer') === 'now' ? 0 : undefined, onName() {}, onLeaderboard() { window.leaderboardPressed = (window.leaderboardPressed || 0) + 1; } });
 window.stage = stage; window.recorded = () => (current ? current.recorded() : null);
 window.cut = () => { if (current && current.cut) current.cut(); }; // the connection goes, as a server's can: the screen then says so and offers to go back in
 document.addEventListener('keydown', (ev) => {

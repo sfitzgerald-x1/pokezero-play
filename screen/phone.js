@@ -240,6 +240,12 @@ function phoneWatch(pz) {
 		const two = () => !!seat && seat.getAttribute('data-fit') === '2', fit = (both) => { if (busy) return; busy = true; try { if (both) pick(); if (!words(two() ? 14 : 12) && two()) { seat.setAttribute('data-fit', '3'); if (long()) seat.setAttribute('data-fit', '4'); words(12); } } finally { busy = false; } }; // the second line is kept where the sentence over it stays at 14 px or more; else form 3, and the sentence has the whole strip
 		if (cap && main && sub) { new MutationObserver(() => fit(false)).observe(cap, { childList: true, characterData: true, subtree: true }); new ResizeObserver(() => fit(false)).observe(cap); pz._phoneSub = () => fit(false);
 			if (seat) { new MutationObserver(() => fit(true)).observe(seat, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] }); /* 'class': once the next choice is up the line gains its turn's number (.was), and is longer */ pz._phoneSeat = () => fit(true); } } }
+	// [luck] The end's open turn says whose luck it was, one or two causes. Each cause stays whole (phone.css); where one
+	// alone is wider than its cell as the device draws it, the cell takes the band's whole row. Read again whenever the
+	// end's words or its width change. (The end's frame is made anew at each end: what is watched is the box that holds it.)
+	{ const over = pz.querySelector('[data-el=over]');
+		const fit = () => { if (!pz.dataset.phone) return; for (const c of over.querySelectorAll('.rvb .c')) { const ws = c.querySelectorAll('.why .w1'); if (!ws.length) continue; if (c.dataset.row) delete c.dataset.row; const room = c.clientWidth; let wide = false; for (const w of ws) if (w.getBoundingClientRect().width > room + 0.5) wide = true; if (wide) c.dataset.row = '1'; } };
+		if (over) { new MutationObserver(fit).observe(over, { childList: true, subtree: true }); new ResizeObserver(fit).observe(over); window.addEventListener('resize', fit); pz._phoneLuck = fit; } }
 	// The first screen's scene is another box than a battle's, so the layout is asked for again when one gives way to
 	// the other. Within one turn of the page's script the phase can leave the first screen and come back (a name
 	// changed there: the screen is reset, then the six are shown), and a layout made in between is the battle's: so it

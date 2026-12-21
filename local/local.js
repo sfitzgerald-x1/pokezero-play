@@ -96,7 +96,7 @@ const secs = (ms) => (ms === null || ms === undefined ? '?' : (ms / 1000).toFixe
 function paint() {
 	if (!measure.on) return;
 	const m = measure.moves, mem = measure.pythonMB === null ? null : measure.scriptMB === null ? `mem ${measure.pythonMB} MB` : `mem ${measure.scriptMB}+${measure.pythonMB} MB`;
-	$('measure').textContent = [`ready ${secs(measure.readyMs)}s`, m && m.n ? `move ${secs(m.median)}s (${m.n})` : 'move ?', mem, measure.model ? (measure.model.from === 'cache' ? 'on device' : measure.model.kept ? 'kept' : 'not kept') : null, measure.version].filter(Boolean).join(' \u00b7 ');
+	$('measure').textContent = [`ready ${secs(measure.readyMs)}s`, m && m.n ? `move ${secs(m.median)}s (${m.n})` : 'move ?', mem, measure.model ? (measure.model.from === 'cache' ? 'on device' : measure.model.kept ? 'kept' : 'not kept') : null, measure.version, measure.bd ? `bd ${measure.bd.met}/${measure.bd.presses} ${measure.bd.there}/${measure.bd.choices}` : null].filter(Boolean).join(' \u00b7 ');
 	show('measure');
 }
 const device = () => (measure.on ? { readyMs: measure.readyMs, model: measure.model, version: measure.version, moveMs: measure.moves, scriptMB: measure.scriptMB, pythonMB: measure.pythonMB, deviceMemoryGB: navigator.deviceMemory || null, cores: navigator.hardwareConcurrency || null,
@@ -108,7 +108,13 @@ function measuring(inner) {
 		try { const st = await inner.stats(); measure.moves = { n: st.decisions, median: st.ms.all.median, p95: st.ms.all.p95, worst: st.ms.all.worst }; measure.pythonMB = Math.round(st.wasmBytes / 1048576); } catch { /* the engine is gone */ }
 		measure.scriptMB = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null; paint();
 	};
+	// (the breakdown worked out during the battle: of the game just played, how many presses met an asking of the
+	// background's, and how many choices were there at the end. On the readings line as "bd met/presses there/choices",
+	// and in the console; a page that does not measure says neither. They go with no game and to no board.)
+	const fared = async () => { try { const g = ((await inner.stats()).breakdown || {}).game; if (g && g.choices !== null) { measure.bd = g; console.info(`breakdown: presses that met an asking ${g.met} of ${g.presses}; choices there at the end ${g.there} of ${g.choices}`); paint(); } } catch { /* the engine is gone */ } };
+	const watched = (run) => (run && run.events ? { ...run, events: (async function* () { for await (const e of run.events) { yield e; if (e.type === 'done' && !(e.timings && e.timings.kept)) fared(); } })() } : run);
 	return { ...inner,
+		...(typeof inner.breakdown === 'function' ? { breakdown: (record, more) => watched(inner.breakdown(record, more)) } : {}),
 		ready(onProgress) { const first = !began; if (first) began = performance.now(); const up = inner.ready(onProgress); if (first) up.then(() => { measure.readyMs = Math.round(performance.now() - began); paint(); }, () => { began = 0; }); return up; },
 		async start(args) {
 			const battle = await inner.start(args), events = battle.events;
@@ -157,7 +163,8 @@ async function play(given) {
 	if (typeof given !== 'string') remember(name.trim());
 	show('name', false); show('battle');
 	// Leaving the battle screen: nothing is in hand any more, and the name box is the page again.
-	const back = () => { engine?.leave(); handOff(); stage?.destroy?.(); stage = null; $('battle').replaceChildren(); $('app').classList.remove('wide'); document.documentElement.classList.remove('pz-battle'); show('battle', false);
+	const back = () => { engine?.leave(); engine?.forgetBreakdown?.(); handOff(); // (the end screen cannot come back: what was kept for it goes too)
+		 stage?.destroy?.(); stage = null; $('battle').replaceChildren(); $('app').classList.remove('wide'); document.documentElement.classList.remove('pz-battle'); show('battle', false);
 		$('name-field').value = remembered() || name; kept(); show('name'); };
 	if (Stage) {
 		await mount(Stage, screen, noted, name, { onLeaderboard: back });
@@ -188,7 +195,15 @@ async function mount(Stage, screen, eng, name, more) {
 	const games = options.checked === true ? { games: { checked: true } } : {};
 	// (the credits' address, where the host's options name the file: a screen that links to it is given the whole address)
 	const credits = typeof options.credits === 'string' && options.credits ? { credits: new URL(options.credits, here).href } : {};
-	stage = Stage.mountStage($('battle'), { engine: eng, name, sprites, onName: remember, ...music, ...games, ...credits, ...more });
+	// (two more links, where the host's options name them: `home`, where the wordmark goes in this tab (an address, or
+	// { href, label, row } with the link's name and its words as a row of a phone's Menu), and `about`, a page about
+	// the project, opened in a new tab. Each is handed on as a whole http or https address; anything else is no link.)
+	const whole = (v) => { if (typeof v !== 'string' || !v) return null; try { const u = new URL(v, here); return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null; } catch { return null; } };
+	const words = (v) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, 40) : undefined);
+	const links = {};
+	{ const h = options.home, at = whole(h && typeof h === 'object' ? h.href : h); if (at) links.home = h && typeof h === 'object' ? { href: at, label: words(h.label), row: words(h.row) } : at; }
+	{ const at = whole(options.about); if (at) links.about = at; }
+	stage = Stage.mountStage($('battle'), { engine: eng, name, sprites, onName: remember, ...music, ...games, ...credits, ...links, ...more });
 	window.pzStage = stage; // for tests: stage.peek() says what the screen is doing
 }
 
@@ -382,7 +397,7 @@ async function plain(root, eng, name, back, why = '') {
 }
 
 // ---- private testing: forget the model; the stand-in's pace
-$('forget').onclick = async () => { await forgetModels(); haveModel = null; heldEarlier = undefined; engine?.stop?.(); engine = null; show('name', false); show('battle', false); show('load', false); await begin(); }; // (a battle in hand stays in hand: it comes back when the network has been fetched again)
+$('forget').onclick = async () => { await forgetModels(); engine?.forgetBreakdown?.(); try { localStorage.removeItem('pz-browser-breakdown'); } catch { /* nothing kept */ } haveModel = null; heldEarlier = undefined; engine?.stop?.(); engine = null; show('name', false); show('battle', false); show('load', false); await begin(); }; // (a battle in hand stays in hand: it comes back when the network has been fetched again)
 if (options.testing && options.hub && !options.first) {
 	const pace = $('pace'), mark = (mbit) => { for (const b of pace.querySelectorAll('button')) b.setAttribute('aria-pressed', String(Number(b.dataset.mbit) === mbit)); };
 	fetch(new URL('/_pace', options.hub)).then((r) => r.json()).then((j) => { show('pace'); mark(j.mbit); }).catch(() => {});

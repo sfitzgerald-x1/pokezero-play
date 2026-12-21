@@ -43,6 +43,8 @@
 //     "host": "https://…/",                         deals at host + "deals", games at "games", the board at "board"
 //     "bodyEnd": "file.html",                       optional: put at the end of the page's body (beside SITE.json)
 //     "index": false,                               true: the page may be indexed by search engines
+//     "home": "https://…/" or { "href": "https://…/", "label": "…", "row": "…" },   optional: where the wordmark goes
+//     "about": "https://…/",                        optional: a page about the project, linked beside the credits
 //     "pieces": "/a/folder" or "https://…/",
 //     "model": { "id": "g", "name": "PokeZero", "checkpoint": "g165", "games": 165000000, "score": {…} | null,
 //                "file": "g165.onnx", "sha256": "…", "bytes": 42288924, "parts": 20971520,
@@ -141,6 +143,18 @@ async function build() {
 	if (pub.title !== undefined && (typeof pub.title !== 'string' || !pub.title.trim() || pub.title.length > 40 || /[<>&"\u0000-\u001f\u007f]/.test(pub.title))) refuse('"model.public.title" must be a short line of plain text (40 characters at most)');
 	if (pub.name !== undefined && !PLAIN.test(pub.name)) refuse('"model.public.name" must be a plain name');
 	if (pub.url !== undefined) { let u; try { u = new URL(pub.url); } catch { u = null; } if (!u || u.protocol !== 'https:' || u.href !== pub.url || u.username || u.password || u.search || u.hash) refuse('"model.public.url" must be a plain https address'); }
+	// Two links out of the page, each optional (no option, no link): "home", where the page's wordmark goes, and
+	// "about", a page about the project. Each a plain https address; "home" may also say the link's name and its words.
+	const plainAddress = (v) => { let u; try { u = new URL(v); } catch { u = null; } return typeof v === 'string' && !!u && u.protocol === 'https:' && u.href === v && !u.username && !u.password && !u.search && !u.hash; };
+	const shortLine = (v) => typeof v === 'string' && !!v.trim() && v.length <= 40 && !/[<>&"\u0000-\u001f\u007f]/.test(v);
+	let home;
+	if (site.home !== undefined) {
+		const h = typeof site.home === 'string' ? { href: site.home } : site.home;
+		if (!h || typeof h !== 'object' || Array.isArray(h) || Object.keys(h).some((k) => !['href', 'label', 'row'].includes(k)) || !plainAddress(h.href)) refuse('"home" must be a plain https address, or { href, label, row } with such an address');
+		for (const k of ['label', 'row']) if (h[k] !== undefined && !shortLine(h[k])) refuse(`"home.${k}" must be a short line of plain text (40 characters at most)`);
+		home = typeof site.home === 'string' ? site.home : { href: h.href, ...(h.label !== undefined ? { label: h.label } : {}), ...(h.row !== undefined ? { row: h.row } : {}) };
+	}
+	if (site.about !== undefined && !plainAddress(site.about)) refuse('"about" must be a plain https address');
 	const bot = site.bot || {};
 	if (Object.keys(bot).sort().join() !== 'net.json,package,tables') refuse('"bot" must name exactly net.json, tables and package');
 	if (!bot.tables || typeof bot.tables !== 'object' || Object.keys(bot.tables).sort().join() !== TABLES.slice().sort().join()) refuse(`"bot.tables" must name exactly ${TABLES.join(', ')}`);
@@ -384,6 +398,7 @@ async function build() {
 		deals: new URL('deals', host).href, results: new URL('games', host).href, board: new URL('board', host).href, filing: 'game',
 		shows: site.shows || {}, screen: '../screen/', sprites: '../sprites/', cries: '../sprites/cries/', fx: false, ...(musicAt ? { music: musicAt } : {}), first: true, leave: true,
 		credits: '../credits.txt', // served by this build: a screen that shows a link to the credits is given its address (no option, no link)
+		...(home !== undefined ? { home } : {}), ...(site.about !== undefined ? { about: site.about } : {}), // the two links out, where the site names them
 		checked: true, // this page's host plays each game again and counts only a legal one: the board says so
 		device: true, // the browser's key goes with each game this page sends (local/extras.js; the host's README says what it is)
 		// the commit this page was built from, if the site says it: it goes with each game the page sends (local/extras.js)

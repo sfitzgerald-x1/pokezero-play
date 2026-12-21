@@ -82,8 +82,10 @@ export function keptBattle(key = 'pz-browser-battle') {
 }
 export function browserEngine(options = {}) {
 	const o = { threads: 1, botName: 'PokeZero', format: 'gen3randombattle', shows: {}, ...options };
-	const shows = { chance: 'live', policy: 'after', beliefs: 'never', time: 'never', seat: 'never', breakdown: false, ...o.shows };
+	const shows = { chance: 'live', policy: 'after', beliefs: 'never', time: 'never', seat: 'never', breakdown: false, breakdownEarly: false, breakdownKeep: false, ...o.shows };
 	shows.breakdown = shows.breakdown === true && shows.seat !== 'never'; // (it is made from what the seat's copy said: no copy, no breakdown)
+	shows.breakdownKeep = shows.breakdownKeep === true && shows.breakdown; // (its results kept on this device for the most recent game: see `bk` below)
+	shows.breakdownEarly = shows.breakdown && (shows.breakdownEarly === true || shows.breakdownEarly === 'paced') ? shows.breakdownEarly : false; // (its working out begun during the battle: nothing more is shown, and nothing sooner. 'paced': and kept out of the way of a press it can expect)
 	const absolute = (address) => new URL(address, globalThis.location?.href).href;
 	let worker = null, starting = null, failed = null, count = 0, statsWaiting = [];
 	const battles = new Map(), replays = new Map(), resumes = new Map();
@@ -241,6 +243,7 @@ export function browserEngine(options = {}) {
 					} else if (m.type === 'saved') { if (battles.has(m.id) && !m.input.some((l) => l.startsWith('>forcelose'))) kept.set({ ...m, version: (battles.get(m.id).version || {}).label }); } else if (m.type === 'resumed') { resumes.get(m.id)?.(m); resumes.delete(m.id);
 					} else if (m.type === 'replayed') { replays.get(m.key)?.resolve(m.result); replays.delete(m.key); } else if (m.type === 'stats') statsWaiting.shift()?.(m.stats);
 					else if (m.type === 'breakdown') breakdowns.get(m.key)?.(m);
+					else if (m.type === 'breakdown-kept') bk.add(m);
 				};
 			});
 			heard();
@@ -379,7 +382,7 @@ export function browserEngine(options = {}) {
 		if (k && toId(k.name) === toId(taken) && sameBuild(k)) {
 			const holder = { events, close() {} }; battles.set(key, holder);
 			const kv = versionOfKept(k); fits(kv); holder.version = said(kv);
-			const answer = await new Promise((resolve) => { resumes.set(key, resolve); setTimeout(() => resolve({ ok: false, why: 'it took too long' }), o.resumeTimeout || 60000 + 1500 * k.input.length); simFor(kv).then((sim) => worker.postMessage({ type: 'start', id: key, name: k.name, seeds: k.seeds, resume: k.input.slice(3), seat: Array.isArray(k.seat) ? k.seat : null, ...sim }), () => resolve({ ok: false, why: 'the simulator could not be used' })); });
+			const answer = await new Promise((resolve) => { resumes.set(key, resolve); setTimeout(() => resolve({ ok: false, why: 'it took too long' }), o.resumeTimeout || 60000 + 1500 * k.input.length); simFor(kv).then((sim) => worker.postMessage({ type: 'start', id: key, name: k.name, seeds: k.seeds, resume: k.input.slice(3), seat: Array.isArray(k.seat) ? k.seat : null, early: earlyFor(kv), kept: earlyFor(kv) ? bk.of(seedOf(k.seeds), sigOf(askFor(kv))) : null, hidden: !!globalThis.document?.hidden, ...sim }), () => resolve({ ok: false, why: 'the simulator could not be used' })); });
 			if (answer.ok) version = kv;
 			if (answer.ok) { resumed = true; id = idOf(k.seeds); note = 'Your battle was brought back.'; } else {
 				battles.delete(key); worker.postMessage({ type: 'close', id: key }); kept.clear(); deals.drop(k.name); here.delete(toId(k.name)); // that deal is spent: it cannot be played on
@@ -403,12 +406,13 @@ export function browserEngine(options = {}) {
 			id, name: resumed ? k.name : taken, resumed, note, events,
 			version: said(version), // what it is played on (null where the host names no versions)
 			chosen: resumed, // a choice of his was taken in this battle before now (giving up is a loss, not "Leave")
-			choose(choice, rqid) { if (!closed && !events.ended) worker.postMessage({ type: 'choose', id: key, choice: String(choice), rqid }); },
+			choose(choice, rqid) { if (!closed && !events.ended) worker.postMessage({ type: 'choose', id: key, choice: String(choice), rqid, at: performance.timeOrigin + performance.now() }); },
 			forfeit() { if (!closed && !events.ended) worker.postMessage({ type: 'forfeit', id: key }); },
 			close() { if (closed) return; closed = true; battles.delete(key); events.end(); worker?.postMessage({ type: 'close', id: key }); },
 		};
 		battles.set(key, battle);
-		if (!resumed) worker.postMessage({ type: 'start', id: key, name: taken, seeds: fresh, ...(await simFor(version)) });
+		if (!resumed) bk.clear(); // (another battle: what was kept of the last one's breakdown goes)
+		if (!resumed) worker.postMessage({ type: 'start', id: key, name: taken, seeds: fresh, early: earlyFor(version), hidden: !!globalThis.document?.hidden, ...(await simFor(version)) });
 		return battle;
 	}
 
@@ -433,6 +437,35 @@ export function browserEngine(options = {}) {
 	// while the page is hidden it waits, and goes on from where it was (the same stream: the screen sees a pause).
 	// `when`: something of the page's to wait for before any working out (its game filed or queued).
 	const breakdowns = new Map(); let breaking = null;
+	// KEPT ON THIS DEVICE, FOR THE MOST RECENT GAME ONLY (the page's `shows.breakdownKeep`), so that a reload does not
+	// lose what was worked out. One note in local storage (`keepBreakdown`, 'pz-browser-breakdown' unless given; ''
+	// keeps none): the choices' heavy parts as the worker gives them out, and, once a breakdown is whole, its entries.
+	// It is held to the game it was made for: the battle's seeds, the options it was asked with (the tables read and
+	// the simulator's version among them), the model's checksum and BDV, the breakdown's own version; each heavy part
+	// to every input before its round (the worker's check, as it takes it back), the whole breakdown to the mark of
+	// all the battle's inputs. Whatever does not match is dropped and worked out afresh, never shown. It is replaced
+	// by the next battle, dropped after seven days, and removed by forgetBreakdown() (the page's "forget"). A store
+	// that is full or refused keeps nothing and says nothing. It is sent nowhere: it is no part of a game's record.
+	const BDV = 1, WEEK = 7 * 86400000, BK = shows.breakdownKeep ? (o.keepBreakdown === undefined ? 'pz-browser-breakdown' : o.keepBreakdown) : '';
+	const askFor = (v) => ({ ...(o.breakdown || {}), ...(v ? { reads: reads(v), simLabel: v.label } : {}), keep: !!BK });
+	const seedOf = (x) => JSON.stringify([x.battle, x.p1, x.p2]); // (as the worker's bdSeed)
+	const sigOf = (a) => JSON.stringify([Number.isFinite(a.band) ? a.band : null, Number.isFinite(a.cap) ? a.cap : null, Number.isFinite(a.least) ? a.least : null, a.reads || null, a.simLabel || null]); // (as the worker's bdSig)
+	const markOf = (lines) => { let h = 2166136261; for (const text of lines) { for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } h ^= 10; h = Math.imul(h, 16777619) >>> 0; } return h; }; // (as the worker's bdMark)
+	const bk = {
+		read() { if (!BK) return null; try { const k = JSON.parse(localStorage.getItem(BK)); if (!k) return null; if (k.v !== 1 || k.bd !== BDV || typeof k.seed !== 'string' || typeof k.sig !== 'string' || k.model !== ((o.modelInfo || {}).sha256 || '') || !(Date.now() - k.at < WEEK) || !Array.isArray(k.heavy)) { localStorage.removeItem(BK); return null; } return k; } catch { return null; } },
+		write(k) { if (!BK) return; try { localStorage.setItem(BK, JSON.stringify({ ...k, at: Date.now() })); } catch { try { localStorage.removeItem(BK); } catch { /* nothing kept */ } } },
+		clear() { if (!BK) return; try { localStorage.removeItem(BK); } catch { /* nothing kept */ } },
+		of(seed, sig) { const k = bk.read(); return k && k.seed === seed && k.sig === sig ? k : null; },
+		fresh(seed, sig) { return { v: 1, bd: BDV, seed, sig, model: (o.modelInfo || {}).sha256 || '', heavy: [], whole: null }; },
+		add(m) { if (!BK || m.bd !== BDV || !Array.isArray(m.one)) return; const k = bk.of(m.seed, m.sig) || bk.fresh(m.seed, m.sig); k.heavy = k.heavy.filter((x) => x[0] !== m.one[0]); k.heavy.push(m.one); k.whole = null; bk.write(k); },
+	};
+	// DURING A BATTLE (the page's `shows.breakdownEarly`): the worker works out each locked choice's samples in the
+	// background as the battle goes, and keeps them in its own memory; the call below then finds them there. Nothing
+	// is shown sooner and no call changes. `earlyFor`: what the worker is told at a battle's start, the same options
+	// the battle's own breakdown will be asked with (so what was worked out is what is asked for). A hidden page is
+	// told to the worker, and the background waits.
+	const earlyFor = (v) => (shows.breakdownEarly ? { ...askFor(v), pace: typeof shows.breakdownEarly === 'string' ? shows.breakdownEarly : '' } : null);
+	if (shows.breakdownEarly && globalThis.document) globalThis.document.addEventListener('visibilitychange', () => worker?.postMessage({ type: 'breakdown-hidden', hidden: globalThis.document.hidden }));
 	const choicesOf = (record) => ((record && record.thinking) || []).filter((t) => t && t.kind === 'seat' && t.data && Array.isArray(t.data.options)).sort((a, b) => a.data.rqid - b.data.rqid).map((t) => {
 		const d = t.data, name = (x) => (x ? { kind: x.kind, name: x.name } : null), played = Number.isInteger(d.played) ? d.options[d.played] : null;
 		return { rqid: d.rqid, turn: t.turn, decision: t.decision, forced: !!d.forced, his: name(played), pick: name(d.options[d.top]), matched: Number.isInteger(d.played) && d.played === d.top, before: d.chance };
@@ -451,11 +484,12 @@ export function browserEngine(options = {}) {
 			breakdowns.set(key, (m) => {
 				if (job.over || job.key !== key) return;
 				if (m.entry) { job.entries.push(m.entry); events.push({ type: 'entry', k: job.entries.length, n: job.n, entry: m.entry }); }
-				else if (m.done) finish({ type: 'done', summary: summaryOf(job.entries), timings: m.timings /* (development: not the contract's) */ });
+				else if (m.done) { if (BK && job.entries.length === job.n) { const seed = seedOf(record.seed), sig = sigOf(askFor(v)), k = bk.of(seed, sig) || bk.fresh(seed, sig); k.whole = { log: markOf(record.inputLog), n: job.n, entries: job.entries }; k.heavy = []; bk.write(k); } // (whole: kept as it is, in place of its parts)
+					finish({ type: 'done', summary: summaryOf(job.entries), timings: m.timings /* (development: not the contract's) */ }); }
 				else if (m.failed) finish({ type: 'failed', code: m.failed === 'record' || m.failed === 'pairing' ? 'record' : m.failed === 'version' ? 'version' : 'error' });
 				else if (m.stopped) { breakdowns.delete(key); job.key = null; if (m.stopped === 'hidden') { if (!doc || !doc.hidden) go(); } else finish({ type: 'stopped', why: m.stopped }); }
 			});
-			worker.postMessage({ type: 'breakdown', key, record, options: { from: job.entries.length, ...(o.breakdown || {}), ...(v ? { reads: reads(v), simLabel: v.label } : {}) } });
+			worker.postMessage({ type: 'breakdown', key, record, options: { from: job.entries.length, ...askFor(v), kept: bk.of(seedOf(record.seed), sigOf(askFor(v))) } });
 		};
 		const seen = () => { if (job.over) return; if (doc.hidden) { if (job.key) worker?.postMessage({ type: 'breakdown-stop', why: 'hidden' }); } else go(); };
 		job.stop = stop;
@@ -468,6 +502,11 @@ export function browserEngine(options = {}) {
 				if (breaking) breaking.stop('asked');
 				breaking = job;
 				events.push({ type: 'choices', n: choices.length, choices }); // what the record itself says of each choice: at once, ahead of any working out
+				// this very game's whole breakdown, kept on the device (a reload at its end): given at once, with nothing worked out and nothing waited for
+				{ const v = record.version && known.length ? byLabel(record.version.label) : null, k = bk.of(seedOf(record.seed), sigOf(askFor(v))), w = k && k.whole;
+					if (w && w.log === markOf(record.inputLog) && w.n === choices.length && Array.isArray(w.entries) && w.entries.length === choices.length && w.entries.every((e, i) => e && e.rqid === choices[i].rqid)) {
+						w.entries.forEach((entry, i) => { job.entries.push(entry); events.push({ type: 'entry', k: i + 1, n: job.n, entry }); });
+						return finish({ type: 'done', summary: summaryOf(job.entries), timings: { kept: true } }); } }
 				if (when) await Promise.resolve(when).catch(() => {});
 				if (job.over) return;
 				if (battles.size) return finish({ type: 'stopped', why: 'battle' });
@@ -498,5 +537,5 @@ export function browserEngine(options = {}) {
 		fetchModel: (id, opts) => { breaking?.stop('model'); return o.models.fetch(id, opts); },
 		async removeModel(id) { if (line === id) { stop(); line = null; o.model = null; o.modelInfo = null; } await o.models.remove(id); },
 	} : {};
-	return { describe, ready, start, deal, replay, stats, stop, breakdown, board: boardFrom(o.board || '', globalThis.location?.href), ...shelf };
+	return { describe, ready, start, deal, replay, stats, stop, breakdown, forgetBreakdown: () => bk.clear(), board: boardFrom(o.board || '', globalThis.location?.href), ...shelf };
 }

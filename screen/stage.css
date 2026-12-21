@@ -189,6 +189,18 @@
 /* ---------- the top bar ---------- */
 .pz .top { position: absolute; left: 0; right: 0; top: 0; height: calc(var(--r) * 4); padding: 0 calc(var(--r) * 1.75); display: flex; align-items: center; gap: calc(var(--r) * 1.5); z-index: 6; }
 .pz .top .title { font: 300 calc(var(--r) * 1.35)/1 var(--serif); letter-spacing: 0.06em; color: var(--ink); }
+/* The wordmark is the way back to the page's home where the page names one (options.home; view.js setHome()). A quiet
+   mark that points back stands before it, in the bar's own margin, so that it is seen to be a way back before a
+   pointer finds it; under the pointer or with the focus the two take the accent. The words keep their place, and its
+   press area is the bar's height without moving anything beside it. A phone arranges its own (phone.css): there the
+   same link also stands ready as a row (.homerow), which a desk never shows. */
+.pz > .homerow { display: none; }
+.pz .top a.title { text-decoration: none; }
+.pz:not([data-phone]) .top a.title[href] { position: relative; padding: calc(var(--r) * 1.3) calc(var(--r) * 0.7) calc(var(--r) * 1.3) calc(var(--r) * 1.15); margin: calc(var(--r) * -1.3) calc(var(--r) * -0.7) calc(var(--r) * -1.3) calc(var(--r) * -1.15); border-radius: calc(var(--r) * 0.3); cursor: pointer; transition: color 0.15s ease; }
+.pz:not([data-phone]) .top a.title[href]::before { content: "\2039"; position: absolute; left: calc(var(--r) * 0.3); top: 50%; transform: translateY(-56%); color: var(--muted); transition: color 0.15s ease; }
+.pz:not([data-phone]) .top a.title[href]:hover, .pz:not([data-phone]) .top a.title[href]:focus-visible { color: var(--amber); outline: none; }
+.pz:not([data-phone]) .top a.title[href]:hover::before, .pz:not([data-phone]) .top a.title[href]:focus-visible::before { color: var(--amber); }
+.pz:not([data-phone]) .top a.title[href]:focus-visible { box-shadow: inset 0 0 0 1px rgba(255, 176, 96, 0.7); }
 .pz .top .me { color: var(--muted); font-size: calc(var(--r) * 0.875); white-space: nowrap; }
 .pz .top input.me { font: calc(var(--r) * 0.875)/1 var(--sans); background: rgba(13, 18, 29, 0.7); border: 1px solid var(--hair); border-radius: calc(var(--r) * 0.375); padding: calc(var(--r) * 0.5) calc(var(--r) * 0.75); color: var(--text); width: calc(var(--r) * 11); user-select: text; -webkit-user-select: text; }
 .pz .top .grow { flex: 1; }
@@ -458,7 +470,9 @@
 .pz[data-sheet=open] .detail:not(.wide) { height: calc(var(--r) * 22); } .pz[data-sheet=open] .detail:not(.wide) .opts { grid-template-columns: minmax(0, 1fr); }
 .pz[data-sheet=open] .detail.three .cols { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr); } .pz[data-sheet=open] .detail .then { line-height: 1.35; margin-top: calc(var(--r) * 0.4); } /* one column of options needs less width: the turn's lines take it, and read as lines */
 .pz .opt.y > span:first-child, .pz .detail .then .y { color: var(--amber); } .pz .lab.you { color: var(--amber); margin-left: calc(var(--r) * 0.3); } .pz .opt .yu { font-style: normal; margin-right: calc(var(--r) * 0.25); }
-.pz .detail .think > .lab2 { display: flex; justify-content: space-between; align-items: flex-end; gap: calc(var(--r) * 0.8); } .pz .detail .think > .lab2 .you { white-space: nowrap; flex: none; } /* a heading too long for its column takes two lines; none is cut */
+.pz .detail .think > .lab2 { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 0 calc(var(--r) * 0.8); } .pz .detail .think > .lab2 .you { white-space: nowrap; flex: none; margin-left: auto; } /* the heading's words and the key to his mark: where the two do not fit one line the key stands under the words (view.js fitHeads()) */
+.pz .detail .think > .lab2 > span:first-child { white-space: nowrap; } .pz .detail.headwrap .think > .lab2 > span:first-child { white-space: normal; } /* the words are not broken, unless the column is too narrow for them alone: then they take two lines; none is cut */
+.pz .detail.headshort .think > .lab .w { display: none; } /* fewer words before a second line: "In your place", "On its side" */
 .pz .detail .think > .lab { line-height: 1.35; overflow-wrap: normal; } .pz .detail .lab2 .you { color: var(--amber); }
 .pz .over.both { width: min(calc(var(--r) * 78), 92%); } /* his options beside the bot's: three columns want the room */
 .pz .over-h { display: flex; justify-content: space-between; align-items: baseline; gap: calc(var(--r) * 2); } .pz .over-h .agree { color: var(--text); } .pz .over-h .agree b { font-weight: 400; color: var(--ink); }
@@ -652,9 +666,18 @@
 /* The page's credits: one quiet word in the first screen's lower corner, only where the page gives their address
    (options.credits). It keeps to the free scene beside an open panel, and stands on a back as the other words over the
    place do. Not in a battle, not at the end. A phone arranges its own (phone.css): it is not shown there by this. */
-.pz > .credits { display: none; position: absolute; right: calc(var(--r) * 1.75 + var(--sheet, 0px)); bottom: calc(var(--r) * 2); z-index: 4; padding: calc(var(--r) * 0.3) calc(var(--r) * 0.6); background: rgba(7, 10, 17, 0.78); border-radius: calc(var(--r) * 0.3); font: max(11px, calc(var(--r) * 0.6875))/1.3 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); text-decoration: underline dotted var(--dim); text-underline-offset: 0.3em; white-space: nowrap; }
-.pz:not([data-phone])[data-phase=first] > .credits:not([hidden]) { display: inline-block; }
-.pz > .credits:hover, .pz > .credits:focus-visible { color: var(--ink); text-decoration-color: var(--ink); }
+.pz > .credits, .pz > .about { display: none; position: absolute; right: calc(var(--r) * 1.75 + var(--sheet, 0px)); bottom: calc(var(--r) * 2); z-index: 4; padding: calc(var(--r) * 0.3) calc(var(--r) * 0.6); background: rgba(7, 10, 17, 0.78); border-radius: calc(var(--r) * 0.3); font: max(11px, calc(var(--r) * 0.6875))/1.3 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); text-decoration: underline dotted var(--dim); text-underline-offset: 0.3em; white-space: nowrap; }
+.pz:not([data-phone])[data-phase=first] > .credits:not([hidden]), .pz:not([data-phone])[data-phase=first] > .about:not([hidden]) { display: inline-block; }
+.pz > .credits:hover, .pz > .credits:focus-visible, .pz > .about:hover, .pz > .about:focus-visible { color: var(--ink); text-decoration-color: var(--ink); }
+/* About the game (options.about), beside the credits: the two read as one line on one back, a point between them.
+   The credits' word keeps a set width there, so that the other can stand against it without being measured. */
+.pz:not([data-phone])[data-links=both] > .credits { box-sizing: content-box; width: 5.5em; text-align: center; padding-left: calc(var(--r) * 0.7); border-radius: 0 calc(var(--r) * 0.3) calc(var(--r) * 0.3) 0; }
+.pz:not([data-phone])[data-links=both] > .about { right: calc(var(--r) * 1.75 + var(--sheet, 0px) + 5.5em + var(--r) * 1.3); padding-right: calc(var(--r) * 0.7); border-radius: calc(var(--r) * 0.3) 0 0 calc(var(--r) * 0.3); }
+.pz:not([data-phone])[data-links=both] > .about::after { content: "\00b7"; position: absolute; right: 0; top: 50%; transform: translate(50%, -50%); color: var(--dim); letter-spacing: 0; }
+/* Where the one line would meet Play's column (view.js fitAbout()), About stands above Credits, each on its own back. */
+.pz:not([data-phone])[data-links=both][data-about=stack] > .credits { width: auto; padding-left: calc(var(--r) * 0.6); border-radius: calc(var(--r) * 0.3); }
+.pz:not([data-phone])[data-links=both][data-about=stack] > .about { right: calc(var(--r) * 1.75 + var(--sheet, 0px)); bottom: calc(var(--r) * 3.2 + 1.3em); padding-right: calc(var(--r) * 0.6); border-radius: calc(var(--r) * 0.3); }
+.pz:not([data-phone])[data-links=both][data-about=stack] > .about::after { content: none; }
 
 /* IN A DEVICE'S OWN FONTS (README, "The fonts a proof draws with"): what gives where its letters are wider than the room. */
 /* The tray's see-through top takes no press: the corner chips stand partly under it, and a press there is theirs. */

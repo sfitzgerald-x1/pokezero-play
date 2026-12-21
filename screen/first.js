@@ -55,6 +55,13 @@ const pub = (l) => { const c = l.checkpoint || {}; if (!c.name) return ''; retur
 // the screen that file's address (the option `credits`, an address as `music` is). An http or https address is
 // taken, a relative one read against the page's own; anything else is no address, and then there is no link.
 export const creditsAddress = (given, base) => { if (typeof given !== 'string' || !given.trim()) return ''; try { const u = new URL(given.trim(), base); return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : ''; } catch { return ''; } };
+// WHERE THE WORDMARK GOES. A page that stands under a home of its own gives the screen that home (the option `home`):
+// an address, read as the credits' is, or { href, label, row }. The label says where it goes (the link's tooltip and
+// name); the row is the words of the same link where a screen shows it as a row of its menu (a phone, where the
+// wordmark is put away). Each is "Home" where the page gives none. Nothing given, or no address in it: the wordmark
+// is plain words and there is no row.
+const words = (t) => (typeof t === 'string' ? t.replace(/\s+/g, ' ').trim().slice(0, 40) : '');
+export const homeLink = (given, base) => { const o = given && typeof given === 'object' && !Array.isArray(given) ? given : { href: given }, href = creditsAddress(o.href, base); return href ? { href, label: words(o.label) || 'Home', row: words(o.row) || 'Home' } : null; };
 const eg = (l) => (l.example ? '<span class="lab eg">Example, not a real model</span>' : '');
 
 // The panel over the first screen. mode: 'offer' (not on this device), 'update' (an older checkpoint is kept and a

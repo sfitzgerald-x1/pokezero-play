@@ -35,9 +35,9 @@ export function createView(root, on) {
 			<div class="hold you" hidden></div><div class="seed you" hidden></div><div class="panes you"></div><canvas class="wx"></canvas><div class="fx"></div><div class="wash"></div><div class="flash"></div>
 		</div><div class="fx nums" data-el="nums"></div><div class="vig"></div></div>
 		<div class="bar t"></div><div class="bar b"></div>
-		<div class="first" data-el="first"></div><a class="credits" data-el="credits" target="_blank" rel="noopener" hidden>Credits</a>
+		<div class="first" data-el="first"></div><a class="homerow" data-el="homeRow" hidden></a><a class="about" data-el="about" target="_blank" rel="noopener" hidden>About PokeZero</a><a class="credits" data-el="credits" target="_blank" rel="noopener" hidden>Credits</a>
 		<div class="top">
-			<span class="title">PokeZero</span><span class="lab runs" data-el="where"></span><span class="me quiet" data-el="me"></span><input class="me" data-el="name" maxlength="18" autocomplete="off" spellcheck="false" aria-label="Your name" hidden><span class="namewhy" data-el="namewhy"></span>
+			<a class="title" data-el="title">PokeZero</a><span class="lab runs" data-el="where"></span><span class="me quiet" data-el="me"></span><input class="me" data-el="name" maxlength="18" autocomplete="off" spellcheck="false" aria-label="Your name" hidden><span class="namewhy" data-el="namewhy"></span>
 			<div class="chance" data-el="chance"><span class="lab">Your chance</span><div class="line" data-el="line"></div><span class="n" data-el="n"></span><span class="band quiet" data-el="band"></span></div>
 			<span class="grow" data-el="grow" hidden></span>
 			<button type="button" class="chip" data-el="histEnd" hidden>History<span class="keycap">H</span></button>
@@ -216,7 +216,8 @@ export function createView(root, on) {
 		st.setProperty('--r', r.toFixed(3) + 'px'); st.setProperty('--rs', (r / 16).toFixed(4)); st.setProperty('--kn', kn); st.setProperty('--ky', ky); st.setProperty('--un', kn / 1.5); st.setProperty('--uy', ky / 1.5); st.setProperty('--kdn', Math.round(kn)); st.setProperty('--kdy', Math.max(1, Math.round(ky) - 1));
 		st.setProperty('--sheet', sheet + 'px'); st.setProperty('--free', (free / W).toFixed(4));
 		st.setProperty('--net-x', (netX * 100).toFixed(3) + '%'); st.setProperty('--net-y', (netY * 100) + '%'); st.setProperty('--you-x', (youX * 100).toFixed(3) + '%'); st.setProperty('--you-y', (youY * 100).toFixed(3) + '%');
-		drawChance(); if (end) drawEnd();
+		fitAbout(); // the corner's links are placed by the panel's width, set just above
+		drawChance(); if (end) { drawEnd(); const open = el.over.querySelector('[data-el=detail]'); if (open) fitHeads(open); /* the open turn's headings, by the columns' new width */ }
 		replaceToast();
 	}
 	const observer = new ResizeObserver(layout); observer.observe(pz);
@@ -697,6 +698,7 @@ export function createView(root, on) {
 	}
 	function placeFirst() {
 		if (pz.dataset.phase !== 'first' || !firstMons) return;
+		queueMicrotask(fitAbout); // once the six and Play's column stand where this puts them, the corner's links are fitted beside them
 		// one row of six; on a scene too narrow for that (a phone held upright), two rows of three
 		const n = firstMons.length, rows = L.free < 700 ? 2 : 1, per = Math.ceil(n / rows), span = rows === 1 ? Math.min(L.free * 0.94, L.H * 1.9) : L.free * 0.96, slot = span / per, u = Math.max(2, Math.round(slot / 72)), x0 = (L.free - span) / 2; /* L.free: the scene less a sheet that is open beside it */
 		const line = (row) => Math.round(L.H * (rows === 1 ? 0.69 : 0.4 + 0.27 * row));
@@ -708,6 +710,10 @@ export function createView(root, on) {
 			b.style.setProperty('--up', `${(L.r * 3.4 + (f.b + 1 - f.t + air + 3) * u).toFixed(1)}px`); }); // a card opens above the drawing's head
 		if (L.placeFirst) { const hz = L.placeFirst(el.first, firstMons.map((m, i) => footing((firstPose && firstPose[i]) || speciesInfo(m.look || m.species).sprite, false))); if (typeof hz === 'number' && hz !== L.hz) { L.hz = hz; paint(false); } } // [phone] on a phone the six are stood by phone.js
 	}
+	// "About PokeZero" stands on one line with Credits. Where that line would meet Play's column, the line under it or
+	// a name under one of the six (a narrow scene beside an open panel), it stands above Credits instead: by measure.
+	function fitAbout() { delete pz.dataset.about; if (pz.dataset.phone || pz.dataset.phase !== 'first' || el.about.hidden || el.credits.hidden) return; const a = el.about.getBoundingClientRect(); if (!a.width) return; const gap = L.r * 0.6;
+		if ([...el.first.querySelectorAll('.go > *, .dlbox, .fm > .nm, .fm > .lab')].some((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left < a.right + gap && r.right > a.left - gap && r.top < a.bottom + 2 && r.bottom > a.top - 2; })) pz.dataset.about = 'stack'; }
 	el.first.addEventListener('click', (ev) => { if (ev.target.closest('[data-play]')) { on.play(); return; } const b = ev.target.closest('.fm'); for (const o of el.first.querySelectorAll('.fm.open')) if (o !== b) o.classList.remove('open'); if (b) b.classList.toggle('open'); });
 	pz.addEventListener('click', (ev) => { if (L.mode && pz.dataset.phase === 'first' && !ev.target.closest('.fm')) for (const o of el.first.querySelectorAll('.fm.open')) o.classList.remove('open'); }); // [phone] a card opened by a tap is a sheet at the foot: a tap anywhere else puts it away
 	// the model's panels: an offer or the list over the scene (el.modal), a download's progress docked above Play
@@ -791,7 +797,7 @@ export function createView(root, on) {
 	pz.dataset.input = typeof matchMedia === 'function' && matchMedia('(hover: none)').matches ? 'touch' : 'mouse';
 	pz.addEventListener('pointerdown', (ev) => {
 		pz.dataset.input = ev.pointerType === 'mouse' ? 'mouse' : 'touch'; unpeek();
-		if (pz.dataset.more === 'open' && !ev.target.closest('.top .chip, .top .btn, .pz > .credits')) more(false); // [phone]
+		if (pz.dataset.more === 'open' && !ev.target.closest('.top .chip, .top .btn, .pz > .credits, .pz > .about, .pz > .homerow')) more(false); // [phone]
 		if (!touching()) return;
 		if (!ev.target.closest('.sw')) openBench(null);
 		for (const key of ['net', 'you']) if (cards[key].dataset.of && !ev.target.closest(`.hud.${key} .plate, .hud.${key} .pip, .slot.${key} .hit`)) hideCard(key);
@@ -1122,7 +1128,7 @@ export function createView(root, on) {
 		if (!e) return '<div class="rvb"></div>';
 		const done = e.state === 'done', sh = BD.shown(e), L = sh.luck, why = BD.lucky(e) ? BD.luckWords(e.marks) : '', both = done && !e.matched && typeof e.expected.pick === 'number';
 		const bar = (v) => `<span class="br"><u style="width:${(Math.max(0, Math.min(1, v)) * 100).toFixed(0)}%"></u></span>`, sg = (v) => `<span class="br sg"><u style="${v >= 0 ? 'left' : 'right'}:50%;width:${Math.min(50, Math.abs(v) * 100 / 30 * 50).toFixed(0)}%"></u></span>`;
-		return `<div class="rvb"><div class="c"><span class="lab">To win with your choice</span><span class="v"><span class="nm">${optHtml(e.his)}</span>${done ? `<b>${rvPc(e.expected.his)}</b>${bar(e.expected.his)}` : rvWait(e)}</span></div>${e.matched ? '' : `<div class="c"><span class="lab">To win with its pick</span><span class="v"><span class="nm">${optHtml(e.pick)}</span>${both ? `<b>${rvPc(e.expected.pick)}</b>${bar(e.expected.pick)}` : ''}</span></div>`}${both ? `<div class="c"><span class="lab">Difference</span><span class="v"><b class="${rvUp(sh.worth)}">${BD.signed(sh.worth)}</b>${Math.round((e.within || 0) * 100) >= 3 ? `<span class="pm">\u00b1${Math.round(e.within * 100)}</span>` : ''}${sg(sh.worth / 100)}</span></div>` : ''}${L !== null ? `<div class="c"><span class="lab">Luck</span><span class="v"><b class="${rvUp(L)}">${BD.signed(L)}</b>${sg(L / 100)}${why ? `<span class="why">${why}</span>` : ''}</span></div>` : ''}</div>`;
+		return `<div class="rvb"><div class="c"><span class="lab">To win with your choice</span><span class="v"><span class="nm">${optHtml(e.his)}</span>${done ? `<b>${rvPc(e.expected.his)}</b>${bar(e.expected.his)}` : rvWait(e)}</span></div>${e.matched ? '' : `<div class="c"><span class="lab">To win with its pick</span><span class="v"><span class="nm">${optHtml(e.pick)}</span>${both ? `<b>${rvPc(e.expected.pick)}</b>${bar(e.expected.pick)}` : ''}</span></div>`}${both ? `<div class="c"><span class="lab">Difference</span><span class="v"><b class="${rvUp(sh.worth)}">${BD.signed(sh.worth)}</b>${Math.round((e.within || 0) * 100) >= 3 ? `<span class="pm">\u00b1${Math.round(e.within * 100)}</span>` : ''}${sg(sh.worth / 100)}</span></div>` : ''}${L !== null ? `<div class="c"><span class="lab">Luck</span><span class="v"><b class="${rvUp(L)}">${BD.signed(L)}</b>${sg(L / 100)}${why ? `<span class="why">${why.split(', ').map((w) => `<span class="w1">${w}</span>`).join(', ')}</span>` : ''}</span></div>` : ''}</div>`; // [phone] each cause of the luck is a span of its own (the words are unchanged): a phone keeps each whole and breaks the line only between two
 	}
 	// a Pokemon he had to send in after the turn's move is a choice too: its figures stand in one line with its options
 	const rvThen = (e) => `<span class="rvt">${e.state !== 'done' ? (e.matched ? '' : rvWait(e)) : `<span class="lab">To win</span> <b>${rvPc(e.expected.his)}</b>${!e.matched && typeof e.expected.pick === 'number' ? ` <span class="lab">its pick</span> <b>${rvPc(e.expected.pick)}</b> <b class="${rvUp(BD.shown(e).worth)}">${BD.signed(BD.shown(e).worth)}</b>` : ''}`}${rvTags(e)}</span>`;
@@ -1134,7 +1140,7 @@ export function createView(root, on) {
 		const main = (mainSeat && by(mainSeat)) || of[0];
 		if (main) dh.querySelector('.grow').insertAdjacentHTML('beforebegin', rvTags(main));
 		cols.insertAdjacentHTML('beforebegin', rvBand(main));
-		const h1 = box.querySelector('.think.yours .lab2 > span'), h2 = box.querySelector('.think:not(.yours) > .lab'); if (h1) h1.textContent = 'In your place it plays'; if (h2) h2.textContent = 'On its side it plays';
+		const h1 = box.querySelector('.think.yours .lab2 > span'), h2 = box.querySelector('.think:not(.yours) > .lab'); if (h1) h1.innerHTML = 'In your place<span class="w"> it plays</span>'; if (h2) h2.innerHTML = 'On its side<span class="w"> it plays</span>'; /* .w: the words a heading gives up where its column is too narrow (fitHeads()) */
 		const thens = box.querySelectorAll('.think.yours .then'); seats.filter((p) => p !== mainSeat).forEach((p, k) => { const e = by(p); if (e && e !== main && thens[k]) thens[k].insertAdjacentHTML('beforeend', ' ' + rvThen(e)); });
 	}
 	function rvDraw(only) {
@@ -1199,13 +1205,23 @@ export function createView(root, on) {
 		// His own decisions of the same turn, as the network would have played them from his seat: its pick marked as the
 		// bot's own is, and the one he played marked "you". They stand beside the bot's.
 		const seats = end.seat.filter((p) => p.turn === t).sort((a, b) => a.decision - b.decision).map((p) => ({ ...p, chose: p.top, you: p.played, mine: true })), mainSeat = seats.find((p) => !p.forced) || seats[0];
-		const yours = !end.seat.length ? '' : `<div class="think yours"><div class="lab lab2"><span>Its pick in your place</span>${mainSeat ? '<span class="you">\u25B8 played</span>' : ''}</div>${mainSeat ? columns(mainSeat) + seats.filter((p) => p !== mainSeat).map(then).join('') : '<p class="none">You had no choice to make this turn.</p>'}</div>`;
+		const yours = !end.seat.length ? '' : `<div class="think yours"><div class="lab lab2"><span><span class="w">Its pick </span>in your place</span>${mainSeat ? '<span class="you">\u25B8 played</span>' : ''}</div>${mainSeat ? columns(mainSeat) + seats.filter((p) => p !== mainSeat).map(then).join('') : '<p class="none">You had no choice to make this turn.</p>'}</div>`;
 		box.classList.toggle('wide', !right && !yours); box.classList.toggle('three', !!right && !!yours);
 		box.innerHTML = `<div class="dh"><span class="t">Turn ${t}</span><span class="lab">${swing ? 'Your chance <span class="swing">' + swing + '</span>' : '' /* [phone] the two figures in a span of their own: a phone sets them whole on a second line; the words are unchanged */}</span><span class="grow"></span><button type="button" class="chip" data-step="-1" aria-label="The turn before" ${t <= 1 ? 'disabled' : ''}>\u2190</button><span class="lab">${t} of ${end.turns}</span><button type="button" class="chip" data-step="1" aria-label="The turn after" ${t >= end.turns ? 'disabled' : ''}>\u2192</button></div>
 			<div class="cols"><div class="lines">${rows.map(rowHtml).join('') || '<p class="none">Nothing happened.</p>'}</div>${yours}${right}</div>`;
 		for (const b of el.over.querySelectorAll('.tp button')) b.classList.toggle('on', Number(b.dataset.turn) === t);
-		rvInto(box, t);
+		rvInto(box, t); fitHeads(box);
 	}
+	// THE HEADINGS OVER THE TWO LISTS. "In your place it plays  ▸ played" is a heading's words and the key to the mark
+	// beside his choice. The words are never broken and the heading keeps to one line: where the words and the key do
+	// not fit their column together, the headings say it in fewer words ("In your place", "On its side": the spans
+	// .w are put away). Only if that is still too wide does the key stand under the words, the other list's heading
+	// then given the same height so that the two lists start level; and only in a column too narrow for the words alone
+	// may they take a second line (none is cut). By measure, at every drawing of a turn and at every change of width.
+	function fitHeads(box) { box.classList.remove('headshort', 'headwrap'); const l2 = box.querySelector('.think.yours > .lab2'), h2 = box.querySelector('.think:not(.yours) > .lab'); if (h2) h2.style.minHeight = ''; if (!l2) return;
+		const sp = l2.querySelector('span'), key = l2.querySelector('.you'), wide = () => sp.getBoundingClientRect().width > l2.getBoundingClientRect().width + 0.5, under = () => !!key && key.getBoundingClientRect().top > sp.getBoundingClientRect().bottom - 2;
+		if (under() || wide()) box.classList.add('headshort'); if (wide()) box.classList.add('headwrap');
+		if (h2 && l2.offsetHeight > h2.offsetHeight + 1) h2.style.minHeight = l2.getBoundingClientRect().height.toFixed(2) + 'px'; }
 	function selectTurn(t) { if (!end || !end.turns) return; end.sel = Math.max(1, Math.min(end.turns, t)); drawEnd(); detail(); }
 	el.over.addEventListener('click', (ev) => {
 		const pick = ev.target.closest('[data-turn]'), step = ev.target.closest('[data-step]');
@@ -1227,7 +1243,7 @@ export function createView(root, on) {
 	for (const b of [el.board, el.modelBtn]) b.addEventListener('click', () => more(false)); // [phone] under Menu on a phone: what each opens takes the screen, so the menu is put away
 	el.sound.addEventListener('click', () => { if (!el.soundPop.hidden) more(false); }); // [phone] and so is it when Sound's panel comes up (it stands where the menu was); a press that only turns sound on leaves the menu up
 	new MutationObserver((ms) => { if (pz.dataset.more === 'open' && /^(over|first|load)$/.test(pz.dataset.phase) && ms.some((m) => m.oldValue !== pz.dataset.phase)) more(false); }).observe(pz, { attributes: true, attributeFilter: ['data-phase'], attributeOldValue: true }); // [phone] a battle given up from under the chip ends with the chip shut, not lying open over the end
-	el.credits.addEventListener('click', () => setTimeout(() => more(false), 0)); // [phone] on a phone the credits are the Menu's last row: they open in another tab and the Menu is shut behind them
+	for (const a of [el.credits, el.about, el.homeRow]) a.addEventListener('click', () => setTimeout(() => more(false), 0)); // [phone] on a phone the ways out (the page's home, About, the credits) are the Menu's last rows: the Menu is shut behind a press on one
 	el.fast.addEventListener('click', () => on.fast());
 	el.pick.addEventListener('click', () => on.pick());
 	el.forfeit.addEventListener('click', () => {
@@ -1263,7 +1279,12 @@ export function createView(root, on) {
 		// The opposing team in a place of its own, off the plate ('strip': along the top of the scene on their side;
 		// 'column': down the scene's far edge), and both plates slimmed. '' is as it was: the six under the plate.
 		// the page's credits: a link in the first screen's lower corner, only where the page gave their address
-		setCredits(at) { el.credits.hidden = !at; if (at) el.credits.href = at; else el.credits.removeAttribute('href'); },
+		setCredits(at) { el.credits.hidden = !at; if (at) el.credits.href = at; else el.credits.removeAttribute('href'); if (!el.about.hidden && at) pz.dataset.links = 'both'; else delete pz.dataset.links; fitAbout(); },
+		// about the game: a second link beside the credits', to the page the page names (options.about), in a new tab
+		setAbout(at) { el.about.hidden = !at; if (at) el.about.href = at; else el.about.removeAttribute('href'); if (!el.credits.hidden && at) pz.dataset.links = 'both'; else delete pz.dataset.links; fitAbout(); },
+		// the wordmark is the way back to the page's home, where the page names one (options.home): followed in this tab.
+		// The same link stands ready as a row (homeRow) for a screen that puts the wordmark away; a desk never shows it.
+		setHome(to) { const t = el.title, row = el.homeRow; if (to && to.href) { t.href = to.href; t.title = to.label; t.setAttribute('aria-label', `PokeZero: ${to.label}`); row.href = to.href; row.textContent = to.row; row.hidden = false; } else { for (const a of ['href', 'title', 'aria-label']) t.removeAttribute(a); row.removeAttribute('href'); row.textContent = ''; row.hidden = true; } },
 		setFoe(mode) { foeWanted = mode === false || mode === '' || mode === 'plate' ? '' : 'column'; layout(); },
 		setBoard(yes) { boardOn = !!yes; el.histTabs.innerHTML = tabsHtml('hist', boardOn); el.boardBtn.hidden = !boardOn || pz.dataset.phase === 'first' || pz.dataset.phase === 'over'; if (pz.dataset.phase === 'first') el.board.hidden = !boardOn; },
 		// The bar's chip for the model that plays: its lineage's name and what its checkpoint is called. Where the checkpoint has a TITLE and the lineage's name is the bar's own ("PokeZero", at its left end), the chip says the title alone: the name is not said twice, and the room goes to "Your chance". With no list to open it is a label, not a control.

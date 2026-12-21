@@ -40,8 +40,9 @@ this site.
 ## What stays in your browser
 
 The name, the random key, the network's file (so that it is fetched once), a battle in hand (so that a reload goes
-back into it), a finished game until the host has it, and the screen's settings (sound, speed, "its pick"). Clearing this site's data in
-the browser removes all of it.
+back into it), a finished game until the host has it, the breakdown of your most recent game (for up to seven days,
+so that a reload does not lose it), and the screen's settings (sound, speed, "its pick"). Clearing this site's data
+in the browser removes all of it.
 
 ## Taking games off
 

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { boardFigures, boardChart, boardHtml, playerOf, when, against } from '../board.js';
-import { runsOn, megabytes, trained, count, setsDate, facts, factsLine, needsFetch, playing, offerHtml, modelsHtml, titleOf, titlesOf, creditsAddress } from '../first.js';
+import { runsOn, megabytes, trained, count, setsDate, facts, factsLine, needsFetch, playing, offerHtml, modelsHtml, titleOf, titlesOf, creditsAddress, homeLink } from '../first.js';
 import { createBattle, called, percentOf, hpLeft, moveInfo, speciesInfo, workedOut, statNow, standing, before, faster, soleAbility, typesOf, typesChanged, abilityOf, STATS, nextToxic, turnsAsleep, heldBy } from '../model.js';
 import { MOVES, SPECIES, HPIVS } from '../data.js';
 import { chart, versus, timesText } from '../model.js';
@@ -778,4 +778,23 @@ test('the credits address: http or https only, a relative one against the page; 
 		assert.equal(creditsAddress(no, page), '', `${JSON.stringify(no)} is no address`);
 	assert.equal(creditsAddress('credits.txt', 'not an address'), '', 'with no page to read it against, a relative one is none');
 	assert.equal(creditsAddress('credits.txt'), '');
+});
+
+// Where the wordmark goes: the option `home` is an address, or { href, label, row }. The address is read as the
+// credits' is; the label (the link's tooltip and name) and the row (its words as a row of a menu) are "Home" where
+// none is given, one line, and no longer than forty letters. No address: no link at all.
+test('the way home: an address or { href, label, row }; "Home" where no words are given; no address, no link', () => {
+	const page = 'https://example.org/play/game/index.html';
+	assert.deepEqual(homeLink('/', page), { href: 'https://example.org/', label: 'Home', row: 'Home' });
+	assert.deepEqual(homeLink('../', page), { href: 'https://example.org/play/', label: 'Home', row: 'Home' });
+	assert.deepEqual(homeLink('https://play.example/', page), { href: 'https://play.example/', label: 'Home', row: 'Home' });
+	assert.deepEqual(homeLink({ href: 'https://play.example/', label: 'Back to Play', row: 'All games' }, page), { href: 'https://play.example/', label: 'Back to Play', row: 'All games' });
+	assert.deepEqual(homeLink({ href: '/', label: 'Back to Play' }, page), { href: 'https://example.org/', label: 'Back to Play', row: 'Home' }, 'a row is not said in the tooltip\'s words');
+	assert.deepEqual(homeLink({ href: '/', row: 'All games' }, page), { href: 'https://example.org/', label: 'Home', row: 'All games' });
+	assert.deepEqual(homeLink({ href: '/', label: '  Back \n to\tPlay  ', row: '' }, page), { href: 'https://example.org/', label: 'Back to Play', row: 'Home' });
+	assert.equal(homeLink({ href: '/', label: 'x'.repeat(90) }, page).label.length, 40);
+	for (const words of [undefined, null, 0, 7, true, {}, [], ['Back'], '   ']) assert.deepEqual(homeLink({ href: '/', label: words, row: words }, page), { href: 'https://example.org/', label: 'Home', row: 'Home' }, `${JSON.stringify(words)} are no words`);
+	for (const no of ['', '   ', undefined, null, 0, 1, true, {}, [], ['/'], { label: 'Back to Play' }, { href: '' }, { href: null }, { href: { href: '/' } }, 'javascript:alert(1)', { href: 'javascript:alert(1)', label: 'Back' }, { href: 'data:text/html,home' }, 'mailto:someone@example.org', 'file:///etc/passwd'])
+		assert.equal(homeLink(no, page), null, `${JSON.stringify(no)} is no way home`);
+	assert.equal(homeLink('/'), null, 'with no page to read it against, a relative one is none');
 });

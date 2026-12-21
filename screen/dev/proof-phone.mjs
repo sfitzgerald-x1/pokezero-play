@@ -1833,6 +1833,36 @@ for (const [tag, size] of [['galaxy', GALAXY], ['galaxy-short', GALAXY_SHORT], [
 	await done(page, `breakdown ${tag}`);
 });
 
+// THE LUCK'S WORDS ON AN OPEN TURN (found on a real page at 644 x 360: a turn whose luck named two things ran past the
+// window's right edge; no recording names two). Every lucky turn is given two causes, the two seen and the longest two
+// the screen has words for: each cause whole on one line, the words inside their cell, the turn's box and the window,
+// over neither the figure nor its bar, no cell over another.
+for (const [tag, size] of [['galaxy', GALAXY], ['galaxy-short', GALAXY_SHORT], ['galaxy-wide', GALAXY_WIDE], ['galaxy-wide-short', GALAXY_WIDE_SHORT], ['412x735', [412, 735]], ['844x390', [844, 390]]]) await run(`luck ${tag}`, async () => {
+	for (const [says, words] of [['luck-two', 'Your critical hit, it missed'], ['luck-long', 'You moved first on a tie, it put you to sleep']]) {
+		const page = await open('win', size, `&breakdown=1&breakdownPace=0&breakdownSays=${says}`); await settle(page); await tapCalm(page, size); await playOut(page);
+		await page.waitForFunction(() => document.querySelector('.tp.rv button, .tp.rv p.none'), null, { timeout: 90000 }); await page.waitForTimeout(300);
+		await page.evaluate(() => { for (const d of document.body.children) if (d.textContent.length < 60 && /example figures/i.test(d.textContent)) d.style.display = 'none'; }); /* the development page's own tag, which no real page has */
+		const luckNow = () => page.evaluate(() => { const det = document.querySelector('.detail'), dh = det.querySelector('.dh'), db = det.getBoundingClientRect(), why = det.querySelector('.rvb .why'), box = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+			const o = { turn: dh.querySelector('.t').textContent.trim(), last: !!dh.querySelector('[data-step="1"][disabled]'), words: '', bad: [], form: '' }; if (!why || !why.getClientRects().length) return o;
+			const lines = (e) => { const rg = document.createRange(), tops = [], tw = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); let n; while ((n = tw.nextNode())) { if (!n.data.trim()) continue; rg.selectNodeContents(n); for (const x of rg.getClientRects()) if (x.width > 0.5) tops.push(x.top + x.height / 2); } tops.sort((a, b) => a - b); return tops.reduce((k, t, i) => k + (i === 0 || t - tops[i - 1] > 7 ? 1 : 0), 0); };
+			const meet = (a, b) => !(a[2] <= b[0] + 0.5 || a[0] >= b[2] - 0.5 || a[3] <= b[1] + 0.5 || a[1] >= b[3] - 0.5), c = why.closest('.c'), cb = box(c), wb = box(why), fig = c.querySelector('.v > b'), br = c.querySelector('.v > .br');
+			o.words = why.textContent.replace(/\s+/g, ' ').trim(); const ws = [...why.querySelectorAll('.w1')]; if (ws.length !== 2) o.bad.push(`${ws.length} causes marked`);
+			for (const w of ws) { const b = box(w); if (lines(w) !== 1) o.bad.push(`"${w.textContent}" on ${lines(w)} lines`); if (b[0] < cb[0] - 0.5 || b[2] > cb[2] + 0.5) o.bad.push(`"${w.textContent}" out of its cell by ${Math.round(Math.max(cb[0] - b[0], b[2] - cb[2]))}`); if (b[2] > innerWidth + 0.5) o.bad.push(`"${w.textContent}" past the window by ${Math.round(b[2] - innerWidth)}`); if (b[0] < db.left - 0.5 || b[2] > db.right + 0.5) o.bad.push(`"${w.textContent}" out of the turn's box`); }
+			if (parseFloat(getComputedStyle(why).fontSize) < 11.95) o.bad.push(`${getComputedStyle(why).fontSize}`); if (fig && meet(wb, box(fig))) o.bad.push('the words over the figure'); if (br && br.getClientRects().length && meet(wb, box(br))) o.bad.push('the words over the bar');
+			const cs = [...det.querySelectorAll('.rvb .c')].filter((e) => e.getClientRects().length).map(box); for (let i = 0; i < cs.length; i++) { if (cs[i][0] < db.left - 0.5 || cs[i][2] > db.right + 0.5) o.bad.push('a cell out of the turn\'s box'); for (let j = i + 1; j < cs.length; j++) if (meet(cs[i], cs[j])) o.bad.push('two cells meet'); }
+			if (det.scrollWidth > det.clientWidth + 1) o.bad.push(`the turn's box scrolls sideways by ${det.scrollWidth - det.clientWidth}`); if (document.documentElement.scrollWidth > innerWidth) o.bad.push('the page is wider than the window');
+			o.form = `${lines(why)} line${lines(why) > 1 ? 's' : ''}${fig && wb[1] >= box(fig)[3] - 0.5 ? ' under the figure' : ' beside the figure'}${c.dataset.row ? ', the cell a row of its own' : ''}, cell ${Math.round(cb[2] - cb[0])} px`; return o; });
+		while (await page.locator('.detail [data-step="-1"]:not([disabled])').count()) { await page.tap('.detail [data-step="-1"]'); await page.waitForTimeout(50); }
+		const bad = [], forms = new Set(); let lucky = 0, other = '';
+		for (let k = 0; k < 140; k++) { const t = await luckNow();
+			if (t.words) { lucky++; forms.add(t.form); if (t.words !== words) other = t.words; if (t.bad.length) bad.push(`${t.turn}: ${t.bad.slice(0, 3).join('; ')}`);
+				if (lucky === 1) { await page.evaluate(() => document.querySelector('.detail .rvb').scrollIntoView({ block: 'center' })); await shot(page, `${tag}-${says}`); await clean(page, `luck ${tag}, "${words}"`); } }
+			if (t.last) break; await page.tap('.detail [data-step="1"]'); await page.waitForTimeout(60); }
+		check(`luck ${tag}: a turn whose luck names two things says "${words}": each cause whole on one line, inside its cell, the turn's box and the window, over neither its figure nor its bar, no cell over another`, lucky > 0 && !other && !bad.length, bad.length ? bad.slice(0, 4).join(' | ') : other ? `it says "${other}"` : `${lucky} lucky turn${lucky > 1 ? 's' : ''}: ${[...forms].join(' / ')}`);
+		await done(page, `luck ${tag}, ${says}`);
+	}
+});
+
 // THE LINE UNDER PLAY IS NEVER DROPPED (a review note: where the dealt six stood in three rows the first screen said
 // nowhere what he plays against). By every species in each of the six places, at a small phone's four sizes and at
 // three of the device's pixels to one: the line is shown and says the title whole on one line (in three rows the line
@@ -1956,6 +1986,71 @@ for (const [tag, size] of [['galaxy', GALAXY], ['galaxy-short', GALAXY_SHORT], [
 		await page.tap('[data-el=more]'); await page.waitForTimeout(300); const e = await read(page);
 		check(`credits ${tag}: at the end the Menu (${names(e)}) holds no Credits row`, !e.shown && e.more === 'open' && e.phase === 'over', `phase ${e.phase}, Menu ${e.more}`);
 		await done(page, `credits ${tag} battle`); }
+});
+
+// THE WAYS OUT: the page's home, "About PokeZero", the credits (a note of the owner's: there was no easy way back to the
+// page the game is reached from). A phone has no wordmark on the first screen, at the end upright, or at the end
+// sideways under 832 px: there the way home is a row under Menu, in the page's own words ("All games"), followed in the
+// same tab. On the first screen the three stand together, last, in that order. In a battle the wordmark is the link,
+// with a press area a finger tall that takes no press from anything beside it.
+for (const [tag, size] of [['galaxy', GALAXY], ['galaxy-short', GALAXY_SHORT], ['galaxy-wide', GALAXY_WIDE], ['galaxy-wide-short', GALAXY_WIDE_SHORT], ['412x735', [412, 735]], ['844x390', [844, 390]], ['wide', WIDE]]) await run(`ways ${tag}`, async () => {
+	const [W, H] = size, upright = W < H, away = upright || W < 832, OUT = '&credits=%2Fcredits.txt&about=%2Fabout.txt&home=%2Fway-home.txt&homeLabel=All%20games&homeRow=All%20games'; // (addresses the test server answers as pages: a file it would hand over as a download is not followed)
+	const atFirst = (page) => page.waitForFunction(() => window.stage && typeof window.stage.peek === 'function' && window.stage.peek().phase === 'first', null, { timeout: 60000 });
+	const read = (page) => page.evaluate(([W, H]) => { const pz = document.querySelector('.pz'), seen = (e) => !!e && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden' && e.getClientRects().length > 0;
+		const box = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height }; };
+		const rows = [...document.querySelectorAll('.top [data-el=sound], .top [data-el=modelBtn], .top [data-el=board], .top [data-el=fast], .top [data-el=pick], .top [data-el=forfeit]')].filter(seen).map((e) => ({ el: e.dataset.el, ...box(e) }));
+		const one = (sel) => { const c = document.querySelector(sel); if (!seen(c)) return null; const b = box(c), rg = document.createRange(); rg.selectNodeContents(c); const wr = rg.getBoundingClientRect(), top = (x, y) => { const e = document.elementFromPoint(x, y); return !!e && (e === c || c.contains(e)); };
+			return { ...b, words: c.textContent.trim(), px: parseFloat(getComputedStyle(c).fontSize), lines: [...rg.getClientRects()].filter((x) => x.width > 0.5).length, whole: wr.left >= b.l - 0.5 && wr.right <= b.r + 0.5 && wr.top >= b.t - 0.5 && wr.bottom <= b.b + 0.5 && b.l >= -0.5 && b.t >= -0.5 && b.r <= W + 0.5 && b.b <= H + 0.5, onTop: top(b.l + b.w / 2, b.t + b.h / 2) && top(b.l + 4, b.t + 4) && top(b.r - 4, b.b - 4), href: c.getAttribute('href') || '', target: c.target || '' }; };
+		const t = document.querySelector('.top .title'); return { rows, home: one('.pz > .homerow'), about: one('.pz > .about'), credits: one('.pz > .credits'), more: pz.dataset.more, phase: pz.dataset.phase, mark: seen(t) ? { ...box(t), href: t.getAttribute('href') || '' } : null }; }, [W, H]);
+	const good = (r, words) => !!r && r.words === words && r.lines === 1 && r.px >= 11.95 && r.whole && r.onTop && r.h >= 43.5, under = (r, over) => !!r && !!over && Math.abs(r.t - (over.b + 6)) <= 1 && Math.abs(r.l - over.l) <= 1 && Math.abs(r.r - over.r) <= 1 && Math.abs(r.h - over.h) <= 1;
+	const lowest = (m, only = null) => m.rows.filter((x) => x.t > 40 && (!only || only.includes(x.el))).sort((a, b) => b.b - a.b)[0], /* (at the end upright the Leaderboard's button stands at the frame's foot: the Menu's rows there are Sound and the model's chip) */ at = (r) => (r ? `${r.words} ${Math.round(r.t)}..${Math.round(r.b)}` : '-');
+	const noTag = (page) => page.evaluate(() => { for (const d of document.body.children) if (d.textContent.length < 60 && /example figures/i.test(d.textContent)) d.style.display = 'none'; }); /* the development page's own tag, which no real page has */
+	const follow = async (page, x, y) => { const pages = page.context().pages().length; await Promise.all([page.waitForURL(/\/way-home\.txt$/, { timeout: 8000 }).catch(() => null), page.touchscreen.tap(x, y)]); return { url: page.url(), same: page.context().pages().length === pages }; };
+
+	// THE FIRST SCREEN: no wordmark; with the Menu open the three rows, last
+	for (const [form, flags] of [['with the model\'s chip and the Leaderboard over them', '&first=1&models=kept&place=meadow&hour=day'], ['on a page with no Leaderboard', '&first=1&models=kept&board=0&place=meadow&hour=day']]) {
+		const page = await open('win', size, flags + OUT); await atFirst(page); await page.waitForTimeout(900); await noTag(page); const shut = await read(page);
+		check(`ways ${tag}: ${form}: the first screen shows no wordmark and, with the Menu shut, none of the three rows`, shut.phase === 'first' && !shut.mark && !shut.home && !shut.about && !shut.credits, `wordmark ${shut.mark ? 'shown' : 'away'}; ${at(shut.home)} ${at(shut.about)} ${at(shut.credits)}`);
+		await page.tap('[data-el=more]'); await page.waitForTimeout(300); const m = await read(page), last = lowest(m);
+		check(`ways ${tag}: ${form}: under Menu stand "All games", "About PokeZero" and "Credits", each on one line at 12 px at least, whole in its row and in the window, a finger tall, on top where a finger lands`, good(m.home, 'All games') && good(m.about, 'About PokeZero') && good(m.credits, 'Credits'), `${at(m.home)} | ${at(m.about)} | ${at(m.credits)} of ${W} x ${H}`);
+		check(`ways ${tag}: ${form}: they are the Menu's LAST rows, in that order, each one row under the one before, as wide and as tall as the Menu's own`, under(m.home, last) && under(m.about, m.home) && under(m.credits, m.about), `${m.rows.map((x) => x.el).join(', ')} then ${at(m.home)} | ${at(m.about)} | ${at(m.credits)}; the window ends at ${H}`);
+		if (form.startsWith('with') && !upright && H <= 360) { const six = [...m.rows.filter((x) => x.t > 40), m.home, m.about, m.credits]; check(`ways ${tag}: all SIX rows under Menu (Sound, the model's chip, Leaderboard, All games, About PokeZero, Credits) are whole inside a window ${H} px tall (a seventh would need the Menu to scroll)`, six.length === 6 && six.every((r) => !!r && r.t >= -0.5 && r.b <= H + 0.5 && r.l >= -0.5 && r.r <= W + 0.5), `${six.length} rows; the last ends at ${m.credits ? Math.round(m.credits.b) : '-'} of ${H}`); }
+		check(`ways ${tag}: ${form}: the way home is followed in the same tab, the other two in another`, !!m.home && /\/way-home\.txt$/.test(m.home.href) && m.home.target === '' && !!m.about && /\/about\.txt$/.test(m.about.href) && m.about.target === '_blank' && !!m.credits && /\/credits\.txt$/.test(m.credits.href) && m.credits.target === '_blank', `${m.home ? m.home.target || 'same' : '-'}, ${m.about ? m.about.target : '-'}, ${m.credits ? m.credits.target : '-'}`);
+		if (form.startsWith('with')) { await clean(page, `ways ${tag}: the Menu open on the first screen`); await shot(page, `${tag}-ways-menu`); }
+		if (m.about) { const [pop] = await Promise.all([page.context().waitForEvent('page', { timeout: 8000 }).catch(() => null), page.touchscreen.tap(m.about.l + m.about.w / 2, m.about.t + m.about.h / 2)]); const went = pop ? pop.url() : ''; if (pop) await pop.close().catch(() => {}); await page.waitForTimeout(400); const after = await read(page);
+			check(`ways ${tag}: ${form}: a finger on "About PokeZero" opens it in another tab, starts no battle and leaves the Menu shut behind it`, /\/about\.txt$/.test(went) && after.phase === 'first' && after.more !== 'open' && !after.about, `opened ${went || 'nothing'}; phase ${after.phase}, Menu ${after.more}`); }
+		if (m.home) { await page.tap('[data-el=more]'); await page.waitForTimeout(300); const again = await read(page), went = again.home ? await follow(page, again.home.l + again.home.w / 2, again.home.t + again.home.h / 2) : { url: 'no row', same: false };
+			check(`ways ${tag}: ${form}: a finger on "All games" goes to the page's home in the same tab`, /\/way-home\.txt$/.test(went.url) && went.same, `${went.url}${went.same ? '' : ', another tab'}`); }
+		await done(page, `ways ${tag} ${form}`);
+	}
+	// where the page gives no address: no row, and a wordmark that is no link
+	{ const page = await open('win', size, '&first=1&models=kept&place=meadow&hour=day'); await atFirst(page); await page.waitForTimeout(900); await page.tap('[data-el=more]'); await page.waitForTimeout(300); const m = await read(page);
+		check(`ways ${tag}: where the page gives no address there is none of the three rows`, !m.home && !m.about && !m.credits, `${at(m.home)} ${at(m.about)} ${at(m.credits)}`); await done(page, `ways ${tag} none`); }
+
+	// A BATTLE: the wordmark is the link; no row; its press area a finger tall, taking no press from what stands by it
+	{ const page = await open('win', size, OUT); await settle(page); await tapCalm(page, size); await noTag(page); const b = await read(page);
+		await page.tap('[data-el=more]'); await page.waitForTimeout(300); const bm = await read(page); await page.tap('[data-el=more]'); await page.waitForTimeout(250);
+		check(`ways ${tag}: in a battle the wordmark is shown and is the way home, and the Menu holds none of the three rows`, !!b.mark && /\/way-home\.txt$/.test(b.mark.href) && !bm.home && !bm.about && !bm.credits, `${b.mark ? b.mark.href.slice(-16) : 'no wordmark'}; ${at(bm.home)} ${at(bm.about)} ${at(bm.credits)}`);
+		const area = await page.evaluate(() => { const t = document.querySelector('.top .title'), r = t.getBoundingClientRect(), cx = r.left + r.width / 2, mine = (x, y) => { const e = document.elementFromPoint(x, y); return !!e && (e === t || t.contains(e)); };
+			let tall = 0, y0 = -1, y1 = -1; for (let y = 0.5; y < 90; y += 0.5) if (mine(cx, y)) { tall += 0.5; if (y0 < 0) y0 = y; y1 = y; } const cy = (y0 + y1) / 2; let wide = 0; for (let x = r.left - 30; x < r.right + 30; x += 0.5) if (x > 0 && mine(x, cy)) wide += 0.5;
+			const taken = []; for (const e of document.querySelectorAll('.top .chip, .top .btn, .top input, .top .me, .top .chance, .corner .chip, .corner.l, .hud .plate')) { if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden' || e === t) continue; const q = e.getBoundingClientRect(); for (const [x, y] of [[q.left + q.width / 2, q.top + q.height / 2], [q.left + 3, q.top + 3], [q.right - 3, q.bottom - 3], [q.left + 3, q.bottom - 3], [q.right - 3, q.top + 3]]) if (x > 0 && y > 0 && x < innerWidth && y < innerHeight && mine(x, y)) { taken.push(`${e.dataset.el || e.className.split(' ')[0]} at ${Math.round(x)},${Math.round(y)}`); break; } }
+			return { tall, wide, y0, y1, cx, cy, letters: [r.left, r.top, r.right, r.bottom].map(Math.round), taken }; });
+		check(`ways ${tag}: the wordmark's press area is a finger tall and as wide as its letters at least, and takes no press from Menu, the name, the chance's figure, the turn's mark, a chip or a plate`, area.tall >= 43.5 && area.wide >= area.letters[2] - area.letters[0] - 1 && !area.taken.length, `${area.tall} px tall (${area.y0} to ${area.y1}), ${area.wide} px wide; letters ${area.letters.join(',')}${area.taken.length ? '; TAKES ' + area.taken.join('; ') : ''}`);
+		await clean(page, `ways ${tag}: a battle's first choice, the wordmark a link`); await shot(page, `${tag}-ways-battle`);
+
+		// THE END: where a phone has put the wordmark away, the way home is the Menu's last row; else the wordmark
+		await playOut(page); const e0 = await read(page); await page.tap('[data-el=more]'); await page.waitForTimeout(300); const e = await read(page), last = lowest(e, ['sound', 'modelBtn']);
+		if (away) { check(`ways ${tag}: at the end the wordmark is put away, and under Menu "All games" is the last row, whole, on top, one row under the last that shows; no About, no Credits`, e.phase === 'over' && !e0.mark && good(e.home, 'All games') && under(e.home, last) && !e.about && !e.credits, `wordmark ${e0.mark ? 'shown' : 'away'}; ${last ? `${last.el} ${Math.round(last.t)}..${Math.round(last.b)}` : 'no row'} then ${at(e.home)}; ${at(e.about)} ${at(e.credits)}`);
+			await shot(page, `${tag}-ways-end`); const went = e.home ? await follow(page, e.home.l + e.home.w / 2, e.home.t + e.home.h / 2) : { url: 'no row', same: false };
+			check(`ways ${tag}: at the end a finger on "All games" goes to the page's home in the same tab`, /\/way-home\.txt$/.test(went.url) && went.same, `${went.url}${went.same ? '' : ', another tab'}`); }
+		else { check(`ways ${tag}: at the end the wordmark is on show and is the way home; the Menu holds none of the three rows`, e.phase === 'over' && !!e0.mark && /\/way-home\.txt$/.test(e0.mark.href) && !e.home && !e.about && !e.credits, `${e0.mark ? 'wordmark shown' : 'no wordmark'}; ${at(e.home)}`);
+			await page.tap('[data-el=more]'); await page.waitForTimeout(250); const went = e0.mark ? await follow(page, e0.mark.l + e0.mark.w / 2, e0.mark.t + e0.mark.h / 2) : { url: 'no wordmark', same: false };
+			check(`ways ${tag}: at the end a finger on the wordmark goes to the page's home in the same tab`, /\/way-home\.txt$/.test(went.url) && went.same, `${went.url}${went.same ? '' : ', another tab'}`); }
+		await done(page, `ways ${tag} battle and end`); }
+	// a finger on the wordmark in a battle, off its letters (the foot of its press area): the page's home, the same tab
+	{ const page = await open('win', size, OUT); await settle(page); await tapCalm(page, size);
+		const p = await page.evaluate(() => { const t = document.querySelector('.top .title'), r = t.getBoundingClientRect(), cx = r.left + r.width / 2; let y1 = -1; for (let y = 0.5; y < 90; y += 0.5) { const e = document.elementFromPoint(cx, y); if (e && (e === t || t.contains(e))) y1 = y; } return { x: cx, y: y1 - 3, under: Math.round(y1 - r.bottom) }; });
+		const went = await follow(page, p.x, p.y); check(`ways ${tag}: in a battle a finger at the foot of the wordmark's press area (${p.under} px under its letters) goes to the page's home in the same tab`, /\/way-home\.txt$/.test(went.url) && went.same, `${went.url}${went.same ? '' : ', another tab'}`); await done(page, `ways ${tag} wordmark`); }
 });
 
 for (const [tag, size] of [['galaxy', GALAXY], ['galaxy-short', GALAXY_SHORT], ['galaxy-wide', GALAXY_WIDE], ['galaxy-wide-short', GALAXY_WIDE_SHORT], ['412x735', [412, 735]], ['wide', WIDE]]) await run(`title ${tag}`, async () => {
