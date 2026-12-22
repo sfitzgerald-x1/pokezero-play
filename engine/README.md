@@ -41,6 +41,9 @@ interface Battle {
   note?: string;                        // a line the engine wants said once ("Your battle was brought back.")
   events: AsyncIterable<BattleEvent>;   // strictly in order; finishes after "end" or "failed"
   choose(choice: string, rqid: number): void;   // Showdown's own choice text: "move 2", "switch 4"
+  controls?(told: { rqid: number, shown: boolean, at: number }): void;   // optional: the screen's word that this
+                                        // request's buttons are on show and can be pressed, or are covered again
+                                        // (`at`: Date.now()). The browser engine reads his rhythm from it ('paced').
   forfeit(): void;
   close(): void;                        // the screen is gone
 }
@@ -522,15 +525,23 @@ them), `browser_bot.py`, and `net.json` (the graph's inputs and outputs).
   is hidden it waits. What it has worked out is kept in the worker's memory only, with the battle it belongs to:
   nothing is written to the device and nothing is sent. So a reload loses it: after a reload in mid-battle the
   choices so far are worked out again in the background, and after a reload at the end the whole breakdown is.
-  `'paced'` is the same, kept out of the way of a press it can expect, by two rules. (1) A player who presses at
-  once is left alone: while his last press came within 0.7 s of its request, the background begins no asking (it
-  could finish nothing in that time and would only be in the way of each press). (2) His rhythm: how long he takes
-  from a request to his press depends mostly on how much the screen had to show first, which the worker knows as the
-  number of lines the turn produced. A line is fitted through his last twelve presses, and in each turn the
-  background begins no asking later than the fitted gap, less twice the line's usual miss, an asking's length and a
-  margin. With two or three presses to go on it takes the soonest of them; with fewer it works freely. Choices it
-  did not reach are worked out at the end, as with the option off. An asking under way is still never interrupted:
-  a press that lands during one waits about a tenth of a second.
+  `'paced'` is the same with two short moments left to a press, each only for a rhythm that has SHOWN itself
+  hurried, and each over the moment he is slower. Otherwise it works whenever the engine is idle: while a turn is
+  shown, and while his choice is open and he thinks. (1) He pressed at once: if his last press came within 0.7 s of
+  its request (he skips the turn's showing), no asking is begun in the first 0.7 s of the next request. (2) He
+  presses as soon as his buttons are up: if his last three presses each came within a second of their buttons
+  coming up, no asking is begun while the buttons are up and have been for less than a second; the screen says when
+  they come up and when they are covered (`battle.controls`, below); where a screen says nothing, the request's
+  own time stands in. An asking under way is never interrupted: a press that lands during one waits for that one.
+  (The rule before this tried to foretell his press from his last twelve and to stop in good time. A person's
+  thinking varies too much for that: it expected every press at once and began nothing. Measured 22 Dec with a
+  player whose thinks vary between 2 and 40 s: 11 of 24 choices ready at the end under that rule; under this one
+  every choice in every game, also with the browser held to two cores, and 4 of his 311 presses met an asking and
+  waited for it (0.22 s the longest, on two cores). Even players, 1.5 s a think or 0.3 s after the buttons: every
+  choice ready but for the fastest on two cores; from none to 13 presses in 100 held in a pair of games, about 5 in
+  100 over all, up to about 0.2 s each. A player who skips every turn and presses at once: about one press in ten
+  waits up to 0.2 s, no more often than under the rule before (such waits occur with the background switched off
+  too), and his choices are worked out at the end.)
   `engine.stats()` says of the game just played (`breakdown.game`): `presses` and how many of them `met` an asking
   of the background's, and at the end how many `choices` had their samples `there` already. They count from when
   the page was last loaded. A page may show them to a tester; they are no part of a game's record. (A page that

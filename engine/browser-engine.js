@@ -85,7 +85,7 @@ export function browserEngine(options = {}) {
 	const shows = { chance: 'live', policy: 'after', beliefs: 'never', time: 'never', seat: 'never', breakdown: false, breakdownEarly: false, breakdownKeep: false, ...o.shows };
 	shows.breakdown = shows.breakdown === true && shows.seat !== 'never'; // (it is made from what the seat's copy said: no copy, no breakdown)
 	shows.breakdownKeep = shows.breakdownKeep === true && shows.breakdown; // (its results kept on this device for the most recent game: see `bk` below)
-	shows.breakdownEarly = shows.breakdown && (shows.breakdownEarly === true || shows.breakdownEarly === 'paced') ? shows.breakdownEarly : false; // (its working out begun during the battle: nothing more is shown, and nothing sooner. 'paced': and kept out of the way of a press it can expect)
+	shows.breakdownEarly = shows.breakdown && (shows.breakdownEarly === true || shows.breakdownEarly === 'paced') ? shows.breakdownEarly : false; // (its working out begun during the battle: nothing more is shown, and nothing sooner. 'paced': and two short moments are left to a hurried rhythm's press)
 	const absolute = (address) => new URL(address, globalThis.location?.href).href;
 	let worker = null, starting = null, failed = null, count = 0, statsWaiting = [];
 	const battles = new Map(), replays = new Map(), resumes = new Map();
@@ -407,6 +407,8 @@ export function browserEngine(options = {}) {
 			id, name: resumed ? k.name : taken, resumed, note, events,
 			version: said(version), // what it is played on (null where the host names no versions)
 			chosen: resumed, // a choice of his was taken in this battle before now (giving up is a loss, not "Leave")
+			// (the screen's word that a request's buttons are on show, or covered again: the paced background reads his rhythm from it)
+			controls(told) { if (!closed && !events.ended && told && shows.breakdownEarly) worker.postMessage({ type: 'controls', id: key, rqid: told.rqid, shown: told.shown === true, at: Number.isFinite(told.at) ? told.at : performance.timeOrigin + performance.now() }); },
 			choose(choice, rqid) { if (!closed && !events.ended) worker.postMessage({ type: 'choose', id: key, choice: String(choice), rqid, at: performance.timeOrigin + performance.now() }); },
 			forfeit() { if (!closed && !events.ended) worker.postMessage({ type: 'forfeit', id: key }); },
 			close() { if (closed) return; closed = true; battles.delete(key); events.end(); worker?.postMessage({ type: 'close', id: key }); },

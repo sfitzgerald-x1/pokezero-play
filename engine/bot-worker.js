@@ -284,7 +284,7 @@ function start(id, name, seeds, resume, seatKept, more = {}) {
 	const stream = new Sim.BattleStream(), players = Sim.getPlayerStreams(stream);
 	seeds = seeds || { battle: seed(), p1: seed(), p2: seed() };
 	const replay = resume ? { p1: resume.filter((l) => l.startsWith('>p1 ')), p2: resume.filter((l) => l.startsWith('>p2 ')), held: [], request: null } : null;
-	const b = { id, name, seeds, stream, players, replay, busy: 0, touched: 0, openAt: 0, shown: 0, obs: [], early: more.early || null, kept: more.kept || null, format: (version && version.format) || config.format || 'gen3randombattle', rqid: 0, open: null, lines: 0, turn: 0, thinking: [], policy: [], decisions: 0, over: false, forfeited: false, closed: false, refusals: 0,
+	const b = { id, name, seeds, stream, players, replay, busy: 0, touched: 0, openAt: 0, up: null, told: false, thinks: [], gap: null, early: more.early || null, kept: more.kept || null, format: (version && version.format) || config.format || 'gen3randombattle', rqid: 0, open: null, lines: 0, turn: 0, thinking: [], policy: [], decisions: 0, over: false, forfeited: false, closed: false, refusals: 0,
 		game: game0, input: [] };
 	state.battles.set(id, b);
 	// "From your seat": a second copy of the bot, owner p1, fed the visitor's stream alone. What it would have played
@@ -366,12 +366,12 @@ function start(id, name, seeds, resume, seatKept, more = {}) {
 		for await (const chunk of players.p1) {
 			if (b.closed) break;
 			let batch = [], ended = null, past = false, asked = null;
-			const flush = () => { if (batch.length) { release(); emit({ type: 'lines', lines: batch }); b.shown += batch.length; batch = []; } }; // lines after a choice: it is locked
+			const flush = () => { if (batch.length) { release(); emit({ type: 'lines', lines: batch }); batch = []; } }; // lines after a choice: it is locked
 			for (const line of chunk.split('\n')) {
 				if (line === '') continue;
 				if (line.startsWith('|request|')) {
 					flush();
-					const request = JSON.parse(line.slice(9)); request.rqid = ++b.rqid; b.open = request.wait ? null : b.rqid; asked = b.open; if (!request.wait) b.openAt = now();
+					const request = JSON.parse(line.slice(9)); request.rqid = ++b.rqid; b.open = request.wait ? null : b.rqid; asked = b.open; if (!request.wait) b.openAt = now(); b.up = null;
 					emit({ type: 'request', rqid: b.rqid, request });
 					if (b.replay && !request.wait && b.replay.p1.length) { b.replay.request = null; past = true; write(b.replay.p1.shift()); }
 				} else if (line.startsWith('|error|')) {
@@ -439,12 +439,13 @@ function start(id, name, seeds, resume, seatKept, more = {}) {
 	return b;
 }
 
-function choose(id, choice, rqid) {
+function choose(id, choice, rqid, pressed) {
 	const b = state.battles.get(id);
 	if (!b || b.over || b.closed || rqid !== b.open) return;
 	if (!/^(move|switch) [a-z0-9 ]{1,40}$/i.test(choice) && choice !== 'default') return post({ type: 'event', id, event: { type: 'refused', rqid, message: '[Invalid choice] Not a move or a switch.' } });
 	if (b.seat) { b.seat.sent = rqid; b.seat.played = choice; }
-	b.touched = now(); if (b.openAt) { b.obs.push({ gap: b.touched - b.openAt, n: b.shown }); if (b.obs.length > 200) b.obs.shift(); } b.shown = 0; // (how soon after its request each press came, and how many lines the screen had to show before it)
+	b.touched = now(); // (how long his buttons had been up when he pressed: by the screen's own word where it gives one (`controls`), else since the request)
+	if (b.openAt) { const at = Number.isFinite(pressed) ? pressed : bdAbs(b.touched); b.gap = Math.max(0, at - bdAbs(b.openAt)); b.thinks.push(Math.max(0, at - (b.told && b.up !== null ? b.up : b.told ? at : bdAbs(b.openAt)))); if (b.thinks.length > 12) b.thinks.shift(); } b.up = null;
 	b.write(`>p1 ${choice}`);
 }
 function forfeit(id) {
@@ -513,18 +514,19 @@ let queue = Promise.resolve();
 // every asking. An asking once begun is not interrupted: a press that lands during one waits for that one asking
 // (BD.presses says of each press how long it waited to be read here, whether such an asking was under way, and how
 // long after its request it was made).
-// PACED (the page's `shows.breakdownEarly: 'paced'`): the background keeps out of the way of a press it can expect.
-// (1) A player who presses at once is left alone. The background can do nothing for him (a choice takes longer to
-//     work out than he takes to press) and would only be in the way of every press. So while his last press came
-//     sooner after its request than HURRY, it begins no asking; his choices are worked out when he slows down, or
-//     at the end.
-// (2) HIS RHYTHM. How long he takes from a request to his press depends mostly on how much the screen had to show
-//     first, and the worker knows that (the number of lines the turn produced). A line is fitted through his last
-//     twelve presses (the gap, against that number), and in each turn the background begins no asking later than
-//     the fitted gap, less twice the line's usual miss, less an asking's length and a margin. With two or three
-//     presses to go on it takes the soonest of them in the line's place; with fewer it expects nothing and works
-//     freely. Measured (20 Dec, a regular player): with Fast on, presses that met an asking fell from 31% to 3%, and
-//     68 of 73 choices were still there at the end; at ordinary pace every choice was. A person's pace varies more.
+// PACED (the page's `shows.breakdownEarly: 'paced'`): the background works WHENEVER THE ENGINE IS IDLE, also while a
+// turn is shown and while his choice is open and he thinks. A press cannot be foretold (the first rule tried to,
+// from his last twelve presses, and a person's thinking varies so much that it expected every press at once and
+// began nothing: 22 Dec, the first real game had a quarter of its choices ready). What a press can meet is ONE asking
+// under way, and it waits for that one and no more. Two rhythms that have SHOWN themselves hurried are spared even
+// that, each for a short moment only, and it comes back the moment he is slower:
+// (1) HE PRESSED AT ONCE (his last press came within SKIP of its request: he skips the turn's showing): for the first
+//     SKIP of the next request no asking is begun. Nothing could be done for him in that time anyway.
+// (2) HE PRESSES AS SOON AS HIS BUTTONS ARE UP (his last three presses each came within HURRY of their buttons
+//     coming up; the screen says when they do: `controls`): no asking is begun while the buttons are up and have
+//     been for less than HURRY. While the turn is shown it works on. (Where a screen says nothing of its buttons,
+//     the request's own time stands in.)
+// Measured 22 Dec (the contract has the figures): at a person's uneven pace every choice ready and no press held.
 // Of the game just played the worker also counts the two figures that say how a person fared (stats().bd.game):
 // presses that met an asking of the background's, and choices whose heavy part was there at the end.
 const BD = { run: 0, seq: 0, why: 'asked', ctx: null, hidden: false, blocks: [], presses: [], early: { choices: 0, block: 0, usual: 0 }, game: { presses: 0, met: 0, there: null, choices: null } };
@@ -705,12 +707,12 @@ function bdEarly(b) {
 	}
 	if (x.over || x.pumping) return;
 	const c = x.c, live = () => !c.dead && !(b.closed && !b.over);
-	// (paced, above: the press to expect in this turn, and whether it is too late in the turn to begin an asking)
-	const HURRY = 700, PACED = b.early.pace === 'paced', margin = () => Math.max(150, BD.early.usual) * 1.1 + 50;
-	const expect = () => { const o = b.obs; if (o.length < 2) return Infinity;
-		if (o.length >= 4) { const w = o.slice(-12), mean = (f) => w.reduce((a, x) => a + f(x), 0) / w.length, mx = mean((x) => x.n), my = mean((x) => x.gap), sxx = mean((x) => (x.n - mx) ** 2), c = sxx > 0 ? Math.max(0, mean((x) => (x.n - mx) * (x.gap - my)) / sxx) : 0, t = my - c * mx, miss = Math.sqrt(mean((x) => (x.gap - t - c * x.n) ** 2)); return t + c * b.shown - 2 * miss; }
-		return Math.min(...o.map((x) => x.gap)); };
-	const late = () => { if (!PACED || b.over) return false; const last = b.obs[b.obs.length - 1]; if (last && last.gap < HURRY) return true; return b.open !== null && now() - b.openAt > expect() - margin(); };
+	// (paced, above: the two signs of a hurried rhythm, and the short moments that are then left to his press)
+	const SKIP = 700, HURRY = 1000, RUN = 3, PACED = b.early.pace === 'paced';
+	const hurried = () => { const t = b.thinks.slice(-RUN); return t.length === RUN && t.every((ms) => ms < HURRY); };
+	const late = () => { if (!PACED || b.over || b.open === null) return false; const t = bdAbs(now());
+		if (b.gap !== null && b.gap < SKIP && t - bdAbs(b.openAt) < SKIP) return true; // (1) he pressed at once last time
+		if (!hurried()) return false; const up = b.told ? b.up : bdAbs(b.openAt); return up !== null && t - up < HURRY; }; // (2) his buttons have only just come up
 	const idle = async () => { let waited = false;
 		while (live() && !x.over && (BD.hidden || (!b.over && (b.busy > 0 || b.seat.pend > 0 || now() - b.touched < 60)) || late())) { waited = true; await new Promise((resolve) => setTimeout(resolve, 25)); }
 		if (waited) c.begin(); return live(); };
@@ -791,6 +793,8 @@ const seed16 = (seed) => (Number(seed[0]) * 7919 + Number(seed[1]) * 31 + Number
 
 self.onmessage = (message) => {
 	const m = message.data;
+	// the screen's word that the open request's buttons are on show and can be pressed (or are covered again): read at once
+	if (m.type === 'controls') { const b = state.battles.get(m.id); if (b && !b.over && m.rqid === b.open) { b.told = true; b.up = m.shown ? (Number.isFinite(m.at) ? m.at : bdAbs(now())) : null; } return; }
 	// a press: how long it waited to be read here, and whether an asking of the background's was under way when it was made
 	if (m.type === 'choose' && Number.isFinite(m.at)) { { const b = state.battles.get(m.id), asking = BD.blocks.some(([from, to]) => m.at >= from && m.at < to); BD.game.presses++; if (asking) BD.game.met++; BD.presses.push({ wait: Math.round((bdAbs(now()) - m.at) * 10) / 10, asking, after: b && b.openAt ? Math.round(m.at - bdAbs(b.openAt)) : null }); } if (BD.presses.length > 2000) BD.presses.splice(0, 1000); }
 	queue = queue.then(async () => {
@@ -800,7 +804,7 @@ self.onmessage = (message) => {
 		else if (m.type === 'breakdown') breakdown(m.key, m.record, m.options || {});
 		else if (m.type === 'breakdown-stop') bdStop(m.why);
 		else if (m.type === 'breakdown-hidden') BD.hidden = !!m.hidden;
-		else if (m.type === 'choose') choose(m.id, m.choice, m.rqid);
+		else if (m.type === 'choose') choose(m.id, m.choice, m.rqid, m.at);
 		else if (m.type === 'forfeit') forfeit(m.id);
 		else if (m.type === 'close') close(m.id);
 		else if (m.type === 'replay') post({ type: 'replayed', key: m.key, result: await replay(m.game) });
