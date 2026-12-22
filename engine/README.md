@@ -77,7 +77,12 @@ on the test machine the first deal took 0.45 s, later ones nothing). A screen fi
 'function'`. The server engine has it when started with `deal: true`: a server deals when a battle begins, so the
 battle is begun on the server when the six are asked for (see "On a server" below).
 
-    deal({ name })  ->  { id, team, started, chosen, seeds: 'issued' | 'own' | 'host' }
+    deal({ name })  ->  { id, team, started, chosen, seeds: 'issued' | 'own' | 'host', games? }
+
+- `games` (a whole number, given only where the host says it; the in-browser engine with a host that deals): how
+  many games **this name** has on the host's board, on the model's line of training, as the board counts a name.
+  It is the name's count, never a person's: a stranger who types a name that has games is told the same number.
+  It is as it was when these six were dealt (kept on the device with the deal).
 
 - `team` is the visitor's first request's `side.pokemon`: the six in order, each with ident, details, condition,
   stats, moves, item and ability. `id` is the battle's id.
@@ -267,8 +272,12 @@ for await (const e of events) { /* choices, then entry (k of n), then done | fai
 ```
 
 - `{ type: 'choices', n, choices }` comes first and at once, with no working out: what the record itself says of
-  each locked choice, in order: `{ rqid, turn, decision, forced, his: { kind, name }, pick: { kind, name }, matched,
-  before }`. `rqid`, `turn` and `decision` are the `seat` event's for that choice; `forced` is a forced switch;
+  each locked choice, in order: `{ rqid, turn, decision, forced, only, his: { kind, name }, pick: { kind, name },
+  matched, before }`. `rqid`, `turn` and `decision` are the `seat` event's for that choice; `forced` is a forced
+  switch; `only: true` (given only where it is so) says the choice had **one option**: a lone Struggle, a move he
+  was locked into while held in, a turn of recharging, the last Pokemon sent in. There was nothing to weigh there,
+  so nothing is worked out for it: a screen that counts his choices counts those without `only`, and says of an
+  `only` turn that it was his only move;
   `pick` is the network's first choice from his seat; `matched` is whether he played it; `before` is his chance at
   that request **as the network sees it from his seat** (the `seat` event's `chance`). It is not the `chance` event
   of that turn, which is the bot's own estimate made with the bot's team in view: the two differ by 3 points in the
@@ -277,7 +286,9 @@ for await (const e of events) { /* choices, then entry (k of n), then done | fai
 - `{ type: 'entry', k, n, entry }` once for each choice, in order, as each is worked out: the first after about a
   second, the rest one by one over some tens of seconds (measured: 1.5 to 3 s a choice in a browser where one
   decision of the bot takes 0.3 s; the most for a player who rarely plays the pick). An entry is the choice's head as above, and:
-  - `state`: `'done'`, or `'could-not'` with `why` (`'record'`: the record does not say what he played there;
+  - `state`: `'only'` for a choice with one option: its entry comes at once, with the head, `only: true`,
+    `grade: null` and `after`, and no figure, band, luck or mark (a turn's luck is not said where he had no choice);
+    else `'done'`, or `'could-not'` with `why` (`'record'`: the record does not say what he played there;
     `'refused'` or `'pick-refused'`: the simulator would not take the option again, or would not take the pick;
     `'stuck'`). A could-not entry has the head and `grade` (`'matched'` where he played the pick) and nothing else.
     It is not tried again: the same battle gives the same breakdown.
@@ -296,7 +307,7 @@ for await (const e of events) { /* choices, then entry (k of n), then done | fai
     lucky with no mark, and hold a mark with no luck.
   - `grade`: `'matched'`; `'below'` where `worth` is 10 points or more under the pick with its whole band beyond 5;
     `'above'` likewise over; else `null`. The words for them are the screen's. `samples`: how many dice were tried.
-- Then one of: `{ type: 'done', summary }` with `summary: { n, matched, below, above, none, couldNot, lucky }`
+- Then one of: `{ type: 'done', summary }` with `summary: { n, matched, below, above, none, only, couldNot, lucky }` (`only`: the one-option choices, in `n` and in no other count)
   (`none`: worked out, no grade; `lucky`: the three largest luck turns as `{ rqid, turn, luck, marks }`);
   `{ type: 'failed', code }` (`'off'`: not offered; `'record'`: not a record this engine can work through;
   `'version'`: played on a version this page does not hold; `'error'`); `{ type: 'stopped', why }`.
@@ -460,6 +471,10 @@ happened to win.
   offers none. In them: every grade, a lucky turn that is also graded below (`win`, turn 26), forced switches,
   and these marks: `crit`, `miss`, `knockout`, a flinch, a turn lost to paralysis, a `tie`.
 - Not in any fixture: a multi-hit move, two forced switches in a row, a hazard, a tie.
+- One long recorded battle is kept apart, in `fixtures/long/` (its own `index.json`, `README.md` and `check.mjs`;
+  3.4 MB; `fixtures/index.json` does not list it and no page of the game loads it): 1,000 turns to the simulator's
+  turn limit, a tie, with the simulator's warnings from 500 turns before it and a breakdown of 1,001 entries of
+  which 942 are one-option choices. A development page gives it to `replayEngine({ fixtures: [it] })`.
 
 ## The browser engine
 
@@ -529,7 +544,8 @@ them), `browser_bot.py`, and `net.json` (the graph's inputs and outputs).
   held to the game it was made for: the battle's seeds, the options asked (the tables and the simulator's version
   among them), the model's checksum, the breakdown's own version (`BDV`, raised whenever its rule or dice change),
   each choice's samples to every input before its round and the round's own inputs, and the whole breakdown to all
-  the battle's inputs. What does not match is dropped and worked out afresh, never shown. It is replaced when the
+  the battle's inputs. What does not match is dropped and worked out afresh, never shown; so is a kept
+  breakdown with an entry that is not as the engine makes one (a damaged store), whole. It is replaced when the
   next battle starts, dropped after seven days, and removed by `engine.forgetBreakdown()` (a page calls it when the
   visitor leaves the battle screen, and with its "forget"). A store that is full or refused keeps nothing and says
   nothing. The note is sent nowhere and is no part of a game's record.

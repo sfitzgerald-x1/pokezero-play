@@ -218,7 +218,7 @@ export function replayEngine(options = {}) {
 			if (o.breakdown === false || !f.breakdown) return finish({ type: 'failed', code: 'off' });
 			breaking?.('asked'); breaking = stop;
 			const seats = f.events.filter((e) => e.type === 'thinking' && e.kind === 'seat').sort((a, b) => a.data.rqid - b.data.rqid), name = (x) => (x ? { kind: x.kind, name: x.name } : null);
-			const choices = seats.map((t) => ({ rqid: t.data.rqid, turn: t.turn, decision: t.decision, forced: !!t.data.forced, his: name(t.data.options[t.data.played]), pick: name(t.data.options[t.data.top]), matched: t.data.played === t.data.top, before: t.data.chance }));
+			const choices = seats.map((t) => ({ rqid: t.data.rqid, turn: t.turn, decision: t.decision, forced: !!t.data.forced, ...(t.data.options.length === 1 ? { only: true } : {}), his: name(t.data.options[t.data.played]), pick: name(t.data.options[t.data.top]), matched: t.data.played === t.data.top, before: t.data.chance }));
 			const { entries, summary } = f.breakdown;
 			events.push({ type: 'choices', n: choices.length, choices });
 			for (let k = 0; k < entries.length; k++) { if (o.breakdownPace > 0) await sleep(o.breakdownPace); if (over) return; events.push({ type: 'entry', k: k + 1, n: entries.length, entry: entries[k] }); }

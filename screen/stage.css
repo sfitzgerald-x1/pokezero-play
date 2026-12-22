@@ -644,6 +644,10 @@
    plays an option is the small muted figure by its bar in the lists. */
 .pz .rvm { width: calc(var(--r) * 0.8); height: calc(var(--r) * 0.8); flex: none; }
 .pz .rk { display: inline-flex; align-items: center; gap: calc(var(--r) * 0.35); white-space: nowrap; }
+/* a choice with one option: said, with no figure, grade or mark */
+.pz .rk.solo { gap: calc(var(--r) * 0.3); } .pz .rvb.solo { grid-template-columns: minmax(0, 1fr); } .pz .rvb .solo, .pz .detail .then .rvt .solo { color: var(--text); white-space: nowrap; }
+/* a note's words are never under 10 px (at a 1024 window their own size falls a hair short of it) */
+.pz .toast { font-size: max(10px, calc(var(--r) * 0.875)); }
 .pz .rk.same .rvm, .pz .rk.close .rvm { color: #aeb7c8; } .pz .rk.below .rvm { color: var(--net); } .pz .rk.above .rvm { color: var(--amber); } .pz .rk.luck .rvm { color: var(--ink); }
 .pz .over-h .agree[hidden] { display: none; } .pz .over-h .agree { margin-left: auto; } .pz .over-h .rvs:empty { display: none; }
 .pz .over-h .rvs { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: calc(var(--r) * 0.3) calc(var(--r) * 1.2); color: var(--text); min-width: 0; }

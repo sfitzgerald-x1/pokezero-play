@@ -46,6 +46,8 @@ async function recorded(page) {
 	return p;
 }
 const skip = (page) => page.tap('[data-el=skip]', { timeout: 2500 }).catch(() => {}); // the Skip chip: there is no key on a phone
+// Every note that stands in the given time, read each 150 ms (a note comes in and goes by itself, so one look can miss it); with a phase, only while the screen is in it.
+const notes = (page, ms, phase = null) => page.evaluate(async ([ms, phase]) => { const t = document.querySelector('.pz .toast'), seen = new Map(), t0 = performance.now(); while (performance.now() - t0 < ms) { if ((!phase || window.stage.peek().phase === phase) && t.classList.contains('on') && Number(getComputedStyle(t).opacity) > 0.05 && t.getClientRects().length && t.textContent.trim()) seen.set(t.textContent.trim(), Math.round(performance.now() - t0)); await new Promise((r) => setTimeout(r, 150)); } return [...seen].map(([said, at]) => `"${said.slice(0, 48)}" still at ${at} ms`); }, [ms, phase]);
 async function playOut(page, limit = 400) { let n = 0; for (; n < limit; n++) { await settle(page); if ((await peek(page)).phase === 'over') { await page.waitForTimeout(800); break; } await recorded(page); await skip(page); } return n; } // (the end frame comes in over 0.6 s: it is looked at when it is whole)
 const turnTo = async (page, pred, limit = 80) => { for (let i = 0; i < limit; i++) { await settle(page); const p = await peek(page); if (p.phase === 'over') return null; if (pred(p)) return p; await recorded(page); await skip(page); } return null; };
 const rotate = async (page, [width, height]) => { await page.setViewportSize({ width, height }); await page.waitForTimeout(400); };
@@ -74,6 +76,9 @@ const audit = (page, safe = null) => page.evaluate((safe) => {
 		if (text && !svg && inView) { const cs = getComputedStyle(e), clips = cs.overflowX === 'hidden' || cs.overflowX === 'clip'; /* words cut by their own box (an ellipsis is a cut), or run out of it where it does not clip: read as THIS run's fonts draw them */
 			if (clips && e.scrollWidth > e.clientWidth + 1) cut.push(`${name(e)} "${e.textContent.trim().slice(0, 22)}" needs ${e.scrollWidth}, has ${e.clientWidth}`);
 			else if (!clips && cs.display !== 'inline' && cs.overflowX === 'visible' && !e.matches('.fm, .move, .world *')) { const rg = document.createRange(); rg.selectNodeContents(e); const t = rg.getBoundingClientRect(); if (t.width > 0 && (t.right > r.right + 1.5 || t.left < r.left - 1.5)) cut.push(`${name(e)} "${e.textContent.trim().slice(0, 22)}" runs ${Math.round(Math.max(t.right - r.right, r.left - t.left))} px out of its box`); } }
+		if (!svg && inView && e.matches('input:not([type]), input[type=text]') && e.value && e.value.length <= 14) { /* a FIELD clips its words at its edge and says nothing of it: a name of up to fourteen characters (a first visit's is "Guest" and eight digits) must stand whole in it as THIS run's fonts draw it; a longer one he typed is shown from its start, as a field does */
+			const cs = getComputedStyle(e), cx = document.createElement('canvas').getContext('2d'); cx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; const need = cx.measureText(e.value).width, has = r.width - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, k) => n + (parseFloat(cs[k]) || 0), 0);
+			if (need > has + 0.5) cut.push(`${name(e)} holds "${e.value}", which needs ${need.toFixed(1)}, has ${has.toFixed(1)}`); }
 		const pressed = !svg && e.matches('button, input, [role=button], .pip[data-mon], .go') && !e.matches('.gm .who'); // (on a phone a game's whole row presses its name: the row is measured where the board is)
 		const mark = e.matches('.pip[data-mon]') && !!pz.dataset.phone; // on a phone the other side's six marks are 44 px tall and a sixth of its plate wide: the one thing pressed that is narrower than 44 px
 		if (pressed && inView && (r.height < 43.5 || (mark ? r.width < 20 : r.width < 43.5))) low.push(`${name(e)} ${Math.round(r.width)}x${Math.round(r.height)}`);
@@ -115,8 +120,9 @@ const plateClear = (page) => page.evaluate(() => { const q = (s) => document.que
 // proof (a rejection outside any scenario). It is asked for again, and a failure outside a scenario is a FAIL line.
 const fetched = async (route) => { for (let i = 0; ; i++) { try { return await route.fetch({ timeout: 45000 }); } catch (e) { if (i >= 2) throw e; } } };
 process.on('unhandledRejection', (e) => { check('the proof itself: nothing failed outside a scenario', false, String((e && e.message) || e).split('\n')[0]); });
+let ended = false; /* UNTIL=part of a scenario's name: the proof stops before that scenario (with FROM on a second machine the same proof is run in two parts, each scenario once) */
 let resumed = !process.env.FROM; /* FROM=part of a scenario's name: the proof is taken up from that scenario on (to read the later ones sooner on a second machine; a whole proof is run without it) */
-const run = async (name, fn) => { if (!resumed) { if (name.includes(process.env.FROM)) resumed = true; else return; } if (only && !only.split(',').some((o) => name.includes(o))) return; /* (several parts of names may be given, with commas) */ console.log('\n== ' + name); try { await fn(); } catch (e) { check(name + ': ran', false, e.message.split('\n')[0]); } };
+const run = async (name, fn) => { if (process.env.UNTIL && name.includes(process.env.UNTIL)) ended = true; if (ended) return; if (!resumed) { if (name.includes(process.env.FROM)) resumed = true; else return; } if (only && !only.split(',').some((o) => (o.startsWith('=') ? name === o.slice(1) : name.includes(o)))) return; /* (several parts of names may be given, with commas; =name is that scenario alone) */ console.log('\n== ' + name); try { await fn(); } catch (e) { check(name + ': ran', false, e.message.split('\n')[0]); } };
 const calm = (size) => (size[0] > size[1] ? [8, Math.round(size[1] * 0.3)] : [8, Math.round(size[1] * 0.36)]); // a place in the scene that is no Pokemon, plate, card or chip: its left edge
 // (where that place is taken, as by his own Pokemon upright at its larger size, the first place in the scene that is none of those)
 const calmAt = (page, size) => page.evaluate(([fx, fy]) => { const sc = document.querySelector('.scene').getBoundingClientRect(), one = (x, y) => { if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return true; const e = document.elementFromPoint(x, y); return !!e && !e.closest('.hit, .hud, button, .card, .tray, .top, .seat, .sheet, .teamp, .msg, .over, .weather, .caption, .corner, .toast, .soundpop'); },
@@ -234,6 +240,7 @@ for (const [tag, size] of Object.entries(S24)) {
 		check(`forfeit ${tag}: the second tap ends the battle`, /forfeited/.test(await page.textContent('.over h1')), await page.textContent('.over h1'));
 		{ const gone = await page.evaluate(() => ({ over: getComputedStyle(document.querySelector('.over')).opacity, slots: [...document.querySelectorAll('.slot')].map((e) => getComputedStyle(e).opacity) })); check(`forfeit ${tag}: the end frame is whole and the two Pokemon that still stood are gone from behind it`, gone.over === '1' && gone.slots.every((o) => o === '0'), JSON.stringify(gone)); }
 		check(`forfeit ${tag}: and the chip it was given up from is shut, with nothing of it over the end`, await page.evaluate(() => document.querySelector('.pz').dataset.more !== 'open' && document.querySelector('[data-el=more]').getAttribute('aria-expanded') === 'false') && !(await shows(page, '[data-el=sound]')), await page.evaluate(() => document.querySelector('.pz').dataset.more)); await shot(page, `${tag}-forfeit-end`); await clean(page, `forfeit ${tag}, the end`);
+		{ const seen = await notes(page, 5600, 'over'); check(`forfeit ${tag}: and no note stands over the end frame in the six seconds after`, seen.length === 0, seen.join('; ') || 'none'); }
 		await done(page, `forfeit ${tag}`);
 	});
 	await run(`bench ${tag}`, async () => {
@@ -1924,19 +1931,70 @@ for (const [tag, size] of [['galaxy', GALAXY], ['galaxy-short', GALAXY_SHORT], [
 		await done(page, `made ${tag} ${id}`);
 	}); }
 
-// The simulator's warning of the turn limit is said where the battle's sentence stands: whole in its strip and the
-// window, at the four small sizes (the recording is given the warning on its way to the page).
-for (const [tag, size] of [['galaxy', GALAXY], ['galaxy-short', GALAXY_SHORT], ['galaxy-wide', GALAXY_WIDE], ['galaxy-wide-short', GALAXY_WIDE_SHORT]]) await run(`limit ${tag}`, async () => {
-	const SAYS = 'This battle will end in a tie at turn 1000: 500 turns left.', warn = (page) => page.route('**/fixtures/sim-skies.json', async (route) => { const r = await fetched(route), f = JSON.parse(await r.text()), first = f.events.find((e) => e.type === 'lines'); first.lines.splice(first.lines.findIndex((l) => l.startsWith('|turn|')) + 1, 0, '|bigerror|You will auto-tie if the battle doesn\'t end in 500 turns (on turn 1000).'); await route.fulfill({ response: r, body: JSON.stringify(f) }); });
-	const page = await open('sim-skies', size, '', {}, warn); await settle(page); await page.waitForTimeout(600);
-	const upright = size[0] < size[1];
-	const m = await page.evaluate((upright) => { const cap = document.querySelector('.pz .toast.on'), gap = document.querySelector('.pz .caption .main'); if (!cap || !cap.getClientRects().length) return null; const b = cap.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(cap); const rs = [...rg.getClientRects()].filter((r) => r.width > 0.5), mids = []; for (const r of rs) { const y = (r.top + r.bottom) / 2; if (!mids.some((t) => Math.abs(t - y) < 6)) mids.push(y); }
-		const st = b, out = rs.filter((r) => r.left < -0.6 || r.right > innerWidth + 0.6 || r.left < st.left - 0.6 || r.right > st.right + 0.6 || r.top < st.top - 2 || r.bottom > st.bottom + 2 || r.bottom > b.bottom + 2).length; /* against the strip (the note's own box upright), by 2 px up and down: a line's own box in a phone's serif is taller than the line (its letters are not); a line the clamp hides would stand under the sentence's box */
-		const hit = (sel) => [...document.querySelectorAll(sel)].some((e) => { if (!e.getClientRects().length) return false; const r = e.getBoundingClientRect(); return !(b.right <= r.left || b.left >= r.right || b.bottom <= r.top || b.top >= r.bottom); });
-		return { text: cap.textContent.trim(), lines: mids.length, out, px: parseFloat(getComputedStyle(cap).fontSize), box: [b.left, b.top, b.right, b.bottom].map(Math.round), inWindow: b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, over: ['.hud .plate', '.tray', '.top', '.corner.r .chip', '.hud.net .pips'].filter(hit), gap: !!gap && gap.getClientRects().length > 0 && !!gap.textContent }; }, upright);
-	check(`limit ${tag}: the warning is said whole by the calm note, in the window, over no plate, chip or button, 12 px at least, and no sentence is left at the choice`, !!m && m.text === SAYS && !m.out && m.inWindow && !m.over.length && !m.gap && m.px >= 12 && m.lines <= 4, m ? `"${m.text}" · ${m.lines} line(s) at ${m.px} px in ${m.box}${m.out ? `; ${m.out} piece(s) out of its box` : ''}${m.over.length ? '; over ' + m.over.join(', ') : ''}${m.gap ? '; and a sentence is still shown at the choice' : ''}` : 'not on show');
-	await clean(page, `limit ${tag}`); await shot(page, `${tag}-limit`); await done(page, `limit ${tag}`);
+// The simulator's warning of the turn limit, in the simulator's own order: it is the LAST line of the turn before, and the
+// new turn's line then takes the battle's sentence away. On a phone the screen's calm note says it at the choice of the
+// turn it speaks of: drawn, whole, in the window, over no plate, chip or button, with no sentence left standing; once, for
+// a note's six seconds; after Skip too; and the simulator's other talk is not said so. A forfeit while it stands leaves
+// no note over the end frame. (The recording is given the lines on its way to the page, before the `|turn|` line of its
+// opening or of its first turn.)
+const SMALL = [['galaxy', GALAXY], ['galaxy-short', GALAXY_SHORT], ['galaxy-wide', GALAXY_WIDE], ['galaxy-wide-short', GALAXY_WIDE_SHORT]];
+const noteAt = (page) => page.evaluate(() => { const pz = document.querySelector('.pz'), t = pz.querySelector('.toast'), gap = pz.querySelector('.caption .main'), on = t.classList.contains('on') && t.getClientRects().length > 0, b = t.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(t);
+	const rs = on ? [...rg.getClientRects()].filter((r) => r.width > 0.5) : [], mids = []; for (const r of rs) { const y = (r.top + r.bottom) / 2; if (!mids.some((m) => Math.abs(m - y) < 6)) mids.push(y); }
+	const out = rs.filter((r) => r.left < -0.6 || r.right > innerWidth + 0.6 || r.left < b.left - 0.6 || r.right > b.right + 0.6 || r.top < b.top - 2 || r.bottom > b.bottom + 2).length; /* (by 2 px up and down: a line's own box in a phone's serif is taller than the line; its letters are not) */
+	const hit = (sel) => [...pz.querySelectorAll(sel)].some((e) => { if (!e.getClientRects().length || getComputedStyle(e).visibility === 'hidden') return false; const r = e.getBoundingClientRect(); return !(b.right <= r.left || b.left >= r.right || b.bottom <= r.top || b.top >= r.bottom); });
+	return { on, text: on ? t.textContent.trim() : '', calm: t.classList.contains('calm'), opacity: Number(getComputedStyle(t).opacity), lines: mids.length, out, px: parseFloat(getComputedStyle(t).fontSize), box: [b.left, b.top, b.right, b.bottom].map(Math.round), inWindow: on && b.left >= 0 && b.top >= 0 && b.right <= innerWidth && b.bottom <= innerHeight, over: on ? ['.hud .plate', '.tray', '.top', '.corner.r .chip', '.hud.net .pips'].filter(hit) : [], gap: gap && gap.getClientRects().length ? gap.textContent.trim() : '', phase: window.stage.peek().phase }; });
+const noteGood = (m, says) => m.on && m.calm && m.opacity > 0.95 && m.text === says && m.phase === 'choose' && !m.out && m.inWindow && !m.over.length && !m.gap && m.px >= 12 && m.lines <= 4;
+const noteSays = (m) => (m.on ? `"${m.text}" · ${m.lines} line(s) at ${m.px} px in ${m.box}${m.opacity > 0.95 ? '' : `, at opacity ${m.opacity}`}${m.out ? `; ${m.out} piece(s) out of its box` : ''}${m.over.length ? '; over ' + m.over.join(', ') : ''}` : 'NO NOTE on show') + (m.gap ? `; a sentence is left at the choice: "${m.gap}"` : '');
+for (const [tag, size] of SMALL) for (const when of ['opening', 'after Skip']) await run(`limit ${tag} ${when}`, async () => {
+	const SAYS = 'This battle will end in a tie at turn 1000: 500 turns left.', nth = when === 'opening' ? 0 : 1;
+	const warn = (page) => page.route('**/fixtures/sim-skies.json', async (route) => { const r = await fetched(route), f = JSON.parse(await r.text()), ev = f.events.filter((e) => e.type === 'lines')[nth], at = ev.lines.findIndex((l) => l.startsWith('|turn|')); ev.lines.splice(at < 0 ? ev.lines.length : at, 0, '|-start|p1a: Milotic|perish3', '|-start|p1a: Milotic|confusion', '|-boost|p1a: Milotic|atk|2', '|-unboost|p1a: Milotic|def|1', '|-start|p1a: Milotic|move: Leech Seed', '|upkeep', '|bigerror|You will auto-tie if the battle doesn\'t end in 500 turns (on turn 1000).', '|bigerror|Other talk of the simulator.'); await route.fulfill({ response: r, body: JSON.stringify(f) }); });
+	const page = await open('sim-skies', size, '', {}, warn); await settle(page);
+	if (nth) { await recorded(page); await skip(page); await settle(page); }
+	await page.waitForTimeout(600); const m = await noteAt(page), chips = await page.evaluate(() => [...document.querySelectorAll('.hud.you .plate .mods .mod')].filter((e) => e.getClientRects().length).length);
+	check(`limit ${tag} ${when}: in the simulator's own order the warning stands DRAWN as the calm note at the choice of the turn it speaks of: whole, in the window, over no plate, chip or button, 12 px at least, no sentence left, and none of the simulator's other talk; his plate at its tallest (five conditions on his Pokemon)`, noteGood(m, SAYS) && chips >= 1, `${noteSays(m)}; his plate shows ${chips} chip(s)`);
+	await clean(page, `limit ${tag} ${when}`); await shot(page, `${tag}-limit${nth ? '-skip' : ''}`);
+	if (!nth) { await page.waitForTimeout(5800); const late = await notes(page, 900); check(`limit ${tag}: the note goes by itself after its six seconds and is not said again at the same choice`, late.length === 0, late.join('; ') || 'none'); }
+	if (!nth) { /* the "faster" mark's note in the same state (his plate at its tallest): pressed, it stands whole in the window, on no plate, chip or button */
+		const at = await page.evaluate(() => { const c = document.querySelector('.hud.you .plate .s .first'); if (!c || !c.getClientRects().length) return null; const r = c.getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; });
+		if (at) { await page.touchscreen.tap(at[0], at[1]); await page.waitForTimeout(450); } const h = await noteAt(page);
+		check(`limit ${tag}: with his plate at its tallest the "faster" mark's note, pressed, stands whole in the window, over no plate, chip or button, with no word cut`, !!at && h.on && /is confirmed faster than/.test(h.text) && h.opacity > 0.95 && !h.out && h.inWindow && !h.over.length && h.px >= 12, at ? noteSays(h) : 'no mark on his plate');
+		await clean(page, `limit ${tag}: the mark's note`); await shot(page, `${tag}-limit-mark`); }
+	else { await page.tap('[data-el=more]'); await page.tap('[data-el=forfeit]'); await page.waitForTimeout(150); await page.tap('[data-el=forfeit]'); const seen = await notes(page, 7500, 'over');
+		check(`limit ${tag}: a forfeit while the note stands leaves no note over the end frame`, (await peek(page)).phase === 'over' && seen.length === 0, seen.join('; ') || 'none in 7.5 s'); }
+	await done(page, `limit ${tag} ${when}`);
 });
+
+// After a forfeit the end frame says the result itself, and no note stands over it: read each 150 ms for seven seconds
+// from his second press, at the four small sizes (the sentence the forfeit leaves was once said by a note here).
+for (const [tag, size] of SMALL) await run(`forfeit note ${tag}`, async () => {
+	const page = await open('win', size); await settle(page); await recorded(page); await skip(page); await settle(page);
+	await page.tap('[data-el=more]'); await page.tap('[data-el=forfeit]'); await page.waitForTimeout(150); await page.tap('[data-el=forfeit]');
+	const seen = await notes(page, 7500, 'over');
+	check(`forfeit note ${tag}: after a forfeit at a choice no note stands over the end frame`, (await peek(page)).phase === 'over' && seen.length === 0, seen.join('; ') || 'none in 7.5 s');
+	await clean(page, `forfeit note ${tag}, the end`); await done(page, `forfeit note ${tag}`);
+});
+
+// A choice with one option: the end's counts say "K with no choice" beside "Matched N of M", and such a turn, opened, says
+// "Your only move." or, for one sent in, "Your only Pokémon left.": each whole, on one line, inside the window, at the four
+// small sizes, side to side (the short loss holds one of each: turn 13 and turn 15).
+for (const [tag, size] of SMALL) await run(`only ${tag}`, async () => {
+	const page = await open('loss-short', size, '&lenient=1&breakdown=1&breakdownPace=0&models=kept'); await playOut(page); await page.waitForSelector('.over .big svg', { timeout: 60000 });
+	await page.waitForFunction(() => { const s = document.querySelector('[data-el=rvsum] .rk.solo'); return !!s && s.getClientRects().length > 0; }, null, { timeout: 60000 }).catch(() => {}); await page.waitForTimeout(600);
+	const whole = (page, sel) => page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((e) => e.getClientRects().length).map((e) => { const rg = document.createRange(); rg.selectNodeContents(e); const rs = [...rg.getClientRects()].filter((r) => r.width > 0.5), mids = []; for (const r of rs) { const y = (r.top + r.bottom) / 2; if (!mids.some((m) => Math.abs(m - y) < 6)) mids.push(y); } const b = e.getBoundingClientRect(), cs = getComputedStyle(e);
+		return { text: e.textContent.replace(/\s+/g, ' ').trim(), lines: mids.length, inside: rs.every((r) => r.left >= -0.5 && r.right <= innerWidth + 0.5), /* (side to side: an opened turn stands in the end frame's own scroll, which may be below the window's foot) */ cut: (cs.overflowX !== 'visible' && e.scrollWidth > e.clientWidth + 1) || rs.some((r) => r.right > b.right + 1.5 || r.left < b.left - 1.5), px: parseFloat(cs.fontSize) }; }), sel);
+	const ok = (w) => w.lines === 1 && w.inside && !w.cut && w.px >= 12, say = (ws) => ws.map((w) => `"${w.text}" ${w.lines} line(s) at ${w.px} px${w.inside ? '' : ', PAST THE WINDOW\'s SIDE'}${w.cut ? ', CUT' : ''}`).join('; ') || 'not on show';
+	const sum = await whole(page, '[data-el=rvsum] .rk');
+	check(`only ${tag}: the end's counts say "2 with no choice" beside "Matched 3 of 19" (the 21 choices less the two with one option), each whole on one line inside the window`, sum.some((w) => w.text === '2 with no choice') && sum.some((w) => /^Matched 3 of 19/.test(w.text)) && sum.every(ok), say(sum));
+	await clean(page, `only ${tag}: the end with its counts`); await shot(page, `${tag}-only-end`);
+	for (const [turn, words] of [[13, 'Your only move.'], [15, 'Your only Pokémon left.']]) {
+		const opened = await page.evaluate((turn) => { const r = document.querySelector(`.over .big rect.pick[data-turn="${turn}"]`); if (!r) return false; r.dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; }, turn); await page.waitForTimeout(700);
+		const solo = await whole(page, '.detail span.solo, .detail .rvb.solo .nm'), head = await page.evaluate(() => { const t = document.querySelector('.detail .dh .t'); return t ? t.textContent.trim() : ''; });
+		check(`only ${tag}: turn ${turn}, opened, says "${words}" whole on one line, and beside a move its name whole on that line`, opened && head === `Turn ${turn}` && solo.some((w) => w.text === words) && solo.every(ok) && (turn !== 13 || await page.evaluate(() => { const n = document.querySelector('.detail .rvb.solo .nm'), w = document.querySelector('.detail .rvb.solo span.solo'); if (!n || !w) return false; const a = n.getBoundingClientRect(), b = w.getBoundingClientRect(); return Math.abs((a.top + a.bottom) / 2 - (b.top + b.bottom) / 2) < 6 && b.left >= a.right; })), `${head || 'no turn open'}: ${say(solo)}`);
+		await clean(page, `only ${tag}: turn ${turn} open`); await shot(page, `${tag}-only-${turn}`);
+	}
+	await done(page, `only ${tag}`);
+});
+
 
 
 // THE LUCK'S WORDS ON AN OPEN TURN (found on a real page at 644 x 360: a turn whose luck named two things ran past the
@@ -2099,6 +2157,31 @@ for (const [tag, size] of [['galaxy', GALAXY], ['galaxy-short', GALAXY_SHORT], [
 // sideways under 832 px: there the way home is a row under Menu, in the page's own words ("All games"), followed in the
 // same tab. On the first screen the three stand together, last, in that order. In a battle the wordmark is the link,
 // with a press area a finger tall that takes no press from anything beside it.
+// A first visit's name is "Guest" and eight digits. It stands in a FIELD, which clips its words at its edge and says nothing of
+// it, so no reading of the page's own words sees a name cut there. Read here, on the first screen and at the end: the field
+// holds the name whole as this run's fonts draw it; its type is 16 px (under that a phone zooms the page when he taps the
+// field); Menu is whole inside the window beside it; and with the longest name he may type (eighteen wide letters, shown from
+// its start as a field does) nothing leaves the window and nothing meets.
+for (const [tag, size] of [['galaxy', GALAXY], ['galaxy-short', GALAXY_SHORT], ['galaxy-wide', GALAXY_WIDE], ['galaxy-wide-short', GALAXY_WIDE_SHORT], ['412x735', [412, 735]], ['360x800', [360, 800]], ['844x390', [844, 390]]]) await run(`guest ${tag}`, async () => {
+	const [W] = size;
+	const named = (page, name) => page.evaluate(async (name) => { const pz = document.querySelector('.pz'), inp = pz.querySelector('.top input.me'); inp.value = name; inp.dispatchEvent(new Event('input', { bubbles: true })); await new Promise((r) => setTimeout(r, 400));
+		const r = inp.getBoundingClientRect(), cs = getComputedStyle(inp), cx = document.createElement('canvas').getContext('2d'); cx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+		const need = cx.measureText(name).width, has = r.width - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((n, k) => n + (parseFloat(cs[k]) || 0), 0), more = pz.querySelector('.top [data-el=more]'), m = more && more.getClientRects().length ? more.getBoundingClientRect() : null;
+		return { shown: inp.getClientRects().length > 0, need, has, px: parseFloat(cs.fontSize), field: r.width, snug: !!inp.dataset.snug, menu: m ? [m.left, m.right, m.width, m.height] : null }; }, name);
+	for (const where of ['the first screen', 'the end']) {
+		const page = await open('win', size, where === 'the end' ? '&models=kept' : '&first=1&models=kept');
+		if (where === 'the end') await playOut(page); else { await page.waitForFunction(() => window.stage && typeof window.stage.peek === 'function' && window.stage.peek().phase === 'first', null, { timeout: 60000 }); await page.waitForTimeout(900); }
+		const g = await named(page, 'Guest 88888888');
+		check(`guest ${tag}: on ${where} the field holds "Guest 88888888" whole, at 16 px`, g.shown && g.need <= g.has + 0.5 && g.px >= 16, `needs ${g.need.toFixed(1)}, has ${g.has.toFixed(1)} (the field ${Math.round(g.field)}${g.snug ? ', its sides given' : ''}); ${g.px} px`);
+		check(`guest ${tag}: on ${where} Menu is whole inside the window beside it`, !!g.menu && g.menu[0] >= -0.5 && g.menu[1] <= W + 0.5 && g.menu[2] >= 43.5 && g.menu[3] >= 43.5, g.menu ? g.menu.map((v) => Math.round(v)).join(',') : 'no Menu');
+		await clean(page, `guest ${tag}: ${where} with the name`); await shot(page, `${tag}-guest-${where === 'the end' ? 'end' : 'first'}`);
+		const l = await named(page, 'WWWWWWWWWWWWWWWWWW');
+		check(`guest ${tag}: on ${where} the longest name he may type moves Menu nowhere`, !!l.menu && l.menu[0] >= -0.5 && l.menu[1] <= W + 0.5 && l.menu[2] >= 43.5, l.menu ? `${l.menu.map((v) => Math.round(v)).join(',')}; the field ${Math.round(l.field)}` : 'no Menu');
+		await clean(page, `guest ${tag}: ${where} with the longest name`);
+		await done(page, `guest ${tag} ${where}`);
+	}
+});
+
 for (const [tag, size] of [['galaxy', GALAXY], ['galaxy-short', GALAXY_SHORT], ['galaxy-wide', GALAXY_WIDE], ['galaxy-wide-short', GALAXY_WIDE_SHORT], ['412x735', [412, 735]], ['844x390', [844, 390]], ['wide', WIDE]]) await run(`ways ${tag}`, async () => {
 	const [W, H] = size, upright = W < H, away = upright || W < 832, OUT = '&credits=%2Fcredits.txt&about=%2Fabout.txt&home=%2Fway-home.txt&homeLabel=All%20games&homeRow=All%20games'; // (addresses the test server answers as pages: a file it would hand over as a download is not followed)
 	const atFirst = (page) => page.waitForFunction(() => window.stage && typeof window.stage.peek === 'function' && window.stage.peek().phase === 'first', null, { timeout: 60000 });
@@ -2293,6 +2376,43 @@ await run('widths', async () => {
 	check('widths: dragged narrow, the opposing six leave their column for their place under the plate, and go back to it when the window is wide again', wide0 === 'column:column' && six1 === 'plate:under the plate' && six2 === 'column:column', `${wide0}, then ${six1}, then ${six2}`);
 	check('widths: a desktop window dragged narrow and back goes to the tall arrangement and returns to the desktop\'s, same request', narrow === 'tall' && q.mode === '' && q.rqid === p.rqid && await page2.evaluate(() => { const pz = document.querySelector('.pz'); return !pz.style.getPropertyValue('--sc-k') && !pz.style.getPropertyValue('--horizon') && getComputedStyle(document.querySelector('.scene')).top === '0px'; }));
 	await done(page2, 'widths');
+});
+
+// The recorded 1,000-turn game (the simulator's limit), played through with Skip at the four small sizes: about a quarter
+// of an hour each. In the simulator's own order the warning stands DRAWN as the calm note at the choice of each of the 24
+// turns it speaks of, and at the choice after it nothing is said; at the end, a tie, the chart's turn numbers stand apart
+// from each other and from the word, the counts "Matched 1 of 59" and "942 with no choice" are whole, and turn 500, opened,
+// says "Your only move.".
+for (const [tag, size] of SMALL) await run(`long game ${tag}`, async () => {
+	const page = await open('limit-tie', size, '&lenient=1&breakdown=1&breakdownPace=0&models=kept'), t0 = Date.now(), at = {}; let n = 0;
+	const warned = (t) => t >= 500 && (t % 100 === 0 || (t >= 900 && t % 10 === 0) || t >= 990), want = (t) => (t === 1000 ? 'This battle ends in a tie at the end of this turn.' : `This battle will end in a tie at turn 1000: ${1000 - t} ${t === 999 ? 'turn' : 'turns'} left.`);
+	const spent = { waiting: 0, choosing: 0, skip: 0 }; let lastRq = -1, lapAt = Date.now(); const lap = (k) => { const now = Date.now(); spent[k] += now - lapAt; lapAt = now; }; // (where the minutes go: printed each 250 choices)
+	for (; n < 1300; n++) { lapAt = Date.now(); await settle(page, 120000); const p = await peek(page); lap('waiting'); if (p.phase === 'over') break;
+		if (warned(p.turn) || p.turn === 501 || p.turn === 601) { await page.waitForTimeout(450); at[p.turn] = await noteAt(page); console.log(`   (turn ${p.turn}: ${noteSays(at[p.turn])}${warned(p.turn) && !noteGood(at[p.turn], want(p.turn)) ? ' NOT AS IT SHOULD BE' : ''})`); if (p.turn === 500) { await clean(page, `long game ${tag}: the choice of turn 500`); await shot(page, `${tag}-long-500`); } lapAt = Date.now(); }
+		// Around each turn that is read (the turn before it and the turn itself) his choice and Skip are a finger's taps, as everywhere in this
+		// proof. The other nine hundred turns are pressed inside the page (the move's button, then Skip as soon as it shows): a tap from here
+		// costs four trips to the page, and a thousand of them at four sizes was more than two hours. A choice the page did not take is tapped.
+		const read = (t) => warned(t) || t === 501 || t === 601, kind = String(p.recorded || '').split(' ')[0];
+		if (read(p.turn) || read(p.turn + 1) || kind !== 'move' || p.rqid === lastRq) { await recorded(page); lap('choosing'); await page.tap('[data-el=skip]', { timeout: 700 }).catch(() => {}); lap('skip'); }
+		else { lastRq = p.rqid; await page.evaluate(() => new Promise((done) => { const [kind, k] = String(window.recorded()).split(' '), b = document.querySelector(`.tray [data-${kind}="${k}"]`); if (!b) return done(false); b.click(); const t0 = performance.now(), tick = () => { const s = document.querySelector('[data-el=skip]'); if (s && s.getClientRects().length) { s.click(); done(true); } else if (performance.now() - t0 > 500) done(false); else requestAnimationFrame(tick); }; tick(); })); lap('choosing'); }
+		if (n % 250 === 249) console.log(`   (${n + 1} choices in ${Math.round((Date.now() - t0) / 1000)} s: waiting for the choice ${Math.round(spent.waiting / 1000)} s, choosing ${Math.round(spent.choosing / 1000)} s, Skip ${Math.round(spent.skip / 1000)} s)`); }
+	{ const turns = Object.keys(at).map(Number).filter(warned), wrong = turns.filter((t) => !noteGood(at[t], want(t)));
+		check(`long game ${tag}: the warning stands DRAWN as the calm note at the choice of each of the 24 turns the simulator speaks of (the last: "This battle ends in a tie at the end of this turn."), after Skip, whole in the window, over no plate, chip or button, with no sentence left; and at the choice after (turns 501 and 601) nothing is said`,
+			turns.length === 24 && wrong.length === 0 && !!at[501] && !!at[601] && !at[501].on && !at[601].on, wrong.length ? wrong.slice(0, 3).map((t) => `turn ${t}: ${noteSays(at[t])}`).join(' | ') : `${turns.length} turns; at 500 ${at[500] ? noteSays(at[500]) : 'not read'}; at 1000 "${at[1000] ? at[1000].text : ''}"; at 501 ${at[501] && at[501].on ? 'A NOTE: ' + at[501].text : 'none'}; at 601 ${at[601] && at[601].on ? 'A NOTE' : 'none'}`); }
+	await page.waitForSelector('.over .big svg', { timeout: 120000 });
+	await page.waitForFunction(() => { const s = document.querySelector('[data-el=rvsum] .rk.solo'); return !!s && s.getClientRects().length > 0; }, null, { timeout: 240000 }).catch(() => {}); await page.waitForTimeout(800); const took = Math.round((Date.now() - t0) / 1000);
+	const r = await page.evaluate(() => { const q = (s) => document.querySelector(s), tc = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : ''), R = (e) => e.getBoundingClientRect(), hit = (a, b) => !(a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top || b.bottom <= a.top), bad = [];
+		const big = q('.over .big'), texts = [...big.querySelectorAll('svg text')].filter((t) => t.getClientRects().length), word = texts.find((t) => t.textContent === 'turn'), nums = texts.filter((t) => /^\d+$/.test(t.textContent));
+		nums.forEach((a, i) => { if (word && hit(R(a), R(word))) bad.push(`${a.textContent} meets the word`); if (nums[i + 1] && hit(R(a), R(nums[i + 1]))) bad.push(`${a.textContent} meets ${nums[i + 1].textContent}`); if (R(a).right > R(big).right + 0.5 || R(a).left < R(big).left - 0.5) bad.push(`${a.textContent} leaves the chart`); });
+		const sum = q('[data-el=rvsum]'); for (const k of sum ? [...sum.querySelectorAll('.rk')].filter((e) => e.getClientRects().length) : []) { const rg = document.createRange(); rg.selectNodeContents(k); const mids = []; for (const x of [...rg.getClientRects()].filter((x) => x.width > 0.5)) { const c = (x.top + x.bottom) / 2; if (!mids.some((m) => Math.abs(m - c) < 6)) mids.push(c); } if (mids.length > 1) bad.push(`"${tc(k)}" is broken over lines`); if (R(k).right > innerWidth + 0.5 || R(k).left < -0.5) bad.push(`"${tc(k)}" leaves the window`); }
+		return { bad, nums: nums.map((t) => t.textContent), px: nums.length ? parseFloat(getComputedStyle(nums[0]).fontSize) : 0, gap: nums.length > 1 ? Math.round(Math.min(...nums.slice(1).map((b, i) => R(b).left - R(nums[i]).right))) : 0, sum: tc(sum), solo: tc(sum && sum.querySelector('.rk.solo')), headline: tc(q('.over h1')) }; });
+	check(`long game ${tag}: played to its end, a tie; the chart's turn numbers stand apart from each other and from the word, inside the chart; "Matched 1 of 59" and "942 with no choice" are whole, each on one line, inside the window`,
+		n >= 1000 && /tie/i.test(r.headline) && r.bad.length === 0 && r.nums.length >= 2 && /Matched 1 of 59/.test(r.sum) && r.solo === '942 with no choice', r.bad.slice(0, 3).join('; ') || `${n} choices in ${took} s; "${r.headline}"; numbers ${r.nums.join(' ')} at ${r.px} px, ${r.gap} px between; "${r.sum}"`);
+	await clean(page, `long game ${tag}: the end`); await shot(page, `${tag}-long-end`);
+	{ const opened = await page.evaluate(() => { const e = document.querySelector('.over .big rect.pick[data-turn="500"]'); if (!e) return false; e.dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; }); await page.waitForTimeout(700);
+		const d = await page.evaluate(() => ({ turn: (document.querySelector('.detail .dh .t') || { textContent: '' }).textContent.trim(), solo: [...document.querySelectorAll('.detail .solo')].filter((e) => e.getClientRects().length).map((e) => e.textContent.trim()) }));
+		check(`long game ${tag}: turn 500, opened, says "Your only move."`, opened && d.turn === 'Turn 500' && d.solo.includes('Your only move.'), `${d.turn || 'no turn open'}: ${d.solo.join(' | ') || 'nothing'}`); await clean(page, `long game ${tag}: turn 500 open`); await shot(page, `${tag}-long-500-open`); }
+	await done(page, `long game ${tag}`);
 });
 
 if (SPRITES) { console.log('\n== pictures');

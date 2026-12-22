@@ -26,8 +26,12 @@ export function chart(o) {
 	if (o.axis !== false) {
 		for (const v of [1, 0.5, 0]) s += `<text x="${P.l + iw + 8}" y="${f(y(v) + 3.5)}">${v * 100}%</text>`;
 		s += `<text x="${P.l}" y="${o.h - 4}">turn</text>`;
-		const step = span > 60 ? 20 : span > 24 ? 10 : 5;
-		for (let t = step; t <= span; t += step) s += `<text x="${f(x(t))}" y="${o.h - 4}" text-anchor="middle">${t}</text>`;
+		// The turns' numbers stand apart at any length of game: every 5, 10 or 20 turns as the game is long, and wider
+		// still (50, 100, 200 ...) where those would run together; one that would stand under the word is left out.
+		// A figure is taken as `cw` wide (8 px covers the chart's lettering at its largest).
+		const cw = o.cw || 8, wide = (t) => String(t).length * cw, apart = (st) => (st / Math.max(1, span - 1)) * iw >= wide(Math.floor(span)) + 2 * cw;
+		let step = span > 60 ? 20 : span > 24 ? 10 : 5; for (const more of [50, 100, 200, 500, 1000, 2000, 5000]) { if (apart(step)) break; if (more > step) step = more; }
+		for (let t = step; t <= span; t += step) { if (x(t) - wide(t) / 2 < P.l + 4 * cw + cw) continue; s += `<text x="${f(x(t))}" y="${o.h - 4}" text-anchor="middle">${t}</text>`; }
 	}
 	if (n > 1 && marks.every((m) => m.band)) s += `<path d="M${marks.map((m, i) => `${f(x(at[i]))},${f(y(m.band[1]))}`).join('L')}L${marks.map((m, i) => `${f(x(at[i]))},${f(y(m.band[0]))}`).reverse().join('L')}Z" fill="${AMBER}" fill-opacity="0.16"/>`;
 	if (o.sel) { const i = marks.findIndex((m) => m.turn === o.sel), sx = x(i < 0 ? o.sel : at[i]); s += `<line x1="${f(sx)}" x2="${f(sx)}" y1="${P.t}" y2="${P.t + ih}" stroke="#f4f6fa" stroke-opacity="0.55"/>`; }

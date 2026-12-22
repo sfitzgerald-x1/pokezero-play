@@ -1,0 +1,28 @@
+{
+ "v": 1,
+ "long": true,
+ "note": "One long recorded battle, kept apart from the five: 3.4 MB. For a development page; no page of the game loads it.",
+ "fixtures": [
+  {
+   "id": "limit-tie",
+   "file": "limit-tie.json",
+   "title": "A tie at the simulator's turn limit: 1,000 turns",
+   "turns": 1000,
+   "covers": [
+    "a tie",
+    "a knockout",
+    "a forced switch",
+    "trapped",
+    "a disabled move",
+    "a critical hit",
+    "resisted",
+    "a heal",
+    "a stat change",
+    "an ability shown",
+    "the simulator's warning of its turn limit",
+    "what the network would have played from the visitor's seat"
+   ],
+   "bytes": 3413909
+  }
+ ]
+}

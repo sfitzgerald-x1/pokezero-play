@@ -671,6 +671,11 @@ On the end screen it takes the place of the four turning points and of "You play
   costs none, and one turn can be both (the recorded `win`'s last turn is a Blunder the dice turned into the win).
 - **The counts** stand on the chart's heading line and are the key to the marks: "Matched 11 of 30", then Blunder,
   Genius and Luck with their counts. A grade that never came up is not listed.
+- **A choice with one option** (a lone Struggle, a move he was locked into, a turn of recharging, the last Pokémon
+  sent in; the engine's `only`) is not a choice: "Matched N of M" counts the choices where he had more than one
+  option, and beside it, only where there are any, stands "K with no choice". Such a turn, open, says "Your only
+  move." (a last Pokémon sent in: "Your only Pokémon left.") with no figure, grade or luck; it has no mark on the
+  chart and no cell, and the line that counts the work counts to M. It is known when the battle ends.
 - **Under the chart, four cells at most:** the choices furthest from the pick, graded or not (one with no grade has
   its figure and no word), and the two turns luck moved most. A choice graded above the pick always has a cell.
   Beside the open side panel, where the chart would be under 120 px high, the cells are one line each.
@@ -860,7 +865,8 @@ shows (Spikes, Leech Seed, Substitute: `data-scene`). First-rank chips are one s
 count of 1 that lands something at this turn's end is filled (`Perish 1`, `Yawn 1`). A plate grows by a row of
 chips at a time. Where it would come to lie on what is drawn of a Pokémon, the weather's label, the other plate,
 the corner's chips, the tray, the column or the panel (further than with no chip at all), chips give way to one
-that says how many, `+N`: the third rank first, then the second; the first never. `fitChips()` measures this each
+that says how many ("2 more"; `+2` only where the word would take a row more, since beside "+2 Atk" it reads as a
+stat's): the third rank first, then the second; the first never. `fitChips()` measures this each
 time a plate is drawn or comes to rest; a chip wider than its plate breaks between its name and its turn, never
 inside a name. The card lists every condition, those that gave way too, each with a sentence; a card is moved to
 stand whole inside the window, and one too tall for it says its conditions by name only. Each chip also carries a
@@ -886,13 +892,25 @@ nothing that is not there, each certain count equal. The proof's scenario "condi
 the page and holds the plates' chips, a Rest's count and the weather's label to the same file at every choice,
 then holds the plates at their fullest, and their cards, at four sizes with the panel shut and open.
 
+## The chart's turn numbers
+
+Along the foot of the chart the turns are numbered every 5 turns in a short game, every 10 past 24 turns and every
+20 past 60. Where those would run together (a 1,000-turn game is fifty numbers in the room of thirty) the step
+widens to 50, 100, 200 and so on until each number stands clear of the next, and one that would stand under the
+word "turn" is left out.
+
 ## The turn limit
 
 A battle that cannot end by play (two Pokémon that hold each other and cannot hurt each other) is ended by the
 simulator as a tie at turn 1000. From turn 500 it warns of this (at 500, 600, 700, 800 and 900, then every ten
-turns, then every turn from 990). Each warning is said where the battle's sentence stands, as the turn begins and
-while he chooses: "This battle will end in a tie at turn 1000: 500 turns left." It is a row of History each
-time. Nothing stands on the bar, and nothing is said before the simulator says it.
+turns, then every turn from 990): "This battle will end in a tie at turn 1000: 500 turns left." (The last, which
+the simulator words as 0 turns, reads "This battle ends in a tie at the end of this turn.")
+
+The simulator sends a warning as the last line of the turn BEFORE the one it speaks of. It is said as the battle's
+sentence as it arrives, and the new turn takes that sentence away; so at the choice of the turn it speaks of it
+stands as a quiet note, placed as every note is (over no words and no control, so never on his plate), until his
+next press, at any pace and after Skip. History files it under the turn it speaks of. Nothing stands on the bar,
+and nothing is said before the simulator says it.
 
 ## Remembering PP
 

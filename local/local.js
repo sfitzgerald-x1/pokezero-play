@@ -219,7 +219,7 @@ async function first() {
 	// (private testing: ?pace=N sets the stand-in's pace in Mbit/s, since this page has no row of buttons for it)
 	{ const pace = Number(new URLSearchParams(location.search).get('pace')); if (options.testing && options.hub && pace > 0) fetch(new URL(`/_pace?mbit=${pace}`, options.hub), { method: 'POST' }).catch(() => {}); }
 	let name = remembered();
-	if (!name) { name = `Guest ${1000 + Math.floor(Math.random() * 9000)}`; remember(name); }
+	if (!name) { name = `Guest ${10000000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 90000000)}`; remember(name); /* eight digits: two visitors who draw one name share its deals and its row on the board (among a thousand guests about one chance in two hundred that any two do; four digits made it near certain) */ }
 	const entries = options.models.map((m) => ({ ...m })), held = modelShelf(entries, loaderOptions);
 	// (the shelf, with a note for the small print and the filed record of where the model's bytes came from: fetched
 	// now and kept, or already on the device)
@@ -268,7 +268,9 @@ const answered = !!options.results && (options.filing === 'game' || options.outb
 const WHY = { not_dealt: ['it was not played from the board\u2019s deal', 'not the board\u2019s deal'], nothing_played: ['it was given up before a move', 'given up before a move'],
 	model: ['this page and the board do not agree on the model; load the page again', 'model differs; reload the page'],
 	version: ['this page and the board do not agree on the game\u2019s version; load the page again', 'version differs; reload the page'],
-	size: ['it was too long', 'it was too long'], not_from_here: ['this page may not send to it', 'this page may not send games'] };
+	size: ['it was too long', 'it was too long'],
+	played: ['this battle was already played to its end under this name', 'this battle was already played'], // (the name is in use in two places: the first to finish was kept)
+	not_from_here: ['this page may not send to it', 'this page may not send games'] };
 const WHY_ELSE = ['it did not play again there as it was sent', 'the board could not replay it'];
 const dealtHow = new Map(); // battle id -> 'issued' | 'own', as its deal said
 let said = null; // the line under the page: { text, short } or null

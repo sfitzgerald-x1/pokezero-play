@@ -680,31 +680,61 @@ test('sound: the effects\' level is a gain over the one they have always had, he
 // event as its stream gives them.
 test('the play breakdown: the stream is kept as it arrives, and its counts are the engine\'s own', async () => {
 	const BD = await import('../breakdown.js');
-	const head = (e) => ({ rqid: e.rqid, turn: e.turn, decision: e.decision, forced: e.forced, his: e.his, pick: e.pick, matched: e.matched, before: e.before });
-	let lists = 0, entries = 0;
+	const head = (e) => ({ rqid: e.rqid, turn: e.turn, decision: e.decision, forced: e.forced, ...(e.only ? { only: true } : {}), his: e.his, pick: e.pick, matched: e.matched, before: e.before });
+	let lists = 0, entries = 0, solo = 0; const said = new Set();
 	for (const id of ['win', 'loss-short', 'loss-trapped', 'loss-odds', 'loss-form-change']) {
 		const f = JSON.parse(fs.readFileSync(new URL(`../../engine/fixtures/${id}.json`, here), 'utf8')), { entries: E, summary } = f.breakdown; lists++; entries += E.length;
 		let b = BD.take(null, { type: 'choices', n: E.length, choices: E.map(head) });
 		assert.ok(BD.isOn(b), `${id}: every choice has his chance from his seat`); assert.equal(b.over, false);
 		// when the battle ends: which matched is known, and nothing else is counted
-		let c = BD.counts(b); assert.equal(c.n, summary.n); assert.equal(c.same, summary.matched, `${id}: matched at once`); assert.equal(c.busy, E.length); assert.equal(c.below + c.above + c.close + c.luck + c.lost, 0);
+		const ones = E.filter((e) => e.only).length; solo += ones; assert.equal(ones, summary.only, `${id}: the entries marked as one option are the summary's`);
+		let c = BD.counts(b); assert.equal(c.n, summary.n - summary.only, `${id}: the choices counted are those with more than one option`); assert.equal(c.only, summary.only, `${id}: the others are known at once`); assert.equal(c.same, summary.matched, `${id}: matched at once`); assert.equal(c.busy, E.length - ones); assert.equal(c.below + c.above + c.close + c.luck + c.lost, 0);
 		assert.deepEqual(BD.seatMarks(b, []).map((m) => m.chance), E.map((e) => e.before), `${id}: the chart's marks are his chance at each request`);
-		E.forEach((e, k) => { b = BD.take(b, { type: 'entry', k: k + 1, n: E.length, entry: e }); assert.equal(BD.counts(b).busy, E.length - k - 1); });
+		E.forEach((e, k) => { b = BD.take(b, { type: 'entry', k: k + 1, n: E.length, entry: e }); assert.equal(BD.counts(b).busy, E.slice(k + 1).filter((x) => !x.only).length); });
 		b = BD.take(b, { type: 'done', summary }); c = BD.counts(b);
-		assert.deepEqual([c.n, c.same, c.below, c.above, c.close, c.lost, c.busy], [summary.n, summary.matched, summary.below, summary.above, summary.none, summary.couldNot, 0], `${id}: the counts are the summary's`);
+		assert.deepEqual([c.n, c.only, c.same, c.below, c.above, c.close, c.lost, c.busy], [summary.n - summary.only, summary.only, summary.matched, summary.below, summary.above, summary.none, summary.couldNot, 0], `${id}: the counts are the summary's`);
+		assert.equal(c.same + c.below + c.above + c.close + c.lost, c.n, `${id}: every choice with more than one option is counted once`);
 		assert.equal(c.luck, E.filter((e) => e.lucky).length); assert.ok(b.over);
 		const cs = BD.cells(b); assert.ok(cs.length <= 4);
 		if (summary.above) assert.ok(cs.some((x) => x.k === 'above'), `${id}: a choice graded above the pick has a cell`);
-		for (const x of cs) assert.ok(x.k === 'luck' ? BD.lucky(x.e) : !x.e.matched);
-		for (const e of b.list) { assert.ok(['same', 'below', 'above', 'close'].includes(BD.kind(e))); assert.ok(BD.tip(e).length > 0); assert.match(BD.pts(BD.worth(e)), /^[+\u2212]\d+$/); }
+		for (const x of cs) { assert.ok(x.k === 'luck' ? BD.lucky(x.e) : !x.e.matched); assert.ok(!BD.only(x.e), `${id}: no cell is a choice with one option`); }
+		for (const e of b.list) { assert.ok(BD.only(e) ? BD.kind(e) === '' : ['same', 'below', 'above', 'close'].includes(BD.kind(e))); assert.ok(BD.tip(e).length > 0); assert.match(BD.pts(BD.worth(e)), /^[+\u2212]\d+$/); }
+		// a choice with one option: no figure, no grade, no luck, no mark; its words by what it was
+		for (const e of b.list.filter(BD.only)) { assert.equal(e.state, 'only'); assert.equal(BD.lucky(e), false); assert.equal(BD.luck(e), null); assert.deepEqual(BD.shown(e), { his: null, pick: null, worth: 0, after: null, luck: null });
+			assert.equal(BD.onlyWords(e), e.his.kind === 'switch' ? 'Your only Pok\u00e9mon left.' : 'Your only move.'); assert.equal(BD.tip(e), e.his.kind === 'switch' ? 'your only Pok\u00e9mon left' : 'your only move'); said.add(`${e.his.kind}${e.forced ? ' forced' : ''}`); }
 		for (const t of new Set(E.map((e) => e.turn))) { const of = BD.ofTurn(b, t); assert.ok(of.length >= 1); assert.ok(!of[0].forced || of.every((e) => e.forced), `${id} turn ${t}: the turn's own choice comes first`); }
 	}
-	assert.deepEqual([lists, entries], [5, 136]);
+	assert.deepEqual([lists, entries, solo, [...said].sort()], [5, 136, 10, ['move', 'switch forced']]);
 	// the recorded win's last turn: graded below the pick, and luck's (his critical hit won it). Both stand.
 	const win = JSON.parse(fs.readFileSync(new URL('../../engine/fixtures/win.json', here), 'utf8')).breakdown.entries, t26 = win.filter((e) => e.turn === 26).pop();
 	assert.equal(BD.kind(t26), 'below'); assert.ok(BD.lucky(t26)); assert.equal(BD.pts(t26.worth), '\u221246'); assert.equal(BD.pts(t26.luck), '+65'); assert.equal(BD.luckWords(t26.marks), 'Your critical hit');
 	assert.equal(BD.tip(t26), 'blunder \u221246; luck +65, your critical hit');
 });
+test('the play breakdown: a choice with one option is said at once, counted apart, and never graded, marked or called luck', async () => {
+	const BD = await import('../breakdown.js');
+	const ch = (rqid, turn, more = {}) => ({ rqid, turn, decision: 0, forced: false, his: { kind: 'move', name: 'Struggle' }, pick: { kind: 'move', name: 'Struggle' }, matched: true, before: 0.4, ...more });
+	const choices = [ch(1, 1, { his: { kind: 'move', name: 'Surf' }, pick: { kind: 'move', name: 'Surf' } }), ch(2, 2, { only: true }), ch(3, 3, { only: true, forced: true, decision: 1, his: { kind: 'switch', name: 'Milotic' }, pick: { kind: 'switch', name: 'Milotic' } }), ch(4, 4, { matched: false, his: { kind: 'move', name: 'Surf' }, pick: { kind: 'move', name: 'Ice Beam' } }), ch(5, 5)];
+	let b = BD.take(null, { type: 'choices', choices });
+	assert.deepEqual(b.list.map((e) => e.state), ['working', 'only', 'only', 'working', 'working'], 'known when the battle ends, before any entry');
+	let c = BD.counts(b); assert.deepEqual([c.n, c.only, c.same, c.busy], [3, 2, 2, 3], 'Matched 2 of 3; 2 with no choice; three to work out');
+	assert.deepEqual(b.list.map(BD.kind), ['same', '', '', '', 'same'], 'no mark for a choice with one option, though the engine calls it matched');
+	// its entry as the engine sends it: nothing but the head, and it changes nothing
+	b = BD.take(b, { type: 'entry', entry: { ...choices[1], state: 'only', grade: null, after: 0.38 } }); assert.equal(b.list[1].state, 'only'); assert.equal(BD.counts(b).busy, 3);
+	// an entry that says so of a choice the head did not mark is believed; one that says anything else of a marked choice is not
+	b = BD.take(b, { type: 'entry', entry: { ...choices[4], state: 'only', only: true, grade: null, after: 0.2 } }); assert.equal(b.list[4].state, 'only'); assert.ok(BD.only(b.list[4]));
+	b = BD.take(b, { type: 'entry', entry: { ...choices[2], only: undefined, state: 'done', expected: { his: 0.5 }, luck: 0.3, lucky: true, marks: [{ kind: 'crit', side: 'you' }], grade: 'below', after: 0.8 } }); assert.equal(b.list[2].state, 'only');
+	c = BD.counts(b); assert.deepEqual([c.n, c.only, c.same, c.below, c.luck, c.busy], [2, 3, 1, 0, 0, 2]);
+	assert.equal(BD.lucky(b.list[2]), false, 'no luck is said of a turn with one option'); assert.equal(BD.kind(b.list[2]), ''); assert.equal(BD.shown(b.list[2]).his, null);
+	assert.deepEqual([BD.onlyWords(b.list[1]), BD.onlyWords(b.list[2]), BD.tip(b.list[1]), BD.tip(b.list[2])], ['Your only move.', 'Your only Pok\u00e9mon left.', 'your only move', 'your only Pok\u00e9mon left']);
+	// the stream ending early, or ending, leaves them as they are; they are no cell and no chart mark's kind
+	const done = { ...choices[0], state: 'done', expected: { his: 0.5 }, luck: 0.02, lucky: false, grade: null, after: 0.52 };
+	for (const end of [{ type: 'done', summary: null }, { type: 'failed', code: 'error' }, { type: 'stopped' }]) { const z = BD.take(BD.take(b, { type: 'entry', entry: done }), end); assert.ok(z.over); assert.deepEqual(z.list.map((e) => e.state), ['done', 'only', 'only', 'could-not', 'only']); assert.equal(BD.counts(z).only, 3); assert.equal(BD.counts(z).lost, 1); assert.ok(BD.cells(z).every((x) => !BD.only(x.e))); }
+	// the chart's line still passes through his chance at such a request
+	assert.equal(BD.seatMarks(b, []).length, 5); assert.ok(BD.isOn(b));
+	// a game of nothing but such choices: nothing is counted as matched
+	const all = BD.take(null, { type: 'choices', choices: [ch(1, 1, { only: true }), ch(2, 2, { only: true })] }); assert.deepEqual([BD.counts(all).n, BD.counts(all).only, BD.counts(all).same, BD.counts(all).busy], [0, 2, 0, 0]);
+});
+
 test('the play breakdown: a stream that ends early, and one that never starts', async () => {
 	const BD = await import('../breakdown.js');
 	const E = JSON.parse(fs.readFileSync(new URL('../../engine/fixtures/win.json', here), 'utf8')).breakdown.entries, head = (e) => ({ rqid: e.rqid, turn: e.turn, decision: e.decision, forced: e.forced, his: e.his, pick: e.pick, matched: e.matched, before: e.before });
@@ -748,13 +778,13 @@ test('the play breakdown: the words for a turn\'s luck, for every kind the engin
 	// about one in four differences and one in nine lucks; that is counted here so that the rule is seen to matter.
 	{ const R = (v) => Math.round(v * 100); let diffs = 0, apartD = 0, lucks = 0, apartL = 0; const edge = [];
 		for (const id of ['win', 'loss-short', 'loss-trapped', 'loss-odds', 'loss-form-change']) { const E = JSON.parse(fs.readFileSync(new URL(`../../engine/fixtures/${id}.json`, here), 'utf8')).breakdown.entries;
-			for (const e of E) { const s = BD.shown(e); assert.equal(s.his, R(e.expected.his));
+			for (const e of E) { if (e.only) continue; /* nothing is worked out where he had one option */ const s = BD.shown(e); assert.equal(s.his, R(e.expected.his));
 				if (e.matched) { assert.equal(s.pick, null); assert.equal(s.worth, 0); } else { diffs++; assert.equal(s.pick, R(e.expected.pick)); assert.equal(s.worth, s.his - s.pick, `${id} turn ${e.turn}`); if (s.worth !== R(e.worth)) apartD++; assert.ok(Math.abs(s.worth - e.worth * 100) <= 1, 'never more than a point from the true figure');
 					const graded = e.grade === 'below' || e.grade === 'above'; if (graded !== (Math.abs(s.worth) >= 10)) edge.push(`${id} t${e.turn}: ${graded ? 'graded' : 'no grade'}, shown ${BD.signed(s.worth)}`); }
 				if (typeof e.luck === 'number') { lucks++; assert.equal(s.after, R(e.after)); assert.equal(s.his + s.luck, s.after, `${id} turn ${e.turn}`); if (s.luck !== R(e.luck)) apartL++; assert.ok(Math.abs(s.luck - e.luck * 100) <= 1);
 					if (!!e.lucky !== (Math.abs(s.luck) >= 10)) edge.push(`${id} t${e.turn}: ${e.lucky ? 'luck' : 'no luck mark'}, shown ${BD.signed(s.luck)}`); } else assert.equal(s.luck, null); }
 			for (const x of BD.cells(whole(E))) assert.equal(x.n, x.k === 'luck' ? BD.shown(x.e).luck : BD.shown(x.e).worth); }
-		assert.deepEqual([diffs, apartD, lucks, apartL], [99, 25, 136, 15]);
+		assert.deepEqual([diffs, apartD, lucks, apartL], [99, 25, 126, 15]); // (126: the ten choices with one option have no figure)
 		// at a threshold's edge a shown 10 can stand without a word (the mark is the engine's, from the true figure): once in the five lists
 		assert.deepEqual(edge, ['win t15: no luck mark, shown +10']); }
 	assert.deepEqual([0, 12, -46, -0, 65].map(BD.signed), ['+0', '+12', '\u221246', '+0', '+65']);
@@ -920,9 +950,28 @@ test('the turn limit: each warning is a sentence and a row of History; other tal
 	assert.equal(say('|bigerror|You will auto-tie if the battle doesn\'t end in 500 turns (on turn 1000).'), 'text: This battle will end in a tie at turn 1000: 500 turns left.');
 	assert.equal(b.state.tieLeft, 500); b.apply('|turn|999');
 	assert.equal(say('|bigerror|You will auto-tie if the battle doesn\'t end in 1 turn (on turn 1000).'), 'text: This battle will end in a tie at turn 1000: 1 turn left.');
+	assert.equal(say('|bigerror|You will auto-tie if the battle doesn\'t end in 0 turns (on turn 1000).'), 'text: This battle ends in a tie at the end of this turn.', 'the last warning: no "0 turns left"'); assert.equal(b.state.tieLeft, 0);
 	assert.equal(say('|bigerror|Something else the simulator says.'), null); assert.equal(say('|error|[Invalid choice] Can\'t move'), null); assert.deepEqual(b.state.unknown, []);
-	const rows = b.state.history.filter((r) => /tie at turn 1000/.test(r.text)); assert.equal(rows.length, 2); assert.ok(rows.every((r) => r.kind === 'note'));
+	const rows = b.state.history.filter((r) => /tie at turn 1000|ends in a tie/.test(r.text)); assert.equal(rows.length, 3); assert.ok(rows.every((r) => r.kind === 'note'));
 	assert.equal(say('|message|It is turn 1000. You have hit the turn limit!'), 'text: It is turn 1000. You have hit the turn limit!'); assert.equal(say('|tie'), 'win: The battle ended in a tie.');
+});
+
+// The recorded 1,000-turn game (engine/fixtures/long): every line of it is read, each of the simulator's 24 warnings is
+// said and kept, and its breakdown counts the 59 choices where he had more than one option.
+test('the turn limit: the recorded 1,000-turn game: 24 warnings said in order, a tie at turn 1000, and "Matched 1 of 59" with 942 one-option choices', async () => {
+	const f = JSON.parse(fs.readFileSync(new URL('../../engine/fixtures/long/limit-tie.json', here), 'utf8')), b = createBattle(), said = [];
+	const begun = []; // the turns that began with a warning said of them: the simulator sends it as the last line of the turn before
+	for (const ev of f.events) { if (ev.type === 'request') b.request(ev.request); if (ev.type !== 'lines') continue; for (const l of ev.lines) { const e = b.apply(l); if (e && e.kind === 'text' && /tie at/.test(e.text)) said.push(e.text); if (/^\|turn\|/.test(l) && b.state.tieTurn === b.state.turn) begun.push([b.state.turn, b.state.tieSay]); } }
+	assert.deepEqual(begun.map((x) => x[0]), [500, 600, 700, 800, 900, 910, 920, 930, 940, 950, 960, 970, 980, 990, 991, 992, 993, 994, 995, 996, 997, 998, 999, 1000], 'each warning is of the turn that begins after it'); assert.deepEqual(begun.map((x) => x[1]), said);
+	assert.deepEqual(b.state.unknown, [], 'no line of 1,000 turns is unknown to the model'); assert.equal(b.state.turn, 1000); assert.ok(b.state.over && !b.state.over.winner, 'a tie');
+	const left = said.map((t) => (/: (\d+) turns? left\.$/.exec(t) || [0, t === 'This battle ends in a tie at the end of this turn.' ? 0 : -1])[1]).map(Number);
+	assert.deepEqual(left, [500, 400, 300, 200, 100, 90, 80, 70, 60, 50, 40, 30, 20, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0]); assert.equal(said[22], 'This battle will end in a tie at turn 1000: 1 turn left.');
+	assert.deepEqual(b.state.history.filter((r) => r.kind === 'note' && /tie at/.test(r.text)).map((r) => r.turn), left.map((n) => 1000 - n), 'each is a row of History, under the turn that was about to begin when it was said');
+	const BD = await import('../breakdown.js'), { entries: E, summary } = f.breakdown; let d = BD.take(null, { type: 'choices', choices: E.map((e) => ({ rqid: e.rqid, turn: e.turn, decision: e.decision, forced: e.forced, ...(e.only ? { only: true } : {}), his: e.his, pick: e.pick, matched: e.matched, before: e.before })) });
+	let c = BD.counts(d); assert.deepEqual([c.n, c.only, c.same, c.busy], [59, 942, 1, 59], 'known when the battle ends');
+	for (const e of E) d = BD.take(d, { type: 'entry', entry: e }); d = BD.take(d, { type: 'done', summary }); c = BD.counts(d);
+	assert.deepEqual([c.n, c.only, c.same, c.below, c.above, c.luck, c.lost, c.busy], [summary.n - summary.only, summary.only, summary.matched, 0, 0, 0, 0, 0]); assert.equal(E.length, 1001); assert.ok(E.filter((e) => !e.only).every((e) => e.turn <= 77));
+	assert.equal(BD.seatMarks(d, []).length, 1001, 'the chart\'s line passes through every request'); assert.ok(BD.cells(d).length <= 4);
 });
 
 test('conditions: a Rest\'s count with Sleep Talk: the turns talked through just before it left are given back', () => {
@@ -938,4 +987,22 @@ test('conditions: a Rest\'s count with Sleep Talk: the turns talked through just
 	assert.equal(run('ottz'), '2 2 1 0 awake', 'D: out at once and back: two, as usual');
 	assert.equal(run('ttozzz'), '2 1 0 2 1 0 awake', 'E: two turns talked through, both given back');
 	assert.equal(run('ztozz'), '2 1 0 1 0 awake', 'F: only the Sleep Talk turn after the plain one is given back');
+});
+
+// The chart's turn numbers (chart.js): at any length of game no number runs into the next or into the word "turn".
+test('the chart: the turns\' numbers keep apart from each other and from the word, from a 4-turn game to a 1,000-turn one', async () => {
+	const { chart } = await import('../chart.js');
+	const ticks = (turns, w, l = 10) => { const marks = Array.from({ length: turns }, (_, i) => ({ turn: i + 1, chance: 0.5, band: null })), svg = chart({ w, h: 200, marks, end: 0.5, pad: { l, r: 44, t: 12, b: 22 } });
+		return [...svg.matchAll(/<text x="([\d.]+)" y="196" text-anchor="middle">(\d+)<\/text>/g)].map((m) => ({ x: Number(m[1]), t: Number(m[2]) })); };
+	let read = 0;
+	for (const turns of [4, 9, 16, 24, 30, 45, 61, 80, 120, 200, 350, 500, 999, 1000, 1001]) for (const w of [260, 300, 420, 600, 800, 1000, 1400]) for (const cw of [6.6, 8]) { const ts = ticks(turns, w), wide = (t) => String(t).length * cw; read++;
+		assert.ok(ts.length >= 1 || turns < 5, `${turns} turns at ${w}: the axis has a number`);
+		ts.forEach((a, i) => { const b = ts[i + 1]; if (b) assert.ok(b.x - wide(b.t) / 2 - (a.x + wide(a.t) / 2) >= cw, `${turns} turns at ${w} px: ${a.t} and ${b.t} stand ${(b.x - a.x).toFixed(0)} px apart`); });
+		if (ts.length) assert.ok(ts[0].x - wide(ts[0].t) / 2 >= 10 + 4 * cw + 3, `${turns} turns at ${w} px: ${ts[0].t} stands clear of the word`);
+		if (ts.length > 1) { const st = ts[1].t - ts[0].t; ts.forEach((a, i) => { if (i) assert.equal(a.t - ts[i - 1].t, st, 'the numbers are even steps'); assert.equal(a.t % st, 0); }); } }
+	assert.equal(read, 15 * 7 * 2);
+	// an ordinary game is numbered as it was: every 5 turns to 24, every 10 to 60, every 20 beyond, where there is room
+	assert.deepEqual(ticks(16, 800).map((a) => a.t), [5, 10, 15]); assert.deepEqual(ticks(30, 800).map((a) => a.t), [10, 20, 30]); assert.deepEqual(ticks(80, 800).map((a) => a.t), [20, 40, 60, 80]);
+	// a 1,000-turn game: every 50 turns on a wide chart, every 100 on a desk's, wider still on a narrow one; never every 20
+	assert.deepEqual(ticks(1000, 1400).map((a) => a.t).slice(0, 3), [50, 100, 150]); assert.equal(ticks(1000, 1400).length, 20); assert.deepEqual(ticks(1000, 1000).map((a) => a.t), [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]); assert.deepEqual(ticks(1000, 420).map((a) => a.t), [200, 400, 600, 800, 1000]);
 });

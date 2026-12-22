@@ -782,3 +782,16 @@
    lies on his plate's words. The screen's calm note says it there (view.js, [phone]) and History keeps it; no
    sentence is shown at a choice (one left by a window turned mid-choice would be cut, or lie on the plate). */
 .pz.pz[data-phone][data-phase=choose] .caption .main { display: none; }
+
+/* [name] The name's field is as wide as its name (--me-w, measured in phone.js as the device draws it): a field clips its
+   words at its edge with no mark, so a field narrower than its name shows a cut name. It still grows where the bar has room.
+   Where the bar is short the field gives way last: sideways at the end the small label of where the battle runs takes two
+   lines first. A name longer than the bar leaves beside Menu is shown from its start, as a field does. The type stays 16 px:
+   under that a phone zooms the page when he taps the field. */
+.pz.pz[data-phone][data-phase=first] .top input.me, .pz.pz[data-phone][data-phase=over] .top input.me { flex-basis: var(--me-w, calc(var(--r) * 9)); flex-shrink: 1; }
+.pz.pz[data-phone=wide][data-phase=over] .top .runs { flex-shrink: 1000; } /* (shrink factors under one in sum take only that part of what is missing, so the field's is a whole one and the label's is a thousand of them) */
+.pz.pz[data-phone] .top input.me[data-snug] { padding-left: 6px; padding-right: 6px; } /* where the bar is that short: the field's sides give before its name is cut */
+
+/* [only] a one-option turn's band is one cell, as on a desk: the move's name and "Your only move." share the row's whole
+   width (a phone's two columns are for the two "to win" cells; in half the row the sentence stood under the name). */
+.pz.pz[data-phone] .rvb.solo { grid-template-columns: minmax(0, 1fr); }

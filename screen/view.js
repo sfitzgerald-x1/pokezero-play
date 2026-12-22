@@ -338,7 +338,9 @@ export function createView(root, on) {
 	function fitChips(key) { const box = plates[key].querySelector('.mods'); if (!box || pz.dataset.phone || chipRows(box) < 3) return; const chips = [...box.children], give = chips.filter((c) => c.dataset.rank !== '1').sort((p, q) => Number(q.dataset.rank || 2) - Number(p.dataset.rank || 2) || chips.indexOf(q) - chips.indexOf(p)); if (!give.length) return;
 		box.style.display = 'none'; const bare = touched(key); box.style.display = ''; // what it lies on with no chip at all is not the chips' doing
 		const onWhat = () => [...touched(key)].filter(([x, v]) => v > 4 && !bare.get(x)).map(([x, v]) => `${x} ${Math.round(v)}`), /* what it comes to lie on that it does not touch with no chip at all */ crowded = () => onWhat().length > 0; if (!crowded()) return; const more = document.createElement('span'); more.className = 'mod more'; more.dataset.for = onWhat().join('; '); box.appendChild(more); let n = 0; // data-for: what the plate would have lain on
-		for (const c of give) { c.classList.add('away'); n++; more.textContent = `+${n}`; more.title = `${n} more on its card`; if (!crowded()) break; } }
+		for (const c of give) { c.classList.add('away'); n++; more.textContent = `+${n}`; more.title = `${n} more on its card`; if (!crowded()) break; }
+		// the count is said in a word ("2 more") where that keeps to the line: "+2" beside "+2 Atk" reads as a stat's. Only where the word would take a row more does the short form stand.
+		const rows = chipRows(box); more.textContent = `${n} more`; if (chipRows(box) > rows) more.textContent = `+${n}`; }
 	// A CARD IS WHOLE INSIDE THE WINDOW: where it would pass under the bar, the window's foot or a side, it is moved to stand inside.
 	const keepIn = (key) => { const c = cards[key], box = pz.getBoundingClientRect(), hud = huds[key].getBoundingClientRect(), pad = L.r * 0.5, topMin = box.top + L.r * 4.4, botMax = box.bottom - pad; c.classList.remove('brief'); if (pz.dataset.phone) return;
 		if (c.getBoundingClientRect().height > botMax - topMin) c.classList.add('brief'); const r = c.getBoundingClientRect(); if (!r.height) return; // taller than the window has room for: its conditions by name and count, as on the plate, without their sentences
@@ -595,7 +597,7 @@ export function createView(root, on) {
 		el.tray.innerHTML = h; pz.dataset.phase = 'choose'; pz.dataset.force = force ? 'yes' : 'no';
 		versusMarks(force ? null : act); fitMoves();
 		if (force) caption('');
-		if (pz.dataset.phone && el.cap.textContent) { toast(el.cap.textContent, true); caption(''); } /* [phone] on a phone what is still said when a choice comes up (the turn limit's warning, said after the turn's own line) has no place of its own: upright the sentence's place is then the strip's chips', sideways it lies on his plate's words. The screen's calm note says it, whole; History keeps it */
+		if (pz.dataset.phone && !force && S && !S.over && S.tieSay && S.tieTurn === S.turn) { if (el.cap.textContent === S.tieSay) caption(''); if (phoneWarned !== S.turn) { phoneWarned = S.turn; toast(S.tieSay, true); el.toast.dataset.limit = '1'; } } /* [phone] the simulator's warning of the turn limit is said by the screen's calm note at the choice of the turn it speaks of: whole, once, for a note's six seconds or until he chooses (the model holds it, so it is said after Skip and in a battle brought back too); History keeps it. Nothing else is said so: the sentence a forfeit leaves is the end frame's to say. A phone has no place for a sentence at a choice (upright it is the strip's chips', sideways it lies on his plate's words) */
 		sync();
 	}
 	// How each of his moves does against the Pokemon in front of it NOW (model.versus: its types as they stand, its
@@ -651,9 +653,9 @@ export function createView(root, on) {
 			if (canSwitch(b.dataset.switch)) on.switch(Number(b.dataset.switch)); else if (!b.classList.contains('out')) { const h = holdOf('you'); toast(`It cannot switch out: ${h && !h.maybe ? h.why : 'it is trapped'}.`); }
 		}
 	});
-	let toastTimer = 0;
-	function toast(text, calm) { delete el.toast.dataset.help; /* [phone] */ el.toast.textContent = text; el.toast.classList.toggle('calm', !!calm); el.toast.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(clearToast, calm ? 6000 : 4000); placeToast(); }
-	function clearToast() { el.toast.classList.remove('on'); delete el.toast.dataset.help; /* [phone] */ }
+	let toastTimer = 0; let phoneWarned = -1; /* [phone] the turn whose warning of the turn limit a phone's note has said */
+	function toast(text, calm) { delete el.toast.dataset.help; delete el.toast.dataset.limit; /* [phone] */ el.toast.textContent = text; el.toast.classList.toggle('calm', !!calm); el.toast.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(clearToast, calm ? 6000 : 4000); placeToast(); }
+	function clearToast() { el.toast.classList.remove('on'); delete el.toast.dataset.help; delete el.toast.dataset.limit; /* [phone] */ }
 	// A note or a refusal stands where it covers NO WORDS and no control, whatever is on the screen: the battle, the
 	// first screen or the end frame, the panel open or shut. It tries a few places in order (a quiet note under the
 	// bar first, a refusal above the tray first) and takes the first that is clear; it is placed again when what is on
@@ -666,16 +668,25 @@ export function createView(root, on) {
 		const opOf = (a) => { let o = opc.get(a); if (o === undefined) { o = parseFloat(getComputedStyle(a).opacity); opc.set(a, o); } return o; };
 		const comingIn = (e) => { if (!fin.size || (e.checkVisibility && !e.checkVisibility({ visibilityProperty: true }))) return false; let moving = false; for (let a = e; a && a !== pz.parentElement; a = a.parentElement) { if (fin.has(a)) { if (fin.get(a) === 0) return false; moving = true; } else if (opOf(a) === 0) return false; } return moving; };
 		const taken = []; for (const e of pz.querySelectorAll('*')) { if (e === t) continue; if (e.tagName !== 'BUTTON' && e.tagName !== 'INPUT' && ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue; const q = e.getBoundingClientRect(); if (q.width < 1 || q.height < 1 || q.right < box.left || q.left > box.right || !(shown(e) || comingIn(e))) continue; taken.push(q); }
-		const clear = (x, y) => x >= pad && y >= pad && x + w <= box.width - pad && y + h <= box.height - pad && !taken.some((q) => !(q.right <= box.left + x - pad || q.left >= box.left + x + w + pad || q.bottom <= box.top + y - pad || q.top >= box.top + y + h + pad));
+		const clear = (x, y, ww = w, hh = h /* [phone] a phone may ask of a narrower note */) => x >= pad && y >= pad && x + ww <= box.width - pad && y + hh <= box.height - pad && !taken.some((q) => !(q.right <= box.left + x - pad || q.left >= box.left + x + ww + pad || q.bottom <= box.top + y - pad || q.top >= box.top + y + hh + pad));
 		const bar = pz.querySelector('.top').getBoundingClientRect(), inBar = taken.filter((q) => q.top < bar.bottom && q.bottom > bar.top).sort((a, b) => a.left - b.left); let gap = null; for (let i = 0; i + 1 < inBar.length; i++) { const g = inBar[i + 1].left - inBar[i].right; if (g >= w + r * 1.5 && (!gap || g > gap[1])) gap = [inBar[i].right - box.left + (g - w) / 2, g]; }
 		const mid = (free - w) / 2, under = bar.bottom - box.top + r * 0.5, above = box.height - r * 8.2 - h, calm = t.classList.contains('calm');
 		const spots = [[mid, under], ...(gap ? [[gap[0], bar.top - box.top + (bar.height - h) / 2]] : []), [r * 1.75, under], [free - w - r * 1.75, under], [mid, above], [r * 1.75, above], [mid, box.height - h - r * 0.6], [r * 1.75, box.height - h - r * 0.6]];
 		if (!calm) spots.unshift([mid, above]); // a refusal stands above the tray, by the choice it answers, when that is clear
-		const [x, y] = L.note ? L.note(w, h, calm, clear, box) : spots.find(([a, b]) => clear(a, b)) || spots[0]; // [phone] L.note
+		const [x, y] = L.note ? L.note(w, h, calm, clear, box, t) : spots.find(([a, b]) => clear(a, b)) || spots[0]; // [phone] L.note
 		s.transform = 'none'; s.bottom = 'auto'; s.left = `${Math.round(x)}px`; s.top = `${Math.round(y)}px`;
 	}
 	function replaceToast() { if (!el.toast.classList.contains('on')) return; cancelAnimationFrame(replaceToast.raf); replaceToast.raf = requestAnimationFrame(placeToast); clearTimeout(replaceToast.t); replaceToast.t = setTimeout(placeToast, 340); } // now, and once more when a panel has finished sliding
 	new MutationObserver(replaceToast).observe(pz, { attributes: true, attributeFilter: ['data-phase', 'data-sheet', 'data-sheetkind', 'data-modal'] });
+	// THE TURN LIMIT AT A CHOICE. The simulator's warning is the last line of the turn before the one it speaks of: it is
+	// said as the battle's sentence when it arrives, and the new turn takes that sentence away. So at the choice of the
+	// turn it speaks of it stands as a quiet note, placed as every note is (over no words and no control, so never on
+	// his plate), until his next press: it is not timed, and it is said again where another note has come and gone.
+	// It is said from what the model holds, so a battle brought back at such a choice says it too. A phone says its own.
+	let warned = false; const warnDue = () => !pz.dataset.phone && pz.dataset.phase === 'choose' && pz.dataset.force !== 'yes' && !!S && !!S.tieSay && S.tieTurn === S.turn;
+	const warnSay = () => { toast(S.tieSay, true); clearTimeout(toastTimer); warned = true; };
+	new MutationObserver(() => { if (warnDue()) warnSay(); else if (warned && pz.dataset.phase !== 'choose') { warned = false; clearToast(); } }).observe(pz, { attributes: true, attributeFilter: ['data-phase'] });
+	new MutationObserver(() => { if (warned && !el.toast.classList.contains('on') && warnDue()) warnSay(); }).observe(el.toast, { attributes: true, attributeFilter: ['class'] });
 	for (const part of [el.over, el.first]) new MutationObserver(replaceToast).observe(part, { childList: true, subtree: true }); // the end frame comes up, a turn of the breakdown is opened, the six are dealt
 
 	// ---------- the history ----------
@@ -1168,6 +1179,7 @@ export function createView(root, on) {
 	// luck (with what it was, where the engine names it). A chance to win is a large figure with a bar; how often the
 	// network plays an option is the small figure in the lists under it.
 	function rvBand(e) {
+		if (e && BD.only(e)) return `<div class="rvb solo"><div class="c"><span class="v"><span class="nm">${optHtml(e.his)}</span><span class="solo">${BD.onlyWords(e)}</span></span></div></div>`; // one option: what it was and that it was the only one; no figure, grade or luck
 		if (!e) return '<div class="rvb"></div>';
 		const done = e.state === 'done', sh = BD.shown(e), L = sh.luck, why = BD.lucky(e) ? BD.luckWords(e.marks) : '', both = done && !e.matched && typeof e.expected.pick === 'number';
 		const bar = (v) => `<span class="br"><u style="width:${(Math.max(0, Math.min(1, v)) * 100).toFixed(0)}%"></u></span>`, sg = (v) => `<span class="br sg"><u style="${v >= 0 ? 'left' : 'right'}:50%;width:${Math.min(50, Math.abs(v) * 100 / 30 * 50).toFixed(0)}%"></u></span>`;
@@ -1184,7 +1196,7 @@ export function createView(root, on) {
 		if (main) dh.querySelector('.grow').insertAdjacentHTML('beforebegin', rvTags(main));
 		cols.insertAdjacentHTML('beforebegin', rvBand(main));
 		const h1 = box.querySelector('.think.yours .lab2 > span'), h2 = box.querySelector('.think:not(.yours) > .lab'); if (h1) h1.innerHTML = 'In your place<span class="w"> it plays</span>'; if (h2) h2.innerHTML = 'On its side<span class="w"> it plays</span>'; /* .w: the words a heading gives up where its column is too narrow (fitHeads()) */
-		const thens = box.querySelectorAll('.think.yours .then'); seats.filter((p) => p !== mainSeat).forEach((p, k) => { const e = by(p); if (e && e !== main && thens[k]) thens[k].insertAdjacentHTML('beforeend', ' ' + rvThen(e)); });
+		const thens = box.querySelectorAll('.think.yours .then'); seats.filter((p) => p !== mainSeat).forEach((p, k) => { const e = by(p); if (e && e !== main && thens[k]) thens[k].insertAdjacentHTML('beforeend', ' ' + (BD.only(e) ? `<span class="rvt"><span class="solo">${BD.onlyWords(e)}</span></span>` : rvThen(e))); });
 	}
 	function rvDraw(only) {
 		const over = el.over.querySelector('.over'), oh = el.over.querySelector('.over-h'), tp = el.over.querySelector('.over .tp'), box = el.over.querySelector('[data-el=detail]'); if (!over || !oh || !tp || !end) return;
@@ -1197,13 +1209,14 @@ export function createView(root, on) {
 		let sumHtml, tpHtml;
 		if (!on) { sumHtml = bd && bd.failed && bd.failed !== 'off' ? '<span class="rvw" role="status">Your choices could not be worked out</span>' : ''; tpHtml = end.tpHtml; }
 		else { const c = BD.counts(bd), one = (k, v, more = '') => `<span class="rk ${k}">${rvMark(k)}${BD.WORDS[k]} <b>${v}</b>${more}</span>`;
-			// Matched is known when the battle ends. A grade and luck are counted only once every choice is in, and one that
+			// Matched is known when the battle ends, of the choices where he had more than one option; the others are
+			// counted beside it, where there are any. A grade and luck are counted only once every choice is in, and one that
 			// never came up is not listed: an empty grade is nothing wrong, and reads as nothing.
-			sumHtml = `<span class="rvsum">${one('same', c.same, ` of <b>${c.n}</b>`)}${bd.over ? `${c.below ? one('below', c.below) : ''}${c.above ? one('above', c.above) : ''}${c.luck ? one('luck', c.luck) : ''}${c.lost ? `<span class="rk lost"><b>${c.lost}</b> not worked out</span>` : ''}` : ''}</span>`;
+			sumHtml = `<span class="rvsum">${one('same', c.same, ` of <b>${c.n}</b>`)}${c.only ? `<span class="rk solo"><b>${c.only}</b> with no choice</span>` : ''}${bd.over ? `${c.below ? one('below', c.below) : ''}${c.above ? one('above', c.above) : ''}${c.luck ? one('luck', c.luck) : ''}${c.lost ? `<span class="rk lost"><b>${c.lost}</b> not worked out</span>` : ''}` : ''}</span>`;
 			const cell = ({ e, k, n }) => { const what = k === 'luck' ? BD.luckWords(e.marks) : `${optName(e.his)}, its pick ${optName(e.pick)}`; return `<button type="button" data-turn="${e.turn}" data-kind="${k}"${what ? ` title="${what}"` : ''}><span class="k">${k === 'close' ? `<span class="lab">Turn ${e.turn}</span>` : `<span class="rk ${k}">${rvMark(k)}<span class="lab">${BD.WORDS[k]}</span></span><span class="lab tn">Turn ${e.turn}</span>`}<b class="${rvUp(n)}">${BD.signed(n)}</b></span><span class="p">${k === 'close' ? '' : `<span class="lab">Turn ${e.turn}</span> `}${what}</span></button>`; };
 			const cs = bd.over ? BD.cells(bd) : [];
 			tpHtml = !bd.over ? `<div class="rvw wide" role="status">Working out your choices <b>${c.n - c.busy}</b> of <b>${c.n}</b><span class="br"><u style="width:${(100 * (c.n - c.busy) / Math.max(1, c.n)).toFixed(0)}%"></u></span></div>`
-				: cs.length ? cs.map(cell).join('') : `<p class="none wide">${c.same === c.n ? 'Every choice was its pick, and luck moved no turn.' : 'No other choice could be worked out.'}</p>`; }
+				: cs.length ? cs.map(cell).join('') : `<p class="none wide">${!c.n ? '' : c.same === c.n ? 'Every choice was its pick, and luck moved no turn.' : 'No other choice could be worked out.'}</p>`; }
 		if (sum.innerHTML !== sumHtml) sum.innerHTML = sumHtml; if (end.tpNow !== tpHtml) { tp.innerHTML = tpHtml; end.tpNow = tpHtml; }
 		drawEnd();
 		// the open turn is drawn again only where it changed, and a control in it keeps the focus
@@ -1212,6 +1225,7 @@ export function createView(root, on) {
 	}
 
 	function finish(data) { // { headline, sub, marks, end, points: [{ mark, turn, d, text }], turns, policy: [{ turn, decision, options, chose, forced }], you, net, netSize }
+		if (pz.dataset.phone) { if (el.toast.dataset.limit) clearToast(); phoneWarned = -1; } /* [phone] a phone's note of the turn limit is of a choice: it does not stand over the end frame (any other note that is up stays, placed for the frame); the next battle's turns are its own */
 		end = data; bd = null; pz.dataset.phase = 'over'; team(false); setTapHurry(false); snd.loop(''); snd.musicEnd(); /* the weather's sound and the music end with the battle (a forfeit too) */
 		el.histEnd.hidden = false; el.me.hidden = true; el.name.hidden = false; el.name.value = data.name; el.forfeit.hidden = true; el.fast.hidden = true; el.pick.hidden = true; el.again.hidden = false; el.board.hidden = !data.board; el.grow.hidden = false;
 		const row = (list, size) => { let h = ''; for (let i = 0; i < size; i++) { const m = list[i]; h += m ? `<span class="m ${m.fainted ? 'out' : ''}"><img src="${sprite(m)}" alt="${esc(called(m))}${m.fainted ? ', fainted' : ''}"></span>` : `<span class="m q" role="img" aria-label="Not seen" title="Not seen">${BALL}</span>`; } return h; };
@@ -1310,7 +1324,7 @@ export function createView(root, on) {
 			wxLayers = []; el.histEnd.hidden = true; setTapHurry(false); pz.dataset.phase = 'load'; pz.dataset.weather = ''; pz.dataset.cine = 'off'; pz.style.setProperty('--letter', '0%'); world.style.transform = '';
 			setSkipping(false); layout();
 		},
-		phase(p) { pz.dataset.phase = p; if (p === 'play' && (!el.toast.classList.contains('calm') || el.toast.dataset.help /* [phone] */)) clearToast(); if (p === 'over') wxSet(null); /* at the end the weather's marks stop: nothing moves behind the end frame */ }, getPhase: () => pz.dataset.phase,
+		phase(p) { pz.dataset.phase = p; if (p === 'play' && (!el.toast.classList.contains('calm') || el.toast.dataset.help || el.toast.dataset.limit /* [phone] a phone's note of the turn limit is of the choice: it goes when the turn plays */)) clearToast(); if (p === 'over') wxSet(null); /* at the end the weather's marks stop: nothing moves behind the end frame */ }, getPhase: () => pz.dataset.phase,
 		note(text) { toast(text, true); }, // a line the engine wants said once, quietly
 		present, chosen, canSwitch, toast, refusedWhy, retold: history, caption, play, release, sync, sheet, team, filter, finish, message, layout,
 		// the first screen, the model's panels and the leaderboard's sheet

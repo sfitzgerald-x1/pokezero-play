@@ -20,6 +20,10 @@
 //                       pick only once the request's own choice is locked, so the battle is played from the same
 //                       seeds again and again, each time following the picks learned so far, until one playing
 //                       ends with every choice the network's own. That playing is the fixture.
+//              { kind: 'script', open }           a fixed hand, for a battle that must go one way: the choices in
+//                       `open`, one for each request in order, each only where the request allows it; after them
+//                       (and wherever one is not allowed) the first move allowed, and at a forced switch the LAST
+//                       of the bench. (The battle to the simulator's turn limit was recorded with it.)
 //
 // The fixture: { v: 1, id, title, name: 'Visitor', bot, turns, covers, describe, seeds, player, events }: the
 // contract's events, with { type: 'choice', choice, rqid } after each request answered.
@@ -82,13 +86,13 @@ const COVERS = (events, end) => {
 	const reqs = events.filter((e) => e.type === 'request').map((e) => e.request);
 	const answered = events.map((e, i) => (e.type === 'request' && events[i + 1] && events[i + 1].type === 'choice' ? !!e.request.forceSwitch : null)).filter((x) => x !== null);
 	return Object.entries({
-		'the visitor wins': end.winner === 'visitor', 'the visitor loses': end.winner === 'bot', 'a knockout': /\n\|faint\|/.test(all), 'a forced switch': reqs.some((r) => r.forceSwitch),
+		'the visitor wins': end.winner === 'visitor', 'the visitor loses': end.winner === 'bot', 'a tie': end.winner === 'tie', 'a knockout': /\n\|faint\|/.test(all), 'a forced switch': reqs.some((r) => r.forceSwitch),
 		'two forced switches in a row': answered.some((f, i) => f && answered[i + 1]), 'trapped': reqs.some((r) => r.active && (r.active[0].trapped || r.active[0].maybeTrapped)),
 		'a disabled move': reqs.some((r) => r.active && r.active[0].moves.some((m) => m.disabled)), 'weather': /\n\|-weather\|(?!none)/.test(all), 'a status': /\n\|-status\|/.test(all),
 		'a critical hit': /\n\|-crit\|/.test(all), 'a miss': /\n\|-miss\|/.test(all), 'a refused choice': events.some((e) => e.type === 'refused'), 'super effective': /\n\|-supereffective\|/.test(all),
 		'resisted': /\n\|-resisted\|/.test(all), 'immune': /\n\|-immune\|/.test(all), 'a heal': /\n\|-heal\|/.test(all), 'a stat change': /\n\|-(un)?boost\|/.test(all), 'a substitute': /Substitute/.test(all),
 		'a hazard': /\|-sidestart\|/.test(all), 'an item shown or used': /\|-(end)?item\|/.test(all), 'an ability shown': /\|-ability\|/.test(all), 'a multi-hit move': /\n\|-hitcount\|/.test(all),
-		'a two-turn move': /\n\|-prepare\|/.test(all), 'a turn of recharge': /\n\|-mustrecharge\|/.test(all), 'a form change': /\n\|(-transform|-formechange|detailschange)\|/.test(all),
+		'a two-turn move': /\n\|-prepare\|/.test(all), 'a turn of recharge': /\n\|-mustrecharge\|/.test(all), 'a form change': /\n\|(-transform|-formechange|detailschange)\|/.test(all), 'the simulator\'s warning of its turn limit': /\n\|bigerror\|You will auto-tie/.test(all),
 		'what the network would have played from the visitor\'s seat': events.some((e) => e.type === 'thinking' && e.kind === 'seat'),
 		'the bot\'s options in the end record': (((end.record || {}).thinking) || []).some((t) => t.kind === 'policy'),
 	}).filter(([, v]) => v).map(([k]) => k);
@@ -106,6 +110,12 @@ export async function recordFixture(engine, { id, title = '', seeds, player = { 
 			if (!r.stopped) { events = r.events; break; }
 			if (passes > 400) throw new Error('the battle did not settle in 400 playings');
 		}
+	} else if (player.kind === 'script') {
+		const open = Array.isArray(player.open) ? player.open : [];
+		const r = await play(engine, { seeds, name, refuse: 0, pick: (request, n) => { const a = allowed(request), want = open[n];
+			if (a.forced) return a.bench.includes(want) ? want : a.bench.length ? a.bench[a.bench.length - 1] : 'pass';
+			return a.moves.includes(want) || (!a.trapped && a.bench.includes(want)) ? want : a.moves[0]; } });
+		events = r.events; passes = 1;
 	} else {
 		let state = (Number(player.seed) || 1) >>> 0; const rnd = (n) => { state = (Math.imul(state, 1664525) + 1013904223) >>> 0; return state % n; };
 		const r = await play(engine, { seeds, name, refuse: player.refuse || 0, pick: (request) => { const a = allowed(request); if (a.forced) return a.bench.length ? a.bench[rnd(a.bench.length)] : 'pass'; return !a.trapped && a.bench.length && rnd(7) === 0 ? a.bench[rnd(a.bench.length)] : a.moves[rnd(a.moves.length)]; } });
@@ -127,7 +137,7 @@ export async function recordFixture(engine, { id, title = '', seeds, player = { 
 		if (!summary) throw new Error('the breakdown did not come to its end: ' + JSON.stringify(last).slice(0, 200));
 		breakdown = { entries, summary };
 	}
-	const { breakdown: offered, ...shows } = d.shows; // (whether one is offered is the replay engine's to say, by whether the file holds one)
+	const { breakdown: offered, breakdownEarly, breakdownKeep, ...shows } = d.shows; // (whether one is offered is the replay engine's to say, by whether the file holds one; when it is worked out and whether it is kept are a live engine's own)
 	return { v: 1, id, title, name, bot: 'PokeZero', turns: end.record.result.turns, covers: COVERS(events, end), describe: { kind: 'replay', contract: d.contract, format: d.format, model: { name: ((end.record || {}).model || d.model || {}).name || '' }, shows },
 		seeds, player, passes, events, ...(breakdown ? { breakdown } : {}) };
 }

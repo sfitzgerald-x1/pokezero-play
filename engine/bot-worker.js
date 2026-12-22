@@ -83,6 +83,11 @@ import copy
 _bd = {}
 def _bd_past(game):
     game.history.append('|request|' + json.dumps(json.loads(game.request[len('|request|'):]), separators=(',', ':'))); game.decided = game.requests
+    # The seat's fold of what it has seen follows this history, as the playing bot's does at each of its decisions.
+    # (Without this the seat never folded: every copy made of it folded the whole battle again at its own decision,
+    # so one sample cost more the longer the battle had run: 0.15 s at its start, 1 s at turn 330.)
+    try: game.fold.views(tuple(game.history))
+    except Exception: pass
 def _bd_feed(game, chunks, last):
     todo = getattr(game, 'bd_todo', None)
     for c in chunks:
@@ -535,7 +540,7 @@ const bdStop = (why) => { BD.run++; BD.why = why || 'asked'; };
 // browser-engine.js too. Anything else is dropped and worked out afresh.
 const bdRound = (inputs) => JSON.stringify([...inputs.filter((x) => x[0] === 'p1'), ...inputs.filter((x) => x[0] !== 'p1')]);
 const bdSeed = (s) => JSON.stringify([s.battle, s.p1, s.p2]); // (the seeds as one text, whatever order their keys came in)
-const BDV = 1, bdMark = (h, text) => { for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } h ^= 10; return Math.imul(h, 16777619) >>> 0; };
+const BDV = 2, bdMark = (h, text) => { for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; } h ^= 10; return Math.imul(h, 16777619) >>> 0; };
 const bdKept = (k, seed, sig) => (k && k.bd === BDV && k.seed === seed && k.sig === sig && Array.isArray(k.heavy) ? k.heavy.filter((x) => Array.isArray(x) && x.length === 2 && x[1] && typeof x[1] === 'object') : null);
 const bdDrop = () => { if (BD.ctx) { BD.ctx.c.drop(); BD.ctx = null; } };
 const bdAbs = (t) => performance.timeOrigin + t;
@@ -548,6 +553,15 @@ const bdWire = (box) => (type, data) => {
 	if (type === 'update') { box.updates += 1; for (const s of ['p1', 'p2']) box[s].push(bdSeen(data, s)); }
 	else if (type === 'sideupdate') { const at = data.indexOf('\n'), s = data.slice(0, at); if (box[s]) box[s].push(data.slice(at + 1).split('\n')); }
 };
+// A round's state as text, to make copies of the battle from. The battle's own log is left out of it: a copy sends
+// only what is new, and the one thing that would read the log again, the summary a battle sends once at its end, is
+// not read here (bdWire). So a state is some 36 KB whatever the battle's length, where it grew by 370 bytes a turn.
+// (Held to be the same battle: every state of 60 random battles, the same choices on the same dice on a copy from
+// the whole state and on one from this: every line sent, the turn, the winner and every HP, the same.)
+const bdState = (battle) => { const j = battle.toJSON(); if (j.sentLogPos === j.log.length) { j.log = []; j.sentLogPos = 0; j.inputLog = []; j.messageLog = []; j.lastMoveLine = -1; } return JSON.stringify(j); };
+// A choice with ONE option (a lone Struggle, a move he was locked into while held in, a turn of recharging, the last
+// Pokemon sent in): there was nothing to weigh, so nothing is worked out for it, by the background or at the end.
+const bdOnly = (d) => !!d && Array.isArray(d.options) && d.options.length === 1;
 const bdNeed = (b) => { if (b.ended) return 'end'; const a = b.sides[0].activeRequest, c = b.sides[1].activeRequest, w1 = a && !a.wait && !b.sides[0].isChoiceDone(), w2 = c && !c.wait && !b.sides[1].isChoiceDone(); return w1 && w2 ? 'both' : w1 ? 'p1' : w2 ? 'p2' : 'none'; };
 const bdPlain = (chunks) => JSON.stringify(chunks.map((c) => c.filter((l) => !l.startsWith('|t:|')))); // (the simulator stamps the second into each turn: not the battle's)
 const bdSd = (x) => { if (x.length < 2) return 0; const m = x.reduce((a, b) => a + b, 0) / x.length; return Math.sqrt(x.reduce((a, b) => a + (b - m) * (b - m), 0) / (x.length - 1)); };
@@ -601,7 +615,7 @@ function bdOpen(seeds, format, log0, o = {}) {
 			const m = /^>(p[12]) (.*)$/.exec(line);
 			if (!m) { const f = /^>forcelose (p[12])/.exec(line); if (f && !battle.ended) { battle.lose(f[1]); battle.sendUpdates(); c.forced = true; } continue; }
 			if (battle.ended) continue;
-			if (!c.cur) { c.cur = { inputs: [], n1: box.p1.length, n2: box.p2.length, state: JSON.stringify(battle.toJSON()), even: null, pre: before }; c.groups.push(c.cur); mark = box.updates; T.states += c.cur.state.length;
+			if (!c.cur) { c.cur = { inputs: [], n1: box.p1.length, n2: box.p2.length, state: bdState(battle), even: null, pre: before }; c.groups.push(c.cur); mark = box.updates; T.states += c.cur.state.length;
 				try { const a = battle.sides[0].active[0], b = battle.sides[1].active[0], pr = (mon) => mon.moveSlots.map((x) => battle.dex.moves.get(x.id).priority); if (a && b && !a.fainted && !b.fainted && a.getActionSpeed() === b.getActionSpeed()) c.cur.even = [pr(a), pr(b)]; } catch { c.cur.even = null; } }
 			const asked = requests(), ok = battle.choose(m[1], m[2]); battle.sendUpdates(); c.cur.inputs.push([m[1], m[2], !!ok]); if (ok && m[1] === 'p1') c.cur.rqid = asked;
 			if (box.updates > mark) { c.cur = null; c.closed++; }
@@ -704,7 +718,7 @@ function bdEarly(b) {
 		try {
 			while (await idle() && !x.over) {
 				c.begin(); if (!(await c.advance(b.input, live))) break;
-				const todo = b.seat.log.filter((t) => t && t.kind === 'seat' && t.data && !c.heavy.has(t.data.rqid) && !c.skip.has(t.data.rqid)).sort((a, q) => a.data.rqid - q.data.rqid)[0];
+				const todo = b.seat.log.filter((t) => t && t.kind === 'seat' && t.data && !bdOnly(t.data) && !c.heavy.has(t.data.rqid) && !c.skip.has(t.data.rqid)).sort((a, q) => a.data.rqid - q.data.rqid)[0];
 				if (!todo) break;
 				const d = todo.data, mine = c.mine(), j = mine.findIndex((g) => g.rqid === d.rqid), g = mine[j];
 				if (j < 0 || g === c.cur) break;   // (its turn has not resolved here yet: the next lock comes back to it)
@@ -747,6 +761,9 @@ async function breakdown(key, record, o = {}) {
 			if (d.played === null || d.played === undefined || !d.options[d.played] || d.options[d.played].choice !== his) { entry.state = 'could-not'; entry.why = 'record'; entry.grade = null; done(); continue; }
 			const name = (x) => ({ kind: x.kind, name: x.name }), matched = d.played === d.top;
 			Object.assign(entry, { his: name(d.options[d.played]), pick: name(d.options[d.top]), matched });
+			const later = j + 1 < mine.length ? said.get(mine[j + 1].rqid) : null, next = j + 1 < mine.length ? (later ? later.data.chance : null) : (forced ? null : won);
+			// one option: nothing to weigh. Its entry says so and holds what the record says (his chance after it too), no figure, grade or luck
+			if (bdOnly(d)) { Object.assign(entry, { state: 'only', only: true, grade: null, after: next === undefined ? null : next }); done(); continue; }
 			// the heavy part: what the background left for exactly this choice, or worked out now
 			let h = c.heavy.get(d.rqid);
 			if (h && h.j === j && h.his === his && h.pick === d.options[d.top].choice) there++;
@@ -757,7 +774,6 @@ async function breakdown(key, record, o = {}) {
 			const D = matched ? null : A.map((x, i) => x - B[i]), r4 = (x) => Math.round(x * 1e4) / 1e4, bandOf = (x) => r4(1.96 * bdSd(x) / Math.sqrt(x.length));
 			entry.expected = { his: r4(bdMean(A)), ...(matched ? {} : { pick: r4(bdMean(B)) }) }; entry.band = { his: bandOf(A), ...(matched ? {} : { pick: bandOf(B) }) };
 			entry.worth = matched ? 0 : r4(bdMean(D)); entry.within = matched ? 0 : bandOf(D);
-			const later = j + 1 < mine.length ? said.get(mine[j + 1].rqid) : null, next = j + 1 < mine.length ? (later ? later.data.chance : null) : (forced ? null : won);
 			entry.after = next === undefined ? null : next; entry.luck = entry.after === null ? null : r4(entry.after - bdMean(A)); entry.lucky = entry.luck !== null && Math.abs(entry.luck) >= LUCKY;
 			{ const n = (x) => { const m = /^move (\d)$/.exec(x || ''); return m ? Number(m[1]) - 1 : -1; }, reply = g.inputs.filter((x) => x[0] === 'p2' && x[2]).map((x) => x[1]).pop(), a = n(his), b = n(reply);
 				entry.marks = bdMarks(box.p1.slice(g.n1, j + 1 < mine.length ? mine[j + 1].n1 : box.p1.length), !!g.even && a >= 0 && b >= 0 && g.even[0][a] === g.even[1][b]); }
@@ -766,7 +782,7 @@ async function breakdown(key, record, o = {}) {
 			done();
 		}
 		// (timings: this context's whole work, the background's with it; `there`: choices whose heavy part was there when asked for)
-		BD.game.there = there; BD.game.choices = c.heavy.size; // (of the game just played: see PACED)
+		BD.game.there = there; BD.game.choices = seats.filter((t) => !bdOnly(t.data)).length; // (of the game just played: see PACED)
 		out({ done: true, worked, timings: { ms: Math.round(now() - t0), replay: Math.round(T.replay), first: Math.round(first || 0), runs: T.runs, forks: T.forks, copies: T.copies, net: Math.round(T.net), inputs: Math.round(T.inputs), copy: Math.round(T.copy), feed: Math.round(T.feed), sim: Math.round(T.sim), waited: Math.round(T.waited), block: Math.round(T.block), statesBytes: T.states, there, had, took: c.took } });
 	} catch (error) { out({ failed: 'error', message: String(error && error.message || error).split('\n').slice(-2).join(' ').slice(0, 300) }); }
 	finally { if (own && c) c.drop(); }

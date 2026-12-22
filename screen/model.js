@@ -248,7 +248,7 @@ export const weatherNow = (S) => (S && S.weather && !weatherIdle(S) ? S.weather 
 // a sleep that is not a Rest: how many tries it may last, where Early Bird cannot shorten it
 export const sleepLasts = (m) => (m && m.status === 'slp' && !m.rest && !mayHave(m, 'Early Bird') ? LASTS.sleepTries : null);
 // what a side's condition does, for the card
-export const sideSays = (cond) => ({ Spikes: 'Hurts a Pokemon of this side on the ground as it comes in.', Reflect: 'Halves physical damage to this side.', 'Light Screen': 'Halves special damage to this side.', Safeguard: 'Keeps status conditions off this side.', Mist: 'Keeps this side\u2019s stats from being lowered.' }[cond] || '');
+export const sideSays = (cond) => ({ Spikes: 'Hurts a Pokémon of this side on the ground as it comes in.', Reflect: 'Halves physical damage to this side.', 'Light Screen': 'Halves special damage to this side.', Safeguard: 'Keeps status conditions off this side.', Mist: 'Keeps this side\u2019s stats from being lowered.' }[cond] || '');
 // a wish made on a side: it lands at the end of the turn after it was made
 export const wishLeft = (S, side) => (side && side.wish ? Math.max(1, side.wish.at + 2 - S.turn) : 0);
 const clean = (s) => String(s || '').replace(/^(move|ability|item): /, '');
@@ -264,7 +264,7 @@ export function createBattle() {
 		turns: {},     // turn -> { faints: [{ name, by }], big: { d, name, move } | null }  (for the turning points)
 		unknown: [],   // lines this model has no words for
 	};
-	let lastMove = null, lastHit = null, group = 0, critFor = null; /* critFor: the Pokemon the simulator has just said a critical hit is landing on (its line comes before the damage's) */
+	let lastMove = null, lastHit = null, group = 0, upkept = false, critFor = null; /* critFor: the Pokemon the simulator has just said a critical hit is landing on (its line comes before the damage's) */
 
 	const sideOf = (ident) => S.sides[ident.slice(0, 2)];
 	const find = (ident) => { const side = sideOf(ident), name = ident.slice(ident.indexOf(': ') + 2); return side.mons.find((m) => m.name === name) || null; };
@@ -320,13 +320,13 @@ export function createBattle() {
 		case 'player': if (a[2] && a[3]) S.names[a[2]] = a[3]; return null;
 		case 'teamsize': if (S.sides[a[2]]) S.sides[a[2]].size = Number(a[3]) || 6; return null;
 		case 'start': S.started = true; return null;
-		case 'turn': S.turn = Number(a[2]) || S.turn + 1; lastMove = null; lastHit = null; group++;
+		case 'turn': S.turn = Number(a[2]) || S.turn + 1; lastMove = null; lastHit = null; group++; upkept = false;
 			for (const side of Object.values(S.sides)) for (const k of Object.keys(side.left)) if (side.left[k] > 1) side.left[k]--;
 			for (const side of Object.values(S.sides)) { if (side.wish && S.turn > side.wish.at + 1) side.wish = null; // a wish lands at the end of the turn after it is made, with no line where its Pokemon is at full HP
 				const m = side.active; if (!m) continue; m.vols = m.vols.filter((v) => v !== 'Loafing' && !(v === 'Must recharge' && S.turn > (m.vd[v] || {}).at + 1));
 				if (m.movedNow && !m.fainted && (abilityOf(m) || soleAbility(m)) === 'Truant') m.vols.push('Loafing'); m.movedNow = false; m.acted = false; } // Truant: it loafs the turn after each turn it moved in
 			return out('turn', null, null, { turn: S.turn });
-		case 'upkeep': lastMove = null; group++; return null;
+		case 'upkeep': lastMove = null; group++; upkept = true; return null;
 		case 'switch': case 'drag': case 'replace': {
 			const side = sideOf(a[2]), name = a[2].slice(a[2].indexOf(': ') + 2), prev = side.active, m = mon(side.id, name, a[3]);
 			group++; lastMove = null;
@@ -542,7 +542,7 @@ export function createBattle() {
 		// THE TURN LIMIT. From turn 500 the simulator warns that the battle will be a tie at turn 1000 (at 500, 600, 700,
 		// 800 and 900, then every ten turns, then every turn from 990), in a `bigerror` line after the turn's own. It is
 		// said in a sentence and kept in History each time; any other such line is the simulator's talk and is left out.
-		case 'bigerror': { const t = /auto-tie if the battle doesn't end in (\d+) turns? \(on turn (\d+)\)/.exec(a.slice(2).join('|')); if (!t) return null; const left = Number(t[1]), text = `This battle will end in a tie at turn ${t[2]}: ${left} ${left === 1 ? 'turn' : 'turns'} left.`; S.tieAt = Number(t[2]); S.tieLeft = left; row('note', null, text, { sub: true }); return out('text', null, text); }
+		case 'bigerror': { const t = /auto-tie if the battle doesn't end in (\d+) turns? \(on turn (\d+)\)/.exec(a.slice(2).join('|')); if (!t) return null; const left = Number(t[1]), text = left === 0 ? 'This battle ends in a tie at the end of this turn.' : `This battle will end in a tie at turn ${t[2]}: ${left} ${left === 1 ? 'turn' : 'turns'} left.`; /* the last warning says 0 turns: the turn it comes in is the last */ S.tieAt = Number(t[2]); S.tieLeft = left; S.tieSay = text; S.tieTurn = upkept ? S.turn + 1 : S.turn; row('note', null, text, { sub: true, turn: S.tieTurn }); /* said between two turns (the simulator's order: upkeep, the warning, then the turn's line), of the turn about to begin: History keeps it under that turn, and the screen says it again at that turn's choice */ return out('text', null, text, { limit: true }); }
 		case 'win': { S.over = { winner: a[2] }; row('end', null, `${a[2]} won the battle!`); return out('win', null, `${a[2]} won the battle!`, { winner: a[2] }); }
 		case 'tie': { S.over = { winner: null }; row('end', null, 'The battle ended in a tie.'); return out('win', null, 'The battle ended in a tie.', { winner: null }); }
 		case '': case 't:': case 'gametype': case 'gen': case 'tier': case 'rule': case 'rated': case 'clearpoke': case 'poke': case 'teampreview': case 'seed': case 'inactive': case 'inactiveoff': case 'request': case 'debug': case 'init': case 'title': case 'j': case 'J': case 'l': case 'L': case 'n': case 'N': case 'c': case 'c:': case 'raw': case 'html': case 'uhtml': case 'uhtmlchange': case 'split': case 'error': case 'done': case 'sentchoice': case 'choice':

@@ -138,10 +138,23 @@ export function phoneLayout(pz, mode, W, H, relayout) {
 		// goes, with its own test of a place (`clear`). The stylesheet's place comes first (upright the scene's foot, sideways
 		// over the tray); if words stand there (upright his plate does), the nearest clear height, in the middle, then at
 		// the left and the right; and if the whole screen is words (a sheet, the end), the stylesheet's place after all.
-		note: (w, h, calm, clear, box) => { const sb = scene.getBoundingClientRect(), bar = pz.querySelector('.top').getBoundingClientRect(), tray = pz.querySelector('.tray'), tb = tray && tray.getBoundingClientRect(), W = box.width, H = box.height, mid = Math.round((W - w) / 2);
-			const want = Math.round(mode === 'tall' || !tb || !tb.height ? sb.bottom - box.top - 0.6 * r - h : tb.top - box.top - 2.6 * r - h), from = Math.round(bar.bottom - box.top + 4), to = H - h - 6;
-			for (const x of [mid, Math.round(0.75 * r), Math.round(W - w - 0.75 * r)]) { let best = null; for (let y = from; y <= to; y += 4) if (clear(x, y) && (best === null || Math.abs(y - want) < Math.abs(best - want))) best = y; if (best !== null) return [x, best]; }
-			return [mid, Math.max(from, Math.min(to, want))]; },
+		// [note] A note stands where it covers no words and no control (the screen's own test, `clear`), as near as it can to
+		// its usual place. Sideways the tray slides in when a choice comes up, so its place is read as it is LAID OUT, not as it
+		// is seen that moment, and a note is never placed lower than the tray's top. Where a note's one line has no free
+		// place (sideways in a short window, both plates at their tallest), it is made narrower, so it takes two or three lines
+		// beside a plate, over a Pokemon's picture, which a note may cover.
+		note: (w0, h0, calm, clear, box, t) => { const sb = scene.getBoundingClientRect(), bar = pz.querySelector('.top').getBoundingClientRect(), tray = pz.querySelector('.tray'), tb = tray && tray.getBoundingClientRect(), W = box.width, H = box.height;
+			if (t && t.style.maxWidth) t.style.maxWidth = ''; let w = t ? t.offsetWidth : w0, h = t ? t.offsetHeight : h0;
+			const laid = (e) => { let y = 0; for (let a = e; a && a !== pz; a = a.offsetParent) y += a.offsetTop; return y; }, wide = mode !== 'tall' && tb && tb.height > 0, keys = wide ? laid(tray) : H; // (the tray's top when it has come in)
+			const six = [...pz.querySelectorAll('.hud .pips .pip')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()), gap = 0.35 * r, offSix = (x, y, w, h) => !six.some((q) => !(q.right <= box.left + x - gap || q.left >= box.left + x + w + gap || q.bottom <= box.top + y - gap || q.top >= box.top + y + h + gap)); // (the other side's six are pressed on a phone and hold no words: the screen's test does not know them)
+			const plates = [...pz.querySelectorAll('.hud .plate')].filter((e) => e.getClientRects().length).map((e) => e.getBoundingClientRect()), offPlates = (x, y, w, h) => !plates.some((q) => !(q.right <= box.left + x || q.left >= box.left + x + w || q.bottom <= box.top + y || q.top >= box.top + y + h)); // (a note may lie on a plate's empty corner, off its words; it does so only where it has no place off the plates)
+			const from = Math.round(bar.bottom - box.top + 4), place = (w, h, strict) => { const want = Math.round(wide ? laid(tray) - 2.6 * r - h : sb.bottom - box.top - 0.6 * r - h), to = Math.min(H - h - 6, Math.floor(keys - 0.35 * r - h)), mid = Math.round((W - w) / 2);
+				for (const x of [mid, Math.round(0.75 * r), Math.round(W - w - 0.75 * r)]) { let best = null; for (let y = from; y <= to; y += 4) if (clear(x, y, w, h) && offSix(x, y, w, h) && (!strict || offPlates(x, y, w, h)) && (best === null || Math.abs(y - want) < Math.abs(best - want))) best = y; if (best !== null) return [x, best]; }
+				return [mid, Math.max(from, Math.min(to, want)), true]; };
+			let first = null; for (const strict of [true, false]) { const whole = place(w, h, strict); if (!whole[2] || !t) return whole; first = whole;
+				for (const part of [0.5, 0.42, 0.36, 0.3]) { const cap = Math.max(Math.round(W * part), Math.round(11 * r)); if (cap >= w - 1) continue; t.style.maxWidth = `${cap}px`; const got = place(t.offsetWidth, t.offsetHeight, strict); if (!got[2]) return got; }
+				t.style.maxWidth = ''; }
+			return first; },
 		// Where a damage number starts, given its Pokemon's middle (x, y) as the camera shows it and its place's size.
 		// The number stands in a layer outside the camera (the screen's `.fx.nums`), so these are the screen's pixels.
 		// Upright each rises over its own Pokemon and keeps clear of the plates: the far one's right of its plate and
@@ -216,7 +229,16 @@ function phoneWatch(pz) {
 		const put = (el, k, v) => { v = Math.ceil(v * 2) / 2; if (v > 0 && was[k] !== v) { was[k] = v; el.style.setProperty(k, v + 'px'); } }, w = (e) => e.getBoundingClientRect().width;
 		const says = (el, text) => { const cs = getComputedStyle(el); cx = cx || document.createElement('canvas').getContext('2d'); cx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; const t = cs.textTransform === 'uppercase' ? text.toUpperCase() : text; return cx.measureText(t).width + (parseFloat(cs.letterSpacing) || 0) * t.length + (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0); }; // what an element would be wide with these words in it
 		const bar = () => { put(top, '--cr-w', w(cr)); put(top, '--cl-w', Math.max(w(cl), says(cl, 'Turn 88'))); put(cr, '--menu-w', w(more)); if (title) put(cl, '--title-w', w(title)); if (n) put(ch, '--n-w', says(n, '100%')); }; // (the turn's mark keeps room for two figures, so the bar does not shift at turn 10)
-		if (top && cl && cr && more) { const ro = new ResizeObserver(bar); for (const e of [cl, cr, more, title].filter(Boolean)) ro.observe(e, { box: 'border-box' }); bar(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(bar); } }
+		if (top && cl && cr && more) { const ro = new ResizeObserver(bar); for (const e of [cl, cr, more, title].filter(Boolean)) ro.observe(e, { box: 'border-box' }); bar(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(bar); }
+		// [name] The name's field is as wide as its name, measured as this device draws it. A field clips its words at its
+		// edge and says nothing of it, so a field narrower than its name shows a cut name ("Guest 12"). Two pixels are its
+		// border's and one is air. Read again when he types, when the screen writes a name (a phase begins), and when the
+		// faces are ready.
+		// Where the bar cannot give the name its width, the field's side padding gives (12 px to 6) and is kept so only where
+		// that makes the name whole; a name still too long is shown from its start with the field as it always is.
+		const me = top && top.querySelector('input.me'), wide = () => says(me, me.value || me.placeholder || '') + 3, short = () => { const cs = getComputedStyle(me), side = ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((a, k) => a + (parseFloat(cs[k]) || 0), 0); return w(me) - side + 0.5 < wide() - 3 - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0); };
+		const named = () => { if (!me || me.hidden || !me.getClientRects().length) return; if (me.dataset.snug) delete me.dataset.snug; put(top, '--me-w', wide()); if (!short()) return; me.dataset.snug = '1'; put(top, '--me-w', wide()); if (short()) { delete me.dataset.snug; put(top, '--me-w', wide()); } };
+		if (me) { me.addEventListener('input', named); new MutationObserver(named).observe(pz, { attributes: true, attributeFilter: ['data-phase'] }); new MutationObserver(named).observe(me, { attributes: true, attributeFilter: ['hidden'] }); new ResizeObserver(named).observe(top, { box: 'border-box' }); named(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(named); } }
 	// [times] A move's name stands clear of the tab on its button ("¼×", "1/8×") as this device draws both: a name
 	// that would run under the tab is set smaller by half pixels, never under 12.
 	{ const tray = pz.querySelector('.tray'); const fit = () => { for (const b of tray.querySelectorAll('.move')) { const n = b.querySelector('.n'), x = b.querySelector('.xm'); if (!n) continue; if (n.style.fontSize) n.style.fontSize = ''; if (!x || !x.getClientRects().length) continue; const xr = x.getBoundingClientRect(), rg = document.createRange(); rg.selectNodeContents(n); const under = () => { const t = rg.getBoundingClientRect(); return t.width > 0 && t.right > xr.left - 2 && t.left < xr.right && t.top < xr.bottom - 0.25 && t.bottom > xr.top + 0.25; }; // (a quarter pixel: a face's line is taller than its letters, and a tab that only meets that line by half a pixel is still on it)

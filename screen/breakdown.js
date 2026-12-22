@@ -6,7 +6,8 @@
 //
 //   take(b, event) -> b    the state after one event of the stream. null, or
 //     { list,      one for each locked choice, in order: the choice's head ({ rqid, turn, decision, forced, his, pick,
-//                  matched, before }) with state 'working' until its entry comes; then the entry, 'done' or 'could-not'
+//                  matched, before }) with state 'working' until its entry comes; then the entry, 'done' or 'could-not'.
+//                  A choice with ONE option (`only`) is 'only' from the first: nothing is worked out for it
 //       over,      no more will come
 //       failed,    '' or the code, where nothing at all could be worked out (then list is empty)
 //       summary }  the engine's own, once it is done
@@ -14,6 +15,12 @@
 // The words. The three grades are the owner's, as a chess engine grades a move; luck is its own thing, so that a
 // critical hit earns no grade and costs none. A choice between the grades has figures and no word.
 export const WORDS = { same: 'Matched', below: 'Blunder', above: 'Genius', luck: 'Luck' };
+
+// A choice with one option: a lone Struggle, a move he was locked into, a turn of recharging, the last Pokémon sent
+// in. There was nothing to weigh, so it has no figure, grade, luck or mark, and is not among the choices counted.
+export const only = (e) => !!e && (e.only === true || e.state === 'only');
+const onlyWhat = (e) => (e.forced || (e.his && e.his.kind === 'switch') ? 'only Pokémon left' : 'only move');
+export const onlyWords = (e) => `Your ${onlyWhat(e)}.`;
 
 const failedWhole = (code) => ({ list: [], over: true, failed: code || 'error', summary: null });
 // the stream ended early: what is in stays, and what never came could not be worked out
@@ -23,13 +30,13 @@ const settle = (b, code, summary = null) => (b && b.list.some((e) => e.state ===
 
 export function take(b, ev) {
 	if (!ev) return null;
-	if (ev.type === 'choices') return { list: (ev.choices || []).map((c) => ({ ...c, state: 'working' })), over: !(ev.choices || []).length, failed: '', summary: null };
+	if (ev.type === 'choices') return { list: (ev.choices || []).map((c) => ({ ...c, state: c.only === true ? 'only' : 'working' })), over: !(ev.choices || []).length, failed: '', summary: null };
 	if (b && b.over) return b;
 	if (ev.type === 'entry') {
 		if (!b || !ev.entry) return b;
 		const e = ev.entry; let i = b.list.findIndex((c) => c.rqid === e.rqid && (c.decision ?? 0) === (e.decision ?? 0)); if (i < 0) i = b.list.findIndex((c) => c.rqid === e.rqid);
 		if (i < 0) return b;
-		const list = b.list.slice(); list[i] = { ...list[i], ...e, state: e.state === 'done' ? 'done' : 'could-not' }; return { ...b, list };
+		const list = b.list.slice(), one = only(list[i]) || e.state === 'only'; list[i] = { ...list[i], ...e, ...(one ? { only: true } : {}), state: one ? 'only' : e.state === 'done' ? 'done' : 'could-not' }; return { ...b, list };
 	}
 	if (ev.type === 'done') return b ? { ...b, over: true, summary: ev.summary || null, list: b.list.map((e) => (e.state === 'working' ? { ...e, state: 'could-not', why: 'missing' } : e)) } : failedWhole('error');
 	if (ev.type === 'failed') return settle(b, ev.code || 'error');
@@ -42,15 +49,16 @@ export function take(b, ev) {
 export const isOn = (b) => !!b && !b.failed && b.list.length > 0 && b.list.every((c) => typeof c.before === 'number');
 
 // what a choice is: 'same' (he played the pick), 'below' or 'above' (the engine's grade), 'close' (worked out, no
-// grade), '' (not worked out and not the pick)
-export const kind = (e) => (e.matched ? 'same' : e.state !== 'done' ? '' : e.grade === 'below' ? 'below' : e.grade === 'above' ? 'above' : 'close');
+// grade), '' (not worked out and not the pick, or one where he had no choice)
+export const kind = (e) => (only(e) ? '' : e.matched ? 'same' : e.state !== 'done' ? '' : e.grade === 'below' ? 'below' : e.grade === 'above' ? 'above' : 'close');
 export const luck = (e) => (e.state === 'done' && typeof e.luck === 'number' ? e.luck : null);
 export const lucky = (e) => e.state === 'done' && e.lucky === true && typeof e.luck === 'number';
 export const worth = (e) => (e.state === 'done' && !e.matched && typeof e.worth === 'number' ? e.worth : 0);
 
+// (n: the choices where he had more than one option; only: the others, counted nowhere else)
 export function counts(b) {
-	const c = { n: b.list.length, same: 0, below: 0, above: 0, close: 0, luck: 0, lost: 0, busy: 0 };
-	for (const e of b.list) { const k = kind(e); if (k) c[k]++; if (lucky(e)) c.luck++; if (e.state === 'working') c.busy++; if (e.state === 'could-not' && !e.matched) c.lost++; }
+	const c = { n: 0, only: 0, same: 0, below: 0, above: 0, close: 0, luck: 0, lost: 0, busy: 0 };
+	for (const e of b.list) { if (only(e)) { c.only++; continue; } c.n++; const k = kind(e); if (k) c[k]++; if (lucky(e)) c.luck++; if (e.state === 'working') c.busy++; if (e.state === 'could-not' && !e.matched) c.lost++; }
 	return c;
 }
 
@@ -114,6 +122,7 @@ export function luckWords(marks) {
 
 // one choice in plain words, for a title
 export function tip(e) {
+	if (only(e)) return `your ${onlyWhat(e)}`;
 	const k = kind(e); if (e.state === 'working') return k === 'same' ? 'matched' : 'working this out'; if (e.state !== 'done') return k === 'same' ? 'matched' : 'could not be worked out';
 	const sh = shown(e), l = sh.luck, w = lucky(e) ? luckWords(e.marks) : '';
 	return `${k === 'same' ? 'matched' : k === 'close' ? `${signed(sh.worth)} against its pick` : `${WORDS[k].toLowerCase()} ${signed(sh.worth)}`}${l === null ? '' : `; luck ${signed(l)}${w ? ', ' + w[0].toLowerCase() + w.slice(1) : ''}`}`;

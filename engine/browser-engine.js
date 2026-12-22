@@ -321,7 +321,8 @@ export function browserEngine(options = {}) {
 			v = byLabel(a.version.label);
 			if (!v || !v.simulator || !a.version.simulator || v.simulator.sha256 !== a.version.simulator.sha256 || v.mechanics.commit !== a.version.mechanics.commit) throw new EngineError('version', `The host deals version ${a.version.label}, which this page does not have for this model. Load the page again.`);
 		}
-		return { seeds: { battle: a.seeds.battle, p1: a.seeds.p1, p2: a.seeds.p2 }, version: v ? v.label : null };
+		// (`games`: how many games this NAME has on the host's board, where the host says so; a count of the name's games, whoever played them)
+		return { seeds: { battle: a.seeds.battle, p1: a.seeds.p1, p2: a.seeds.p2 }, version: v ? v.label : null, ...(Number.isInteger(a.games) && a.games >= 0 ? { games: a.games } : {}) };
 	}
 	// a deal's version: the one kept with it; one kept before versions was on the page's default
 	const versionOfDeal = (d) => (known.length ? (d && d.version && byLabel(d.version)) || fallback() : null);
@@ -330,7 +331,7 @@ export function browserEngine(options = {}) {
 	// seeds of the page's own until the host has that game.)
 	const dealNow = async (taken, asked) => { const got = await issued(taken, asked), given = got && typeof o.owed === 'function' && o.owed(got.seeds) ? null : got, mine = asked && known.length ? byLabel(asked) : null;
 		if (asked && known.length && !mine) throw new EngineError('version', `Version ${String(asked).slice(0, 12)} is not one this model is offered on.`); // (seeds of the page's own: an asked version is the one played, or nothing is dealt)
-		const v = given && given.version ? given.version : ((mine || fallback() || {}).label || null); return { seeds: given ? given.seeds : { battle: draw(), p1: draw(), p2: draw() }, how: given ? 'issued' : 'own', at: Date.now(), ...(v ? { version: v } : {}) }; };
+		const v = given && given.version ? given.version : ((mine || fallback() || {}).label || null); return { seeds: given ? given.seeds : { battle: draw(), p1: draw(), p2: draw() }, how: given ? 'issued' : 'own', at: Date.now(), ...(v ? { version: v } : {}), ...(given && Number.isInteger(given.games) ? { games: given.games } : {}) }; };
 	// deal({ name, version }): `version` (a label) asks the host for that version; it is given only where the model
 	// is offered on it. The answer says which version the six are of.
 	async function deal({ name, version: asked } = {}) {
@@ -347,7 +348,7 @@ export function browserEngine(options = {}) {
 		if (d && d.how === 'own' && !d.entered && typeof o.owed === 'function' && o.deals) { const again = await dealNow(taken, asked).catch(() => null); if (again && again.how === 'issued') { d = again; here.set(toId(taken), d); deals.set(taken, d); } }
 		if (!d) { d = await dealNow(taken, asked); here.set(toId(taken), d); deals.set(taken, d); }
 		const v = versionOfDeal(d);
-		return { id: idOf(d.seeds), team: await teamOf(d.seeds, taken, v), started: !!d.entered, chosen: false, seeds: d.how, version: said(v) };
+		return { id: idOf(d.seeds), team: await teamOf(d.seeds, taken, v), started: !!d.entered, chosen: false, seeds: d.how, version: said(v), ...(Number.isInteger(d.games) ? { games: d.games } : {}) };
 	}
 
 	// start({ name, seeds }): seeds { battle, p1, p2 } plays a known battle again (the record of a game holds them).
@@ -446,7 +447,7 @@ export function browserEngine(options = {}) {
 	// all the battle's inputs. Whatever does not match is dropped and worked out afresh, never shown. It is replaced
 	// by the next battle, dropped after seven days, and removed by forgetBreakdown() (the page's "forget"). A store
 	// that is full or refused keeps nothing and says nothing. It is sent nowhere: it is no part of a game's record.
-	const BDV = 1, WEEK = 7 * 86400000, BK = shows.breakdownKeep ? (o.keepBreakdown === undefined ? 'pz-browser-breakdown' : o.keepBreakdown) : '';
+	const BDV = 2, WEEK = 7 * 86400000, BK = shows.breakdownKeep ? (o.keepBreakdown === undefined ? 'pz-browser-breakdown' : o.keepBreakdown) : '';
 	const askFor = (v) => ({ ...(o.breakdown || {}), ...(v ? { reads: reads(v), simLabel: v.label } : {}), keep: !!BK });
 	const seedOf = (x) => JSON.stringify([x.battle, x.p1, x.p2]); // (as the worker's bdSeed)
 	const sigOf = (a) => JSON.stringify([Number.isFinite(a.band) ? a.band : null, Number.isFinite(a.cap) ? a.cap : null, Number.isFinite(a.least) ? a.least : null, a.reads || null, a.simLabel || null]); // (as the worker's bdSig)
@@ -468,10 +469,22 @@ export function browserEngine(options = {}) {
 	if (shows.breakdownEarly && globalThis.document) globalThis.document.addEventListener('visibilitychange', () => worker?.postMessage({ type: 'breakdown-hidden', hidden: globalThis.document.hidden }));
 	const choicesOf = (record) => ((record && record.thinking) || []).filter((t) => t && t.kind === 'seat' && t.data && Array.isArray(t.data.options)).sort((a, b) => a.data.rqid - b.data.rqid).map((t) => {
 		const d = t.data, name = (x) => (x ? { kind: x.kind, name: x.name } : null), played = Number.isInteger(d.played) ? d.options[d.played] : null;
-		return { rqid: d.rqid, turn: t.turn, decision: t.decision, forced: !!d.forced, his: name(played), pick: name(d.options[d.top]), matched: Number.isInteger(d.played) && d.played === d.top, before: d.chance };
+		return { rqid: d.rqid, turn: t.turn, decision: t.decision, forced: !!d.forced, ...(d.options.length === 1 ? { only: true } : {}), his: name(played), pick: name(d.options[d.top]), matched: Number.isInteger(d.played) && d.played === d.top, before: d.chance };
 	});
+	// A kept entry is given back only if it is as this engine makes one: the choice's own number, and every field the
+	// screen reads of the kind it is made with. A store that was damaged, or written by something else, is no reason
+	// for an end screen that cannot be drawn: one entry that is not well made and the whole note is dropped, and the
+	// breakdown is worked out afresh.
+	const wellMade = (e, c) => { const num = (v) => typeof v === 'number' && Number.isFinite(v), orNull = (v) => v === null || v === undefined || num(v), text = (v) => typeof v === 'string' && v.length <= 80, said = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && text(v.kind) && text(v.name) /* a choice as the record names it: { kind, name } */, part = (v, both) => !!v && typeof v === 'object' && !Array.isArray(v) && num(v.his) && (both ? num(v.pick) : v.pick === undefined || num(v.pick));
+		if (!e || typeof e !== 'object' || Array.isArray(e) || e.rqid !== c.rqid || !num(e.turn) || typeof e.forced !== 'boolean' || !orNull(e.before) || !(orNull(e.decision) || text(e.decision))) return false;
+		if ((e.only === true) !== (c.only === true && e.state === 'only')) return false; // (a one-option choice has its own entry, and no other choice has one)
+		if (e.state === 'only') return said(e.his) && said(e.pick) && e.matched === true && e.grade === null && orNull(e.after);
+		if (e.state === 'could-not') return text(e.why) && (e.grade === null || e.grade === 'matched') && (e.his === undefined || said(e.his)) && (e.pick === undefined || said(e.pick)) && (e.matched === undefined || typeof e.matched === 'boolean');
+		return e.state === 'done' && said(e.his) && said(e.pick) && typeof e.matched === 'boolean' && part(e.expected, !e.matched) && part(e.band, !e.matched) && num(e.worth) && num(e.within) && orNull(e.after) && orNull(e.luck) && typeof e.lucky === 'boolean'
+			&& (e.marks === undefined || (Array.isArray(e.marks) && e.marks.length <= 40 && e.marks.every((m) => !!m && typeof m === 'object' && text(m.kind) && text(m.side) && (m.what === undefined || text(m.what)))))
+			&& [null, 'matched', 'below', 'above'].includes(e.grade) && num(e.samples); };
 	const summaryOf = (entries) => { const count = (f) => entries.filter(f).length;
-		return { n: entries.length, matched: count((e) => e.grade === 'matched'), below: count((e) => e.grade === 'below'), above: count((e) => e.grade === 'above'), none: count((e) => e.state === 'done' && e.grade === null), couldNot: count((e) => e.state !== 'done'),
+		return { n: entries.length, matched: count((e) => e.grade === 'matched'), below: count((e) => e.grade === 'below'), above: count((e) => e.grade === 'above'), none: count((e) => e.state === 'done' && e.grade === null), only: count((e) => e.state === 'only'), couldNot: count((e) => e.state !== 'done' && e.state !== 'only'),
 			lucky: entries.filter((e) => e.lucky).sort((a, b) => Math.abs(b.luck) - Math.abs(a.luck)).slice(0, 3).map((e) => ({ rqid: e.rqid, turn: e.turn, luck: e.luck, marks: e.marks })) }; };
 	function breakdown(record, { when } = {}) {
 		const events = channel(), job = { entries: [], n: 0, key: null, over: false }, doc = globalThis.document || null;
@@ -504,9 +517,11 @@ export function browserEngine(options = {}) {
 				events.push({ type: 'choices', n: choices.length, choices }); // what the record itself says of each choice: at once, ahead of any working out
 				// this very game's whole breakdown, kept on the device (a reload at its end): given at once, with nothing worked out and nothing waited for
 				{ const v = record.version && known.length ? byLabel(record.version.label) : null, k = bk.of(seedOf(record.seed), sigOf(askFor(v))), w = k && k.whole;
-					if (w && w.log === markOf(record.inputLog) && w.n === choices.length && Array.isArray(w.entries) && w.entries.length === choices.length && w.entries.every((e, i) => e && e.rqid === choices[i].rqid)) {
-						w.entries.forEach((entry, i) => { job.entries.push(entry); events.push({ type: 'entry', k: i + 1, n: job.n, entry }); });
-						return finish({ type: 'done', summary: summaryOf(job.entries), timings: { kept: true } }); } }
+					if (w && w.log === markOf(record.inputLog) && w.n === choices.length && Array.isArray(w.entries) && w.entries.length === choices.length) {
+						if (w.entries.every((e, i) => wellMade(e, choices[i]))) {
+							w.entries.forEach((entry, i) => { job.entries.push(entry); events.push({ type: 'entry', k: i + 1, n: job.n, entry }); });
+							return finish({ type: 'done', summary: summaryOf(job.entries), timings: { kept: true } }); }
+						bk.clear(); } } // (this game's note, with an entry that is not well made: dropped whole, and worked out afresh below)
 				if (when) await Promise.resolve(when).catch(() => {});
 				if (job.over) return;
 				if (battles.size) return finish({ type: 'stopped', why: 'battle' });
