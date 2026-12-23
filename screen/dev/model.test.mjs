@@ -3,10 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { boardFigures, boardChart, boardHtml, playerOf, when, against } from '../board.js';
-import { runsOn, megabytes, trained, count, setsDate, facts, factsLine, needsFetch, playing, offerHtml, modelsHtml, titleOf, titlesOf, creditsAddress, homeLink } from '../first.js';
+import { runsOn, megabytes, trained, count, setsDate, facts, factsLine, needsFetch, playing, offerHtml, modelsHtml, titleOf, titlesOf, creditsAddress, homeLink, askHtml, nameGames, nameRefused } from '../first.js';
 import { createBattle, called, percentOf, hpLeft, moveInfo, speciesInfo, workedOut, statNow, standing, before, faster, soleAbility, typesOf, typesChanged, abilityOf, STATS, nextToxic, turnsAsleep, heldBy, BINDS, conditionsOf, bindTurn, wishLeft, restLeft, abilityHold, weatherIdle, weatherMayIdle, weatherNow, sleepLasts, LASTS } from '../model.js';
 import { MOVES, SPECIES, HPIVS } from '../data.js';
 import { chart, versus, timesText } from '../model.js';
+import { rowsOf } from '../model.js';
 import { rollScene, isScene, drawTerrain, PLACE_NAMES, HOUR_NAMES } from '../terrain.js';
 import { footing, AIR } from '../ground.js';
 import { FEET } from '../feet.js';
@@ -1005,4 +1006,34 @@ test('the chart: the turns\' numbers keep apart from each other and from the wor
 	assert.deepEqual(ticks(16, 800).map((a) => a.t), [5, 10, 15]); assert.deepEqual(ticks(30, 800).map((a) => a.t), [10, 20, 30]); assert.deepEqual(ticks(80, 800).map((a) => a.t), [20, 40, 60, 80]);
 	// a 1,000-turn game: every 50 turns on a wide chart, every 100 on a desk's, wider still on a narrow one; never every 20
 	assert.deepEqual(ticks(1000, 1400).map((a) => a.t).slice(0, 3), [50, 100, 150]); assert.equal(ticks(1000, 1400).length, 20); assert.deepEqual(ticks(1000, 1000).map((a) => a.t), [100, 200, 300, 400, 500, 600, 700, 800, 900, 1000]); assert.deepEqual(ticks(1000, 420).map((a) => a.t), [200, 400, 600, 800, 1000]);
+});
+
+test('History: the rows of a turn, kept as they come, are the rows a walk of the whole list gives, at every line of every recorded battle', () => {
+	const files = [...index.fixtures.map((x) => `../../engine/fixtures/${x.file}`), '../../engine/fixtures/long/limit-tie.json', ...fs.readdirSync(new URL('../../engine/fixtures/made/', here)).filter((n) => n.endsWith('.json') && n !== 'index.json').map((n) => `../../engine/fixtures/made/${n}`), ...fs.readdirSync(new URL('fixtures/', here)).filter((n) => /^sim-.*\.json$/.test(n) && !n.includes('truth')).map((n) => `fixtures/${n}`)];
+	let lines = 0, rows = 0, late = 0; const count = {};
+	for (const file of files) { const f = JSON.parse(fs.readFileSync(new URL(file, here), 'utf8')), b = createBattle(), walk = (t) => b.state.history.filter((r) => r.turn === t);
+		for (const ev of f.events || []) { if (ev.type === 'request') b.request(ev.request); if (ev.type !== 'lines') continue;
+			for (const l of ev.lines) { const n0 = b.state.history.length, t0 = b.state.turn; b.apply(l); lines++; const t = b.state.turn; if (t === t0) late += b.state.history.slice(n0).filter((r) => r.turn > t0).length; for (const u of [t - 1, t, t + 1]) { const got = rowsOf(b.state.history, u), want = walk(u); assert.ok(got.length === want.length && got.every((r, i) => r === want[i]), `${file}, turn ${u} after "${l}": ${got.length} rows kept, ${want.length} in the list`); } } }
+		const H = b.state.history, turns = [...new Set(H.map((r) => r.turn))]; let n = 0;
+		for (const t of turns) { const got = rowsOf(H, t), want = walk(t); assert.ok(got.length === want.length && got.every((r, i) => r === want[i]), `${file}, turn ${t} at the end`); n += got.length; }
+		assert.equal(n, H.length, `${file}: every row once`); assert.equal(new Set(turns.flatMap((t) => rowsOf(H, t))).size, H.length, `${file}: no row twice`);
+		rows += H.length; count[file.split('/').pop()] = H.length; }
+	assert.equal(rowsOf([], 3).length, 0); { const h = [{ turn: 1 }, { turn: 2 }]; assert.equal(rowsOf(h, 2).length, 1); h.length = 1; assert.equal(rowsOf(h, 2).length, 0, 'a list cut short is sorted again'); assert.equal(rowsOf(h, 1).length, 1); }
+	assert.equal(count['limit-tie.json'], 6780, 'the 1,000-turn game has 6,780 rows'); assert.ok(late >= 24, 'rows filed under the turn after the one they came in (the turn limit\'s warnings) are met: ' + late); assert.ok(files.length >= 70 && lines > 20000 && rows > 8000, `${files.length} battles, ${lines} lines, ${rows} rows`);
+});
+
+test('the name, asked once: the two refusals, the line for a name that has games, and the panel', () => {
+	const LETTER = 'That name has no letters or digits the board can show: type another, or go on as the guest.', NET = "PokeZero is the bot's name: type another, or go on as the guest.";
+	// the two refusals, whatever else the engine says with them; an engine that names neither is quoted; none says a name is taken
+	for (const [why, said, want] of [['letter', undefined, LETTER], ['letter', 'x', LETTER], ['network', undefined, NET], ['network', 'x', NET], [undefined, undefined, LETTER], [undefined, '', LETTER], [undefined, '   ', LETTER], [null, null, LETTER], ['other', undefined, LETTER], [undefined, ' The engine will not take it. ', 'The engine will not take it.'], ['other', 'Its own words.', 'Its own words.']]) assert.equal(nameRefused(why, said), want, `${why} / ${said}`);
+	assert.ok(![LETTER, NET].some((s) => /taken|in use/i.test(s)));
+	// the line: only for a whole number of games above 0, and a name; the name as typed; never "your games"
+	for (const [name, games, want] of [['Scott', 37, 'Scott has 37 games on the board: yours will be added to them'], ['Scott', 1, 'Scott has 1 game on the board: yours will be added to them'], [' Ash K ', 1200, 'Ash K has 1200 games on the board: yours will be added to them'], ['scott', 2, 'scott has 2 games on the board: yours will be added to them'], ['Scott', 0, null], ['Scott', undefined, null], ['Scott', null, null], ['Scott', -3, null], ['Scott', 2.5, null], ['Scott', '37', null], ['Scott', NaN, null], ['Scott', Infinity, null], ['Scott', true, null], ['', 37, null], ['   ', 5, null], [null, 5, null]]) { const g = nameGames(name, games); assert.equal(g ? g.name + g.rest : null, want, `${name} / ${games}`); }
+	assert.ok(!/your games|you have/i.test(nameGames('Scott', 37).rest));
+	// the panel: a dialog with the name in its field, 18 at most, and the way on; a refusal shown and described; busy while a deal is asked
+	const h = askHtml('Guest 12345678');
+	for (const part of ['role="dialog"', 'aria-modal="true"', '>Your name on the public leaderboard</h2>', 'value="Guest 12345678"', 'maxlength="18"', 'aria-label="Your name"', 'aria-describedby="pz-ask-fine"', '>Deal my team</button>', 'Letters, digits and spaces, up to 18. Asked once.', 'role="alert" hidden>', 'enterkeyhint="go"', 'autocapitalize="off"', '<span class="bykey">: <span class="keycap">Enter</span></span>']) assert.ok(h.includes(part), part);
+	assert.ok(!h.includes('readonly') && !h.includes('disabled'));
+	const r = askHtml('<b>"x"', { why: NET }); assert.ok(!r.includes('<b>"x"') && r.includes('value="&lt;b&gt;&quot;x&quot;"') && r.includes("PokeZero is the bot's name") && r.includes('aria-describedby="pz-ask-fine pz-ask-why"') && !r.includes('role="alert" hidden'));
+	const b = askHtml('Scott', { busy: true }); assert.ok(b.includes(' readonly>') && b.includes(' disabled>'));
 });

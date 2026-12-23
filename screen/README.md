@@ -388,6 +388,31 @@ Two options of `mountStage`, both off unless given, each needing something of th
   as such an engine with `?leave=1` (and `?chosen=1` for a battle brought back); the proof's "leave" scenario
   holds it.
 
+## The name, asked once (only when a page asks)
+
+A first visit plays under a name the page made ("Guest" and eight digits). Where the page says so (`askName: true`:
+a name it made, on a device never asked, with no battle in hand), the name is asked once, before any six is dealt:
+a panel, "Your name on the public leaderboard", with the made name in its field, selected, ready to type over, and
+"Deal my team". The words say what a name is for and that it is public.
+
+- **Never a wall.** Enter and the button go on under what stands in the field (untouched: the made name); Esc goes
+  on as the guest. A press outside the panel does nothing: a stray press should not spend a question asked once.
+- **Nothing before he has gone on.** No deal is asked and nothing is asked of the board; behind the panel is the
+  scene with no six and no Play, and the rest of the screen takes no press and no focus. A Leaderboard left open on
+  an earlier visit opens, and asks, after.
+- **A name the engine will not take** is said in the panel in plain words and the panel stays: a name with no letter
+  or digit, and the bot's own name. There is no other refusal; no name is ever "taken". Where the engine can say
+  before it is asked (`cleanName(text)`), nothing is asked for such a name; where it cannot, the deal refuses
+  (code `name`, with `why`) and the panel comes back. An engine that gives no reason is quoted.
+- **Once.** When the first deal after the panel is given the page is told the name (`onAsked(name)`), once; it
+  keeps the name and that it asked, and does not pass `askName` again. The screen does not guess which names are
+  made ones.
+- **A name that already has games.** Names are not owned. Where the deal says how many games the name has on the
+  board (`games`, a whole number above 0), a line by the name box says so: "Scott has 37 games on the board: yours
+  will be added to them", in the name as typed. Where the host does not say, there is no line.
+
+Without `askName` the first screen is as it was.
+
 ## When a start fails
 
 The box in the middle of the scene (`.msg`) says one sentence and, where the engine said more, that small under it
@@ -911,6 +936,13 @@ sentence as it arrives, and the new turn takes that sentence away; so at the cho
 stands as a quiet note, placed as every note is (over no words and no control, so never on his plate), until his
 next press, at any pace and after Skip. History files it under the turn it speaks of. Nothing stands on the bar,
 and nothing is said before the simulator says it.
+
+A long battle does not slow as it grows. While History is not open its list is out of the rendering: the browser
+would otherwise go over every row of a shut list at each drawn event (the recorded 1,000-turn game has 6,780). The
+list is put away when the sheet's slide ends (not a time after his press: a busy browser begins the slide late) and
+put back before the sheet opens, so nothing of it is seen; nothing
+scrolls a shut list; and a turn's rows are kept sorted as they arrive. History held open through a long battle is
+still gone over as before.
 
 ## Remembering PP
 

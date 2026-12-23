@@ -43,7 +43,9 @@ interface Battle {
   choose(choice: string, rqid: number): void;   // Showdown's own choice text: "move 2", "switch 4"
   controls?(told: { rqid: number, shown: boolean, at: number }): void;   // optional: the screen's word that this
                                         // request's buttons are on show and can be pressed, or are covered again
-                                        // (`at`: Date.now()). The browser engine reads his rhythm from it ('paced').
+                                        // (`at`: Date.now(); the browser engine does not use it: it takes the
+                                        // time itself, on the one clock it counts his thinks by, since a wall
+                                        // clock steps when a laptop wakes). It reads his rhythm from it ('paced').
   forfeit(): void;
   close(): void;                        // the screen is gone
 }
@@ -86,6 +88,14 @@ battle is begun on the server when the six are asked for (see "On a server" belo
   many games **this name** has on the host's board, on the model's line of training, as the board counts a name.
   It is the name's count, never a person's: a stranger who types a name that has games is told the same number.
   It is as it was when these six were dealt (kept on the device with the deal).
+- A name the engine will not deal under: `deal` throws an error of code `'name'`, with `why`: `'letter'` (no letter
+  or digit in it) or `'network'` (the network's own name). The browser engine can say so before anything is asked:
+
+      cleanName(text)  ->  { name, why }     name: the name a battle would be dealt under ('' when it is not one);
+                                             why: '' | 'letter' | 'network'
+
+  A screen that asks for a name before the first deal (`askName`, the screen's README) reads it, and asks nothing
+  of a host for a name that would be refused.
 
 - `team` is the visitor's first request's `side.pokemon`: the six in order, each with ident, details, condition,
   stats, moves, item and ability. `id` is the battle's id.

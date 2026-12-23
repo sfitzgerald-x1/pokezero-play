@@ -1,11 +1,11 @@
 // view.js: everything the visitor sees. It is told what happened (one effect at a time, from model.js) and plays it;
 // it is told what may be chosen and reports the choice. It knows nothing of engines.
-import { timesText, called, hpLeft, moveInfo, speciesInfo, STATS, before, standing, faster, soleAbility, typesOf, typesChanged, abilityOf, nextToxic, turnsAsleep, heldBy, BINDS, SCREENS, versus, conditionsOf, leftText, bindTurn, wishLeft, restLeft, abilityHold, weatherIdle, weatherMayIdle, weatherNow, sideSays, sleepLasts, LASTS } from './model.js';
+import { timesText, called, hpLeft, moveInfo, speciesInfo, STATS, before, standing, faster, soleAbility, typesOf, typesChanged, abilityOf, nextToxic, turnsAsleep, heldBy, BINDS, SCREENS, versus, conditionsOf, leftText, bindTurn, wishLeft, restLeft, abilityHold, weatherIdle, weatherMayIdle, weatherNow, sideSays, sleepLasts, LASTS, rowsOf } from './model.js';
 import { spriteUrl } from './sprites.js';
 import { createSound, musicLaw } from './sound.js';
 import { tabsHtml, boardHtml } from './board.js';
 import * as BD from './breakdown.js';
-import { offerHtml, modelsHtml, playing, titleOf } from './first.js';
+import { offerHtml, modelsHtml, playing, titleOf, askHtml, nameGames } from './first.js';
 import { footing } from './ground.js';
 import { drawTerrain, isScene } from './terrain.js';
 import { chart, turningPoints } from './chart.js';
@@ -37,7 +37,7 @@ export function createView(root, on) {
 		<div class="bar t"></div><div class="bar b"></div>
 		<div class="first" data-el="first"></div><a class="homerow" data-el="homeRow" hidden></a><a class="about" data-el="about" target="_blank" rel="noopener" hidden>About PokeZero</a><a class="credits" data-el="credits" target="_blank" rel="noopener" hidden>Credits</a>
 		<div class="top">
-			<a class="title" data-el="title">PokeZero</a><span class="lab runs" data-el="where"></span><span class="me quiet" data-el="me"></span><input class="me" data-el="name" maxlength="18" autocomplete="off" spellcheck="false" aria-label="Your name" hidden><span class="namewhy" data-el="namewhy"></span>
+			<a class="title" data-el="title">PokeZero</a><span class="lab runs" data-el="where"></span><span class="me quiet" data-el="me"></span><input class="me" data-el="name" maxlength="18" autocomplete="off" spellcheck="false" aria-label="Your name" hidden><span class="namewhy" data-el="namewhy"></span><span class="namegames" data-el="namegames" hidden></span>
 			<div class="chance" data-el="chance"><span class="lab">Your chance</span><div class="line" data-el="line"></div><span class="n" data-el="n"></span><span class="band quiet" data-el="band"></span></div>
 			<span class="grow" data-el="grow" hidden></span>
 			<button type="button" class="chip" data-el="histEnd" hidden>History<span class="keycap">H</span></button>
@@ -193,7 +193,8 @@ export function createView(root, on) {
 	function layout() {
 		const b = pz.getBoundingClientRect(); if (!b.width) return;
 		// [phone] a small window has its own arrangement (phone.js, phone.css); the desktop's is below, as it was
-		const mode = document.activeElement === el.name && L.mode ? L.mode : phoneMode(pz, b.width, b.height); el.more.hidden = !mode;
+		const typing = document.activeElement === el.name || (!!document.activeElement && document.activeElement === el.modal.querySelector('[data-el=askName]')); // [phone] in the bar's name field or the name panel's: where a keyboard makes the window itself shorter, the arrangement he was in is kept (360 x 322 is not a phone held sideways)
+		const mode = typing && L.mode ? L.mode : phoneMode(pz, b.width, b.height); el.more.hidden = !mode;
 		if (mode) { if (L.mode && L.mode !== mode) { hideCard('net'); hideCard('you'); } pz.dataset.phone = mode; foe(); L = phoneLayout(pz, mode, b.width, b.height, layout); fit(); placeFirst(); drawChance(); if (end) drawEnd(); replaceToast(); return; } // turned over: a card placed for the other arrangement is put away
 		if (L.mode) phoneClear(pz);
 		foe(); // after the phone's arrangement is set (above: before phone.js measures the six under the plate) or cleared: a phone keeps the six under the plate
@@ -697,6 +698,18 @@ export function createView(root, on) {
 		const num = r.num ? `<span class="num ${r.num.side}"><span class="whose">${esc(r.num.name)}</span><i class="${r.num.up ? 'up' : ''}${r.num.crit ? ' crit' : ''}">${r.num.crit ? CRIT : ''}${r.num.delta}</i><em>${r.num.now}</em></span>` : '';
 		return `<div class="row ${r.side} ${r.sub ? 'sub' : ''} ${r.hit ? 'hit' : ''}"><span>${text}${tags}</span>${num}</div>`;
 	}
+	// While History is not open its list is out of the rendering (.away): a shut list of a long battle's rows would be
+	// gone over by the browser at every drawn event, and a battle slowed as it grew. It is put away after the sheet's
+	// slide and put back before the sheet opens, so nothing of it is seen; the rows are all there when it is opened.
+	const histOpen = () => pz.dataset.sheet === 'open' && (pz.dataset.sheetkind || 'hist') === 'hist';
+	let awayTimer = 0; if (!histOpen()) el.hist.classList.add('away');
+	// It goes when the sheet's own slide ENDS (a browser that is busy begins the slide late: a time counted from his
+	// press could take the list away with the sheet still in sight); the long timer is for where no slide runs.
+	const putAway = () => { clearTimeout(awayTimer); if (!histOpen()) el.hist.classList.add('away'); };
+	function listAway(away) { clearTimeout(awayTimer); if (!away) el.hist.classList.remove('away'); else awayTimer = setTimeout(putAway, 700); }
+	el.histSheet.addEventListener('transitionend', (ev) => { if (ev.target === el.histSheet && ev.propertyName === 'transform') putAway(); });
+	// The list's box changes with the phase (at a choice the sheet ends above the tray): where it stood at its foot it stays at its foot.
+	new ResizeObserver(() => { if (stick && histOpen()) el.hist.scrollTop = el.hist.scrollHeight; }).observe(el.hist);
 	function history() {
 		const rows = S.history; if (!rows.length && histTurn < 0) return;
 		const turn = S.turn;
@@ -705,20 +718,22 @@ export function createView(root, on) {
 			histTurn = turn; histTurnEl = document.createElement('div'); el.hist.append(histTurnEl);
 		}
 		histBlock(histTurnEl, turn);
-		if (stick) el.hist.scrollTop = el.hist.scrollHeight;
+		if (stick && histOpen()) el.hist.scrollTop = el.hist.scrollHeight;
 	}
 	function histBlock(block, turn) {
-		const rows = S.history.filter((r) => r.turn === turn);
+		const rows = rowsOf(S.history, turn);
 		block.innerHTML = `<div class="turn lab ${rows.some((r) => r.hit) ? '' : 'empty'}">${turn ? 'Turn ' + turn : 'Start'}</div>` + rows.map(rowHtml).join('');
 	}
-	el.hist.addEventListener('scroll', () => { stick = el.hist.scrollHeight - el.hist.scrollTop - el.hist.clientHeight < 24; });
+	// He has left the foot when HE scrolls up (the list's place falls). A list that is merely far from its foot has not been
+	// left: its box shrinks at a choice, and that moves nothing.
+	let histTop = 0; el.hist.addEventListener('scroll', () => { const top = el.hist.scrollTop; if (el.hist.scrollHeight - top - el.hist.clientHeight < 24) stick = true; else if (top < histTop - 1) stick = false; histTop = top; });
 	// One sheet's place on the right, two things that can be in it: the history ('hist') and the leaderboard ('board').
 	// Asked for the one that is open, it shuts; asked for the other, it changes over.
 	function sheet(open, kind = 'hist') {
 		const was = pz.dataset.sheet === 'open', same = (pz.dataset.sheetkind || 'hist') === kind;
 		const now = open === undefined ? !(was && same) : open && true;
 		pz.dataset.sheet = now ? 'open' : 'shut'; if (now) pz.dataset.sheetkind = kind;
-		const k = pz.dataset.sheetkind || 'hist';
+		const k = pz.dataset.sheetkind || 'hist'; listAway(!(now && k === 'hist'));
 		for (const b of [el.histBtn, el.histEnd]) b.setAttribute('aria-expanded', String(now && k === 'hist')); el.boardBtn.setAttribute('aria-expanded', String(now && k === 'board')); el.board.setAttribute('aria-expanded', String(now && k === 'board'));
 		layout(); if (now && k === 'hist') { stick = true; el.hist.scrollTop = el.hist.scrollHeight; }
 		if ((was !== now || !same) && !pz.dataset.phone) on.panel?.(now ? k : ''); // remembered: it comes back on the tab he left it on // [phone] not on a phone, where a sheet covers the battle
@@ -772,6 +787,20 @@ export function createView(root, on) {
 	// the model's panels: an offer or the list over the scene (el.modal), a download's progress docked above Play
 	function modal(html) { el.modal.innerHTML = html || ''; pz.dataset.modal = html ? 'open' : ''; if (html) el.modal.querySelector('.btn.primary, .chip')?.focus(); }
 	el.modal.addEventListener('click', (ev) => { const b = ev.target.closest('[data-model]'); if (b) on.model(b.dataset.model, b.dataset.id); });
+	// The name, asked once before any six is dealt (first.js has the words). While its panel is up nothing else of the
+	// screen takes a press or the focus, and neither a six nor Play stands behind it: there is nothing to play yet.
+	let askHeld = [], askTyped = false; // [phone] askTyped: he has been in the field (so a panel drawn again, with a refusal, gives it back to him)
+	function ask(name, s = {}) {
+		modal(askHtml(name, s)); el.first.innerHTML = ''; el.name.hidden = true; el.namewhy.textContent = ''; nameLine('', null);
+		if (!askHeld.length) for (let n = el.modal; n && n !== pz; n = n.parentElement) for (const c of n.parentElement.children) if (c !== n && !c.inert) { c.inert = true; askHeld.push(c); }
+		const f = el.modal.querySelector('[data-el=askName]'); f.addEventListener('focus', () => { askTyped = true; f.select(); }); // typed over whole, by a tap as by the keyboard
+		if (!s.busy && (!pz.dataset.phone || askTyped)) f.focus(); // at once // [phone] on a phone the field waits for his tap (a keyboard raised unasked covers half of the first thing a visitor sees); the tap selects the whole name, by the line above; once he has been in it, a panel drawn again gives it back
+	}
+	function askGone() { if (askHeld.length && !el.modal.querySelector('.askname')) { for (const c of askHeld) c.inert = false; askHeld = []; askTyped = false; } }
+	new MutationObserver(askGone).observe(el.modal, { childList: true });
+	el.modal.addEventListener('submit', (ev) => { ev.preventDefault(); const f = el.modal.querySelector('[data-el=askName]'); if (f && !f.readOnly) on.asked(f.value); });
+	// by the name box, where the deal says the name already has games on the board (names are not owned)
+	function nameLine(name, games) { const g = nameGames(name, games); el.namegames.hidden = !g; el.namegames.innerHTML = g ? `<b class="nm">${esc(g.name)}</b>${esc(g.rest)}` : ''; }
 	el.modelBtn.addEventListener('click', () => on.model('list'));
 	el.all.addEventListener('click', () => filter('all')); el.hits.addEventListener('click', () => filter('hits'));
 
@@ -1329,6 +1358,7 @@ export function createView(root, on) {
 		present, chosen, canSwitch, toast, refusedWhy, retold: history, caption, play, release, sync, sheet, team, filter, finish, message, layout,
 		// the first screen, the model's panels and the leaderboard's sheet
 		first, modal, board,
+		ask(name, s) { ask(name, s); }, nameGames(name, games) { nameLine(name, games); }, focusPlay() { askGone(); el.first.querySelector('[data-play]')?.focus(); },
 		offer(line, s) { modal(offerHtml(line, s)); }, models(lines, using, s) { modal(modelsHtml(lines, using, s)); },
 		progress(line, s) { const d = el.first.querySelector('.go'); if (!d) return; let box = el.first.querySelector('.dlbox'); if (!line) { box?.remove(); return; } if (!box) { box = document.createElement('div'); box.className = 'dlbox'; box.addEventListener('click', (ev) => { const b = ev.target.closest('[data-model]'); if (b) on.model(b.dataset.model, b.dataset.id, 'strip'); }); d.before(box); } box.innerHTML = offerHtml(line, s); },
 		// Before a choice of his has been taken there is nothing to give up (on an engine that says so): the control is "Leave"

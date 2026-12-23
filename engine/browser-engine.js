@@ -10,7 +10,8 @@ import { boardFrom } from './board.js';
 import { loadModel, plainly, STALL as QUIET } from './model-loader.js';
 
 export class EngineError extends Error {
-	// code: 'name' (not a usable name), 'unreachable' (a file the engine needs did not load, or the worker failed),
+	// code: 'name' (not a usable name; `why` says which: 'letter', it has no letter or digit, or 'network', it is the
+	// network's own name), 'unreachable' (a file the engine needs did not load, or the worker failed),
 	// 'closed' (used after close)
 	// reason, with every 'unreachable': 'download' (a file the engine needs did not download: its source did not
 	// answer with it, the connection broke, or no bytes came for the stall limit. The engine has tried it again
@@ -271,11 +272,18 @@ export function browserEngine(options = {}) {
 	}
 
 	// The name goes into the battle's own lines, so what the protocol uses as punctuation is taken out of it.
-	function nameOf(wanted) {
+	// cleanName(text) -> { name, why }: the name a battle would be dealt under, or name '' and why it is not one
+	// ('letter': no letter or digit in it; 'network': the network's own). Nothing is asked of anyone for it.
+	function cleanName(wanted) {
 		const name = String(wanted ?? '').replace(/[|,\[\]\u0000-\u001f\u007f\u2028\u2029]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18).trim();
-		if (!/[a-z0-9]/i.test(name)) throw new EngineError('name', 'A name needs a letter.');
-		if (toId(name) === toId(o.botName)) throw new EngineError('name', 'That is the network\u2019s name.');
-		return name;
+		if (!/[a-z0-9]/i.test(name)) return { name: '', why: 'letter' };
+		if (toId(name) === toId(o.botName)) return { name: '', why: 'network' };
+		return { name, why: '' };
+	}
+	function nameOf(wanted) {
+		const c = cleanName(wanted);
+		if (!c.name) { const refused = new EngineError('name', c.why === 'network' ? 'That is the network\u2019s name.' : 'A name needs a letter.'); refused.why = c.why; throw refused; }
+		return c.name;
 	}
 
 	// deal({ name }): the six this name will play next, before anything but the simulator is on the device.
@@ -408,7 +416,7 @@ export function browserEngine(options = {}) {
 			version: said(version), // what it is played on (null where the host names no versions)
 			chosen: resumed, // a choice of his was taken in this battle before now (giving up is a loss, not "Leave")
 			// (the screen's word that a request's buttons are on show, or covered again: the paced background reads his rhythm from it)
-			controls(told) { if (!closed && !events.ended && told && shows.breakdownEarly) worker.postMessage({ type: 'controls', id: key, rqid: told.rqid, shown: told.shown === true, at: Number.isFinite(told.at) ? told.at : performance.timeOrigin + performance.now() }); },
+			controls(told) { if (!closed && !events.ended && told && shows.breakdownEarly) worker.postMessage({ type: 'controls', id: key, rqid: told.rqid, shown: told.shown === true, at: performance.timeOrigin + performance.now() }); }, // (the time is taken HERE, on the clock choose() uses and the worker counts by: the screen's own `at` is a wall clock's, which steps when a laptop wakes or its clock is set, and a think measured across two clocks is then wrong for the rest of the page's life)
 			choose(choice, rqid) { if (!closed && !events.ended) worker.postMessage({ type: 'choose', id: key, choice: String(choice), rqid, at: performance.timeOrigin + performance.now() }); },
 			forfeit() { if (!closed && !events.ended) worker.postMessage({ type: 'forfeit', id: key }); },
 			close() { if (closed) return; closed = true; battles.delete(key); events.end(); worker?.postMessage({ type: 'close', id: key }); },
@@ -554,5 +562,5 @@ export function browserEngine(options = {}) {
 		fetchModel: (id, opts) => { breaking?.stop('model'); return o.models.fetch(id, opts); },
 		async removeModel(id) { if (line === id) { stop(); line = null; o.model = null; o.modelInfo = null; } await o.models.remove(id); },
 	} : {};
-	return { describe, ready, start, deal, replay, stats, stop, breakdown, forgetBreakdown: () => bk.clear(), board: boardFrom(o.board || '', globalThis.location?.href), ...shelf };
+	return { describe, ready, start, deal, cleanName, replay, stats, stop, breakdown, forgetBreakdown: () => bk.clear(), board: boardFrom(o.board || '', globalThis.location?.href), ...shelf };
 }

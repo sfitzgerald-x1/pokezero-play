@@ -247,6 +247,15 @@ export function weatherMayIdle(S) { if (!S || !S.weather || weatherIdle(S)) retu
 export const weatherNow = (S) => (S && S.weather && !weatherIdle(S) ? S.weather : null);
 // a sleep that is not a Rest: how many tries it may last, where Early Bird cannot shorten it
 export const sleepLasts = (m) => (m && m.status === 'slp' && !m.rest && !mayHave(m, 'Early Bird') ? LASTS.sleepTries : null);
+// History's rows of one turn, in the order they came. A battle's rows are sorted by the turn each is filed under as
+// they arrive (a row may be filed under the turn after: the turn limit's warning), so asking costs the new rows only,
+// however long the battle. The same rows, in the same order, as a walk of the whole list would give.
+const sortedRows = new WeakMap();
+export function rowsOf(history, turn) {
+	let c = sortedRows.get(history); if (!c || c.seen > history.length) sortedRows.set(history, c = { seen: 0, by: new Map() });
+	for (; c.seen < history.length; c.seen++) { const r = history[c.seen]; let a = c.by.get(r.turn); if (!a) c.by.set(r.turn, a = []); a.push(r); }
+	return c.by.get(turn) || [];
+}
 // what a side's condition does, for the card
 export const sideSays = (cond) => ({ Spikes: 'Hurts a Pokémon of this side on the ground as it comes in.', Reflect: 'Halves physical damage to this side.', 'Light Screen': 'Halves special damage to this side.', Safeguard: 'Keeps status conditions off this side.', Mist: 'Keeps this side\u2019s stats from being lowered.' }[cond] || '');
 // a wish made on a side: it lands at the end of the turn after it was made
@@ -588,7 +597,7 @@ export function createBattle() {
 		const t = S.turns[turn] || { faints: [], big: null };
 		if (t.faints.length) return t.faints.map((f) => `${f.name} falls${f.by ? ' to ' + f.by : ''}`).join('; ');
 		if (t.big) return `${t.big.move} takes ${Math.round(t.big.d)}% off ${t.big.name}`;
-		const rows = S.history.filter((x) => x.turn === turn && x.text && x.kind !== 'refused');
+		const rows = rowsOf(S.history, turn).filter((x) => x.text && x.kind !== 'refused');
 		const r = rows.find((x) => x.kind === 'status' || x.kind === 'boost' || x.kind === 'weather') || rows.find((x) => x.kind === 'move') || rows.filter((x) => x.kind === 'switch').pop() || rows[0];
 		return r ? r.text.replace(/[!.\u2026]+$/, '') : '';
 	}

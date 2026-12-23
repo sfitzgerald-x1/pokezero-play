@@ -66,6 +66,21 @@ const eg = (l) => (l.example ? '<span class="lab eg">Example, not a real model</
 
 // The panel over the first screen. mode: 'offer' (not on this device), 'update' (an older checkpoint is kept and a
 // newer one is out), 'progress' (coming down), 'failed'.
+// ---------- the name, asked once ----------
+// A first visit plays under a name the page made. Before any six is dealt he is asked once, with that name in the
+// field ready to type over; he can always go on without typing. The words say what a name is for and that it is
+// public. A name the engine will not take is said in plain words. There are two such names and no other refusal:
+// no name is ever "taken". An engine that says neither reason is quoted.
+export const nameRefused = (why, said) => (why === 'network' ? 'PokeZero is the bot\'s name: type another, or go on as the guest.' : why === 'letter' || !String(said || '').trim() ? 'That name has no letters or digits the board can show: type another, or go on as the guest.' : String(said).trim());
+// "<name> has N games on the board: yours will be added to them": only where the deal says how many games the NAME
+// has (a whole number above 0). Names are not owned, so the words never say the games are his.
+export const nameGames = (name, games) => { const n = String(name || '').trim(); return n && Number.isInteger(games) && games > 0 ? { name: n, rest: ` has ${games} ${games === 1 ? 'game' : 'games'} on the board: yours will be added to them` } : null; };
+export function askHtml(name, s = {}) {
+	return `<div class="shade soft"></div><div class="askname" role="dialog" aria-modal="true" aria-labelledby="pz-ask-t"><h2 class="t" id="pz-ask-t">Your name on the public leaderboard</h2>
+		<form class="row" novalidate><input class="me" data-el="askName" value="${esc(name)}" maxlength="18" aria-label="Your name" aria-describedby="pz-ask-fine${s.why ? ' pz-ask-why' : ''}" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"${s.busy ? ' readonly' : ''}><button type="submit" class="btn primary"${s.busy ? ' disabled' : ''}>Deal my team</button></form>
+		<p class="fine" id="pz-ask-fine">Type over it, or play as a guest<span class="bykey">: <span class="keycap">Enter</span></span>. Letters, digits and spaces, up to 18. Asked once.</p>
+		<p class="why" id="pz-ask-why" role="alert"${s.why ? '' : ' hidden'}>${esc(s.why || '')}</p></div>`;
+}
 export function offerHtml(l, s = {}) {
 	const mode = s.mode || 'offer';
 	if (mode === 'progress') { const got = s.received || 0, total = s.total || l.bytes, k = total ? Math.min(1, got / total) : 0;

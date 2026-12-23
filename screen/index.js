@@ -8,6 +8,11 @@
 //   engine         anything that keeps the engine contract
 //   name           the visitor's name; it can be changed in the bar between battles
 //   onName(name)   told the name each time a battle starts under it, as the engine has it
+//   askName        optional: true where the name is one the page made and this device was never asked (and no
+//                  battle is in hand). The name is then asked once, in a panel, BEFORE any six is dealt: nothing is
+//                  dealt and nothing asked of the board until he has gone on. He can always go on without typing.
+//   onAsked(name)  told ONCE, when the first deal after that panel is given, the name it was dealt under: the
+//                  page keeps the name and that it asked
 //   onLeaderboard  if given, a Leaderboard button is shown when a battle is over and calls it
 //   sprites        optional: (sprite, back) => address, for a page that keeps its own pictures
 //   games          optional: { checked: true } where the page's games are checked to be legal before they count;
@@ -18,7 +23,7 @@ import { createBattle, toId, called } from './model.js';
 import { createView, turningPoints } from './view.js';
 import { rollScene, isScene } from './terrain.js';
 import { pickTrack } from './sound.js';
-import { needsFetch, playing, factsLine, runsOn, titlesOf, titleOf, creditsAddress, homeLink } from './first.js';
+import { needsFetch, playing, factsLine, runsOn, titlesOf, titleOf, creditsAddress, homeLink, nameRefused } from './first.js';
 import { setSpriteSource } from './sprites.js';
 
 export const MIN_WIDTH = 900;
@@ -28,6 +33,8 @@ export function mountStage(root, options) {
 	const { engine } = options;
 	if (options.sprites) setSpriteSource(options.sprites);
 	let name = String(options.name || '').trim(), battle = null, model = null, token = 0, info = null;
+	// The name, asked once: 'ask' while the panel waits for him, 'going' once he has gone on and until a deal is given.
+	const guest = name; let asking = options.askName ? 'ask' : '', askText = null, askWhy = '', boardAfter = false;
 	let pending = null, presented = false, sent = false, marks = [], destroyed = false;
 	let bdRun = null; // the play breakdown of the battle that has just ended: the engine's stream, stopped when he plays again
 	let seats = [], lockedRqid = 0; // what the network would have played from his seat, one for each of his locked choices; and the request his last choice answered
@@ -86,6 +93,7 @@ export function mountStage(root, options) {
 		panel(kind) { store.set('panel', kind); },
 		play() { playNow(); },
 		rename(text) { const wanted = String(text || '').trim(); if (wanted && wanted !== name) { name = wanted; firstScreen(); } },
+		asked(text) { goOn(text); },
 		model(act, id, from) { modelAct(act, id, from); },
 		sound() { sound = !sound; store.set('sound', sound ? 'on' : 'off'); view.setSound(sound); tune(); if (sound && store.get('levels') !== 'seen') { store.set('levels', 'seen'); view.soundOpen(true); } }, // the first time it is turned on its panel opens, so that the two levels are found
 		effectsLevel(v) { effects = Math.max(0, Math.min(100, Math.round(Number(v) || 0))); store.set('effects', String(effects)); view.setEffects(effects); },
@@ -265,23 +273,45 @@ export function mountStage(root, options) {
 		return i > 0 ? [m.slice(0, i) + '.', m.slice(i + 2)] : [m || fallback, ''];
 	}
 
+	// He goes on from the name's panel: under what stands in the field (Enter, the button), or as the guest (Esc: null).
+	// A name the engine will not take is known before anything is asked where the engine can say (cleanName); it is
+	// said in the panel and the panel stays.
+	async function goOn(text) {
+		if (asking !== 'ask') return;
+		const typed = text == null ? guest : String(text); let wanted = typed.trim();
+		if (typeof engine.cleanName === 'function') { let c = null; try { c = await engine.cleanName(typed); } catch { c = null; } if (destroyed || asking !== 'ask') return;
+			if (c && !c.name) { askText = typed; askWhy = nameRefused(c.why); view.ask(typed, { why: askWhy }); return; } if (c && c.name) wanted = String(c.name); }
+		askText = typed; askWhy = ''; name = wanted; asking = 'going'; view.ask(typed, { busy: true }); firstScreen();
+	}
 	async function firstScreen() {
 		const my = ++token;
 		if (battle) { try { battle.close(); } catch { /* already gone */ } battle = null; }
+		if (asking === 'ask') { // nothing is dealt, and nothing asked of the board, until he has gone on: the scene with no six, and the panel
+			try { info = await engine.describe(); } catch { info = null; } if (my !== token || destroyed) return;
+			view.setWhere(runsOn(info && info.kind)); model = createBattle(); marks = []; seats = []; pending = null; view.reset(model.state, { name: guest, shows: 'never' });
+			view.setScene(options.terrain === false ? null : isScene(options.scene) ? options.scene : { place: 'meadow', hour: 'day' }); // a field by day waits behind the panel; the deal brings its own place and hour
+			if (view.isBoardOpen()) { boardAfter = true; view.sheet(false); }
+			view.first([], { name: guest, play: 'Play', versus: '', wait: true }); view.ask(askText == null ? guest : askText, { why: askWhy });
+			return; }
 		try {
 			info = await engine.describe(); view.setWhere(runsOn(info.kind)); // at each start: it speaks of the model that would play now, and of where it runs
 			if (typeof engine.models === 'function') lines = await engine.models();
 			const d = await engine.deal({ name, line: lineId() });
 			if (my !== token || destroyed) return;
+			const went = !!asking, games = Number.isInteger(d.games) ? d.games : null; // how many games the NAME has on the board, where the host says
+			if (went) { asking = ''; askText = null; view.modal(''); try { options.onAsked?.(name); } catch { /* the page's own */ } if (boardAfter) { boardAfter = false; view.sheet(true, 'board'); openBoard({}); } }
 			if (d.started) { begin(); return; } // he has already chosen in this battle: it is brought back where it stood
 			model = createBattle(); model.request({ side: { id: 'p1', name, pokemon: d.team } }); marks = []; seats = []; pending = null;
 			view.reset(model.state, { name, shows: 'never' });
 			view.setScene(options.terrain === false ? null : isScene(options.scene) ? options.scene : rollScene(d.id)); // the same place and hour the battle will stand in
-			showFirst();
+			showFirst(); view.nameGames(name, games); if (went) view.focusPlay();
 			const l = lineNow(), several = !!lines && lines.length > 1;
 			if (l && !offered && (needsFetch(l) || (l.where === 'device' && l.state === 'newer'))) { offered = true; setTimeout(() => { if (my === token && view.getPhase() === 'first' && !fetching) view.offer(l, { mode: needsFetch(l) ? 'offer' : 'update', several }); }, options.offerAfter ?? 900); } // his team first, then the offer
 		} catch (error) {
 			if (my !== token) return;
+			if (asking && error && error.code === 'name') { asking = 'ask'; askWhy = nameRefused(error.why, error.message); name = guest; firstScreen(); return; } // refused from the panel: said there, and the panel stays
+			if (asking) view.modal(''); // any other failure is said as it always is; "Try again" deals under the name he went on with
+			view.nameGames('', null);
 			// The engine will not deal under that name (in use, or one it does not take): the first screen with the name
 			// in the bar to change and the engine's reason beside it, and no six: none were dealt under it. Play waits.
 			if (error && error.code === 'name') { model = createBattle(); marks = []; seats = []; pending = null; view.reset(model.state, { name, shows: 'never' }); showFirst(error.message); return; }
@@ -321,6 +351,7 @@ export function mountStage(root, options) {
 	// ---------- the leaderboard ----------
 	// Asked of the engine beside the battle. The last answer stays up while the next is fetched.
 	async function openBoard(query) {
+		if (asking) return; // nothing is asked of the board before he has gone on from the name's panel
 		if (!boardLive()) { options.onLeaderboard?.(); return; }
 		if (query) Object.assign(boardQuery, query); else if (!view.sheet(undefined, 'board')) return;
 		const q = { line: boardQuery.line || lineId(), rows: boardQuery.rows, ...(boardQuery.name ? { name: boardQuery.name } : {}) }, key = JSON.stringify(q);
@@ -363,8 +394,8 @@ export function mountStage(root, options) {
 	function keydown(ev) {
 		if (destroyed || ev.metaKey || ev.ctrlKey || ev.altKey) return;
 		const typing = ev.target instanceof HTMLInputElement || ev.target instanceof HTMLTextAreaElement, phase = view.getPhase(), k = ev.key;
-		if (k === 'Escape') { if (view.isSoundOpen()) view.soundOpen(false, true); else if (view.isModalOpen()) view.modal(''); else if (view.isTeamOpen()) view.team(false); else if (view.isSheetOpen()) view.sheet(false); else return; ev.preventDefault(); return; }
-		if (typing) return;
+		if (k === 'Escape') { if (view.isSoundOpen()) view.soundOpen(false, true); else if (asking && view.isModalOpen()) { if (asking === 'ask') goOn(null); } else if (view.isModalOpen()) view.modal(''); else if (view.isTeamOpen()) view.team(false); else if (view.isSheetOpen()) view.sheet(false); else return; ev.preventDefault(); return; }
+		if (typing || asking) return; // while the name is asked, the keys are the panel's
 		if ((k === 'l' || k === 'L') && boardLive()) { openBoard(); ev.preventDefault(); return; }
 		if (phase === 'first') { if (k === 'Enter' && !view.isModalOpen() && !(ev.target instanceof HTMLButtonElement || ev.target instanceof HTMLAnchorElement)) { playNow(); ev.preventDefault(); } return; } // Enter plays, unless a control or a link has the focus: then it is that one's
 		if (k === 'h' || k === 'H') { view.sheet(); ev.preventDefault(); return; }

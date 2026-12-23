@@ -795,3 +795,31 @@
 /* [only] a one-option turn's band is one cell, as on a desk: the move's name and "Your only move." share the row's whole
    width (a phone's two columns are for the two "to win" cells; in half the row the sentence stood under the name). */
 .pz.pz[data-phone] .rvb.solo { grid-template-columns: minmax(0, 1fr); }
+
+/* [askname] The name asked once, before the first team is dealt. On a phone the panel is a sheet from the TOP of the
+   window: a keyboard rises from the foot, takes about half the window upright and more than half sideways, and on a
+   phone whose window does not shrink for it a panel at the foot would stand under it. The field and the button come
+   before the fine line, so those two are the last things a keyboard could reach. The field's type is 16 px (under
+   that a phone zooms the page when the field is pressed); the field and the button are a finger tall. */
+.pz.pz[data-phone] .askname { position: absolute; left: 0; right: 0; top: 0; bottom: auto; transform: none; width: auto; max-width: none; max-height: 100%; overflow: auto; box-sizing: border-box; display: flex; flex-direction: column; gap: calc(var(--r) * 0.5); margin: 0; padding: calc(var(--sat) + var(--r) * 0.8) calc(var(--pad) + var(--sar)) calc(var(--r) * 0.8) calc(var(--pad) + var(--sal)); background: var(--card); border: 0 solid var(--hair); border-bottom-width: 1px; border-radius: 0 0 calc(var(--r) * 0.8) calc(var(--r) * 0.8); box-shadow: 0 calc(var(--r) * 0.6) calc(var(--r) * 2) rgba(0, 0, 0, 0.6); z-index: 9; }
+.pz.pz[data-phone] .askname .t { margin: 0; font: 300 calc(var(--r) * 1.35)/1.15 var(--serif); letter-spacing: 0.02em; color: var(--ink); text-wrap: balance; }
+.pz.pz[data-phone] .askname .row { display: flex; flex-direction: column; gap: calc(var(--r) * 0.5); margin: 0; padding: 0; font-size: inherit; }
+.pz.pz[data-phone] .askname input.me { box-sizing: border-box; width: 100%; min-width: 0; min-height: var(--chip); font-size: 16px; padding-left: calc(var(--r) * 0.5); padding-right: calc(var(--r) * 0.5); } /* (8 px a side: the longest name he can type, eighteen wide letters, is whole in it at 360 wide in the wider faces) */
+.pz.pz[data-phone] .askname .btn.primary { box-sizing: border-box; width: 100%; min-height: var(--chip); justify-content: center; font-size: max(14px, calc(var(--r) * 0.9375)); }
+.pz.pz[data-phone] .askname .fine, .pz.pz[data-phone] .askname .why { margin: 0; } .pz.pz[data-phone] .askname .why { font-size: max(12px, calc(var(--r) * 0.8)); line-height: 1.4; }
+.pz.pz[data-phone] .askname .bykey { display: none; } /* a phone has no Enter key to name: its keyboard's own key says Go */
+.pz.pz[data-phone=wide] .askname { gap: calc(var(--r) * 0.35); padding: calc(var(--sat) + var(--r) * 0.55) max(calc(var(--pad) + var(--sar)), calc((100% - var(--r) * 40) / 2)) calc(var(--r) * 0.6) max(calc(var(--pad) + var(--sal)), calc((100% - var(--r) * 40) / 2)); } /* sideways too the sheet is the window's whole width (the bar under it is not half seen); its words keep to a middle column, wide enough that the longer refusal is one line in the wider faces at 644 */
+.pz.pz[data-phone=wide] .askname .t { font-size: calc(var(--r) * 1.15); }
+.pz.pz[data-phone=wide] .askname .row { flex-direction: row; align-items: stretch; }
+.pz.pz[data-phone=wide] .askname input.me { flex: 1 1 0; width: 0; }
+.pz.pz[data-phone=wide] .askname .btn.primary { flex: 0 0 auto; width: auto; }
+
+/* [games] The quiet line of how many games a name has on the board. It is the bar's child (after the name's field; hidden
+   where there is nothing to say) and
+   on a phone it leaves the bar's line: sideways it stands under the name's field, on the sky; upright it stands over
+   Play (phone.js writes Play's top), the one band of the first screen that is free at both upright sizes. Whole, on
+   its own quiet back, never under 12 px, a press passing through it; only on the first screen. */
+.pz.pz[data-phone] .top .namegames { display: none; position: absolute; box-sizing: border-box; margin: 0; padding: calc(var(--r) * 0.3) calc(var(--r) * 0.6); border-radius: calc(var(--r) * 0.3); background: rgba(7, 10, 17, 0.72); min-width: 0; font-size: max(12px, calc(var(--r) * 0.8125)); line-height: 1.45; white-space: normal; text-wrap: balance; pointer-events: none; }
+.pz.pz[data-phone][data-phase=first] .top .namegames:not([hidden]) { display: block; } /* (the span is always in the bar; hidden where the deal names no games) */
+.pz.pz[data-phone=tall][data-phase=first] .top .namegames { left: 50%; top: var(--play-top, 100%); transform: translate(-50%, calc(-100% - var(--r) * 0.45)); width: max-content; max-width: calc(100% - (var(--pad) + var(--sal) + var(--pad) + var(--sar))); text-align: center; }
+.pz.pz[data-phone=wide][data-phase=first] .top .namegames { left: calc(var(--pad) + var(--sal)); top: calc(100% + 3px); width: max-content; max-width: calc(100% - (var(--pad) + var(--sal) + var(--pad) + var(--sar))); }

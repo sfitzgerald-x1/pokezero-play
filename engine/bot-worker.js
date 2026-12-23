@@ -445,7 +445,7 @@ function choose(id, choice, rqid, pressed) {
 	if (!/^(move|switch) [a-z0-9 ]{1,40}$/i.test(choice) && choice !== 'default') return post({ type: 'event', id, event: { type: 'refused', rqid, message: '[Invalid choice] Not a move or a switch.' } });
 	if (b.seat) { b.seat.sent = rqid; b.seat.played = choice; }
 	b.touched = now(); // (how long his buttons had been up when he pressed: by the screen's own word where it gives one (`controls`), else since the request)
-	if (b.openAt) { const at = Number.isFinite(pressed) ? pressed : bdAbs(b.touched); b.gap = Math.max(0, at - bdAbs(b.openAt)); b.thinks.push(Math.max(0, at - (b.told && b.up !== null ? b.up : b.told ? at : bdAbs(b.openAt)))); if (b.thinks.length > 12) b.thinks.shift(); } b.up = null;
+	if (b.openAt) { const at = Number.isFinite(pressed) ? pressed : bdAbs(b.touched); b.gap = Math.max(0, at - bdAbs(b.openAt)); b.thinks.push(Math.max(0, at - (b.told && b.up !== null ? b.up : b.told ? at : bdAbs(b.openAt)))); if (b.thinks.length > 12) b.thinks.shift(); BD.early.think = Math.round(b.thinks[b.thinks.length - 1]); } b.up = null;
 	b.write(`>p1 ${choice}`);
 }
 function forfeit(id) {
@@ -485,7 +485,7 @@ function stats() {
 	const row = (k) => { const xs = sorted(k); return { median: at(xs, 0.5), p95: at(xs, 0.95), worst: at(xs, 1) }; };
 	const seatRow = (() => { const xs = state.seatDecisions.map((d) => d.all).sort((a, b) => a - b); return { decisions: xs.length, median: at(xs, 0.5), p95: at(xs, 0.95), worst: at(xs, 1) }; })();
 	return { decisions: state.decisions.length, threads: state.threads, seat: seatRow, ms: { all: row('all'), python: row('python'), network: row('network') }, wasmBytes: state.py ? state.py._module.HEAPU8.length : 0, timings: state.timings, tables: state.tables || [],
-		breakdown: { game: { ...BD.game }, early: { choices: BD.early.choices, block: Math.round(BD.early.block), held: BD.ctx ? BD.ctx.c.heavy.size : 0, took: BD.ctx ? BD.ctx.c.took : 0, given: BD.ctx ? BD.ctx.c.given : 0, miss: BD.ctx ? BD.ctx.c.miss : [], keptLeft: BD.ctx ? [...BD.ctx.c.kept.keys()] : [], heldKeys: BD.ctx ? [...BD.ctx.c.heavy.keys()] : [], pumping: !!(BD.ctx && BD.ctx.pumping) }, presses: BD.presses.slice() } };
+		breakdown: { game: { ...BD.game }, early: { choices: BD.early.choices, block: Math.round(BD.early.block), think: BD.early.think ?? null, held: BD.ctx ? BD.ctx.c.heavy.size : 0, took: BD.ctx ? BD.ctx.c.took : 0, given: BD.ctx ? BD.ctx.c.given : 0, miss: BD.ctx ? BD.ctx.c.miss : [], keptLeft: BD.ctx ? [...BD.ctx.c.kept.keys()] : [], heldKeys: BD.ctx ? [...BD.ctx.c.heavy.keys()] : [], pumping: !!(BD.ctx && BD.ctx.pumping) }, presses: BD.presses.slice() } };
 }
 
 let queue = Promise.resolve();
