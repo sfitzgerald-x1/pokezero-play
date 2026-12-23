@@ -800,7 +800,7 @@ export function createView(root, on) {
 	new MutationObserver(askGone).observe(el.modal, { childList: true });
 	el.modal.addEventListener('submit', (ev) => { ev.preventDefault(); const f = el.modal.querySelector('[data-el=askName]'); if (f && !f.readOnly) on.asked(f.value); });
 	// by the name box, where the deal says the name already has games on the board (names are not owned)
-	function nameLine(name, games) { const g = nameGames(name, games); el.namegames.hidden = !g; el.namegames.innerHTML = g ? `<b class="nm">${esc(g.name)}</b>${esc(g.rest)}` : ''; }
+	function nameLine(name, games) { const g = nameGames(name, games); el.namegames.hidden = !g; el.namegames.innerHTML = g ? `<b class="nm">${esc(g.name)}</b>${esc(g.rest)}` : ''; if (pz.dataset.phone) placeFirst(); } // [phone] on a phone the six are placed again: the line stands at the scene's top and they keep clear of it
 	el.modelBtn.addEventListener('click', () => on.model('list'));
 	el.all.addEventListener('click', () => filter('all')); el.hits.addEventListener('click', () => filter('hits'));
 
