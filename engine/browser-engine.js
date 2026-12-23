@@ -271,11 +271,14 @@ export function browserEngine(options = {}) {
 		if (contract.showdown_revision !== revision || contract.belief_set_source_hash !== v.tables.source_hash) throw new EngineError('unreachable', `This model cannot be played on version ${v.label}: its tables are not that version\u2019s.`, 'tables');
 	}
 
-	// The name goes into the battle's own lines, so what the protocol uses as punctuation is taken out of it.
+	// A name is THE NAME AS A BOARD SHOWS IT, by one rule on the page and on the host that keeps the board, so the two
+	// never disagree about a name: letters, digits and single spaces, at most 18; an accented letter keeps its letter
+	// ("Zo\u00eb" is "Zoe"); anything else is dropped. (That takes out what the protocol uses as punctuation too: the
+	// name goes into the battle's own lines.)
 	// cleanName(text) -> { name, why }: the name a battle would be dealt under, or name '' and why it is not one
 	// ('letter': no letter or digit in it; 'network': the network's own). Nothing is asked of anyone for it.
 	function cleanName(wanted) {
-		const name = String(wanted ?? '').replace(/[|,\[\]\u0000-\u001f\u007f\u2028\u2029]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18).trim();
+		const name = String(wanted ?? '').normalize('NFKD').replace(/\s+/g, ' ').replace(/[^A-Za-z0-9 ]/g, '').replace(/ +/g, ' ').trim().slice(0, 18).trim();
 		if (!/[a-z0-9]/i.test(name)) return { name: '', why: 'letter' };
 		if (toId(name) === toId(o.botName)) return { name: '', why: 'network' };
 		return { name, why: '' };

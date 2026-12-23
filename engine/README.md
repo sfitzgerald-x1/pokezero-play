@@ -94,6 +94,11 @@ battle is begun on the server when the six are asked for (see "On a server" belo
       cleanName(text)  ->  { name, why }     name: the name a battle would be dealt under ('' when it is not one);
                                              why: '' | 'letter' | 'network'
 
+  A name is the name as a board shows it, by the same rule as the host that keeps the board (so the page and the
+  board never disagree about one): letters, digits and single spaces, at most 18. An accented letter keeps its
+  letter ("Zoë" is dealt as "Zoe"); anything else is dropped. The network's own name is refused however it is
+  accented.
+
   A screen that asks for a name before the first deal (`askName`, the screen's README) reads it, and asks nothing
   of a host for a name that would be refused.
 

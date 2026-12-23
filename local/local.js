@@ -23,15 +23,19 @@ let engine = null, stage = null, lastBattle = null;
 // so a battle begun before this page kept a note comes back the same way.
 const HAND = 'pz-in-hand-local';
 const hand = () => inHand(HAND) || keptBattle();
-const remember = (name) => { try { localStorage.setItem('pz-name', name); } catch { /* a browser that keeps nothing: the name is asked for again next time */ } };
+const remember = (name) => { try { localStorage.setItem('pz-name', name); } catch { /* a browser that keeps nothing: he is a guest again next time, under another name */ } };
 const remembered = () => { try { return localStorage.getItem('pz-name') || ''; } catch { return ''; } };
 // The name is asked for ONCE, before the first six is dealt: where the name kept here is one this page made ("Guest"
 // and digits; four on a device from before there were eight) and this device was never asked. ASKED is the note
-// that it was. A name he typed is never asked for again, and a browser that keeps nothing is asked each visit (its
-// name is not kept either).
+// that it was. A name he typed is never asked for again. A BROWSER THAT WILL NOT KEEP THE NOTE (storage refused) IS
+// NOT ASKED AT ALL: it would be asked at every visit, so he goes on as the guest, as before there was a panel, and
+// the bar's name box is there for whoever wants a name. So wherever the panel is shown, it is shown once.
 const ASKED = 'pz-name-asked', MADE = /^Guest \d{4}(\d{4})?$/;
 const wasAsked = () => { try { return localStorage.getItem(ASKED) === '1'; } catch { return false; } };
-const nowAsked = (name) => { remember(name); try { localStorage.setItem(ASKED, '1'); } catch { /* kept nowhere: asked again next visit */ } };
+const nowAsked = (name) => { remember(name); try { localStorage.setItem(ASKED, '1'); } catch { /* refused just now: canKeep() below says so at the next visit */ } };
+// Will this browser keep a note? Read by writing the kept name over itself (no key of its own): a browser that
+// refuses storage, or has no name kept because it could not keep one, says no.
+const canKeep = () => { try { const v = localStorage.getItem('pz-name'); if (v == null) return false; localStorage.setItem('pz-name', v); return true; } catch { return false; } };
 const handOff = () => document.documentElement.classList.remove('pz-hand'); // (set before the first paint by index.html)
 window.pzLocal = { get engine() { return engine; }, get battle() { return lastBattle; } }; // for tests: engine.stats() is the time a decision takes; battle is the id of the one last started
 
@@ -248,7 +252,7 @@ async function first() {
 	show('battle');
 	// (askName: the screen then asks nothing of the host until he has gone on from its panel: no deal, no board; a
 	// battle in hand goes straight back in, with no panel)
-	const ask = MADE.test(name) && !wasAsked() && !hand();
+	const ask = MADE.test(name) && !wasAsked() && !hand() && canKeep();
 	await mount(Stage, screen, noted, name, { first: true, board: true, ...(ask ? { askName: true, onAsked: nowAsked } : {}) });
 }
 
