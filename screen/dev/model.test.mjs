@@ -1009,7 +1009,7 @@ test('the chart: the turns\' numbers keep apart from each other and from the wor
 });
 
 test('History: the rows of a turn, kept as they come, are the rows a walk of the whole list gives, at every line of every recorded battle', () => {
-	const files = [...index.fixtures.map((x) => `../../engine/fixtures/${x.file}`), '../../engine/fixtures/long/limit-tie.json', ...fs.readdirSync(new URL('../../engine/fixtures/made/', here)).filter((n) => n.endsWith('.json') && n !== 'index.json').map((n) => `../../engine/fixtures/made/${n}`), ...fs.readdirSync(new URL('fixtures/', here)).filter((n) => /^sim-.*\.json$/.test(n) && !n.includes('truth')).map((n) => `fixtures/${n}`)];
+	const files = [...index.fixtures.map((x) => `../../engine/fixtures/${x.file}`), '../../engine/fixtures/long/limit-tie.json', ...fs.readdirSync(new URL('../../engine/fixtures/made/', here)).filter((n) => n.endsWith('.json') && !n.startsWith('.') && n !== 'index.json').map((n) => `../../engine/fixtures/made/${n}`), ...fs.readdirSync(new URL('fixtures/', here)).filter((n) => /^sim-.*\.json$/.test(n) && !n.includes('truth')).map((n) => `fixtures/${n}`)];
 	let lines = 0, rows = 0, late = 0; const count = {};
 	for (const file of files) { const f = JSON.parse(fs.readFileSync(new URL(file, here), 'utf8')), b = createBattle(), walk = (t) => b.state.history.filter((r) => r.turn === t);
 		for (const ev of f.events || []) { if (ev.type === 'request') b.request(ev.request); if (ev.type !== 'lines') continue;

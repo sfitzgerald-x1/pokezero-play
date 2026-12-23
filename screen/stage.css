@@ -457,6 +457,11 @@
 .pz .detail .cols { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: calc(var(--r) * 2); }
 .pz .detail.wide .cols { grid-template-columns: minmax(0, 1fr); }
 .pz .detail .lines { overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: rgba(244, 246, 250, 0.22) transparent; user-select: text; -webkit-user-select: text; }
+/* More than the column holds: a fade at the foot says more lies below, one at the head that more lies above (fitLines, by measure). */
+.pz .detail .lines.below { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--r) * 2.6), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - var(--r) * 2.6), transparent); }
+.pz .detail .lines.above { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 calc(var(--r) * 2.6)); mask-image: linear-gradient(to bottom, transparent, #000 calc(var(--r) * 2.6)); }
+.pz .detail .lines.above.below { -webkit-mask-image: linear-gradient(to bottom, transparent, #000 calc(var(--r) * 2.6), #000 calc(100% - var(--r) * 2.6), transparent); mask-image: linear-gradient(to bottom, transparent, #000 calc(var(--r) * 2.6), #000 calc(100% - var(--r) * 2.6), transparent); }
+.pz .detail .lines:focus-visible { outline-offset: -2px; }
 .pz .detail.wide .lines { columns: 2; column-gap: calc(var(--r) * 2.5); } .pz .detail.wide .lines .row { break-inside: avoid; }
 .pz .detail .think { overflow: hidden; min-height: 0; padding-left: calc(var(--r) * 2); border-left: 1px solid var(--hair); }
 .pz .detail .think > .lab { margin-bottom: calc(var(--r) * 0.55); }
@@ -677,7 +682,11 @@
 .pz .rvb .v b { font: 400 calc(var(--r) * 1.05)/1 var(--serif); color: var(--amber); } .pz .rvb .v b.up { color: var(--amber); } .pz .rvb .v b.dn { color: var(--net); } .pz .rvb .why, .pz .rvb .wait { color: var(--text); white-space: nowrap; } .pz .rvb .wait { color: var(--muted); } .pz .rvb .pm { color: var(--muted); font-size: calc(var(--r) * 0.75); margin-left: calc(var(--r) * -0.3); }
 /* its small capitals are never under 10 px */
 .pz .over-h .rvs, .pz .rvb .lab, .pz .detail .dh .rk .lab, .pz .tp.rv .lab, .pz .detail .then .rvt .lab { font-size: max(10px, calc(var(--r) * 0.6875)); }
-.pz .detail .then .rvt { display: inline-flex; align-items: baseline; gap: calc(var(--r) * 0.4); white-space: nowrap; margin-left: calc(var(--r) * 0.6); color: var(--text); } .pz .detail .then .rvt .lab { margin-right: 0; } .pz .detail .then .rvt b { font-weight: 400; color: var(--amber); } .pz .detail .then .rvt b.dn { color: var(--net); } .pz .detail .then .rvt .rk { align-self: center; }
+/* A sent-in Pokemon's figures: one line where the column holds it. Where it does not (a long list beside the open panel, with a grade), they take a second line between two pieces: a label stays with its figure, a mark with its word, and nothing is cut. */
+.pz .detail .then .rvt { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: calc(var(--r) * 0.1) calc(var(--r) * 0.4); max-width: calc(100% - var(--r) * 0.6); white-space: nowrap; margin-left: calc(var(--r) * 0.6); color: var(--text); } .pz .detail .then .rvt .pr { display: inline-flex; align-items: baseline; gap: calc(var(--r) * 0.4); }
+/* A block of options taller than its room, by measure (fitRoom): closer rows; then the label of who to send in says "Then"; then the block scrolls. */
+.pz .detail.dense .opt { min-height: calc(var(--r) * 1.2); } .pz .detail.dense .then { line-height: 1.25; margin-top: calc(var(--r) * 0.3); } .pz .detail.brief .then > .lab .x { display: none; }
+.pz .detail .think.scroll { overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(244, 246, 250, 0.22) transparent; } .pz .detail .then .rvt .lab { margin-right: 0; } .pz .detail .then .rvt b { font-weight: 400; color: var(--amber); } .pz .detail .then .rvt b.dn { color: var(--net); } .pz .detail .then .rvt .rk { align-self: center; }
 .pz .over.rv .detail .opt > b { font: normal max(10px, calc(var(--r) * 0.72))/1 var(--mono); color: var(--muted); } .pz .over.rv .detail .opt.c > b { color: var(--text); } /* how often it plays each: a small figure by its bar, where his chance to win is the band's large one */
 .pz .tp.rv .tn { display: none; } .pz .over.tight .tp.rv .tn { display: inline; } .pz .over.tight .tp.rv button .p { display: none; } .pz .over.tight .tp.rv .k { margin-bottom: 0; } .pz .over.tight .tp.rv .wide { min-height: calc(var(--r) * 2.25); }
 .pz .over.rv .detail { height: calc(var(--r) * 19); } .pz[data-sheet=open] .over.rv .detail:not(.wide) { height: calc(var(--r) * 25.2); }

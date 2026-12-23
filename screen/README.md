@@ -731,7 +731,18 @@ turn with one choice his figure and the luck make the figure the turn's head end
 the same figures. The grade and the luck's mark stay the engine's, from the true figures, so at a threshold's edge a
 shown 10 can stand without a word (once in the five recorded lists: a luck of +10 with no mark). On a turn where a
 Pokemon also had to be sent in, the head ends on the chance after both choices; the band's luck is the move's alone
-and the sent-in Pokemon has its own figures.
+and the sent-in Pokemon has its own figures. Those figures stand on the line of names where the column holds them;
+where it does not (a long list beside the open panel, with a grade) they take a second line between two pieces: a
+label stays with its figure and a mark with its word, and nothing is cut at the column's edge. The recorded battles
+hold no sent-in choice with a grade, so the proof's "sent in at its longest" makes the longest there can be (the
+format's five longest names; a grade and luck beside a three-figure difference) and opens each at four widths, the
+panel shut and open.
+
+The turn's lines scroll where they are more than their column holds (the opened turn has a fixed height). By measure,
+a fade at the column's foot says that more lies below, and one at its head that more lies above; the column can then
+be reached by the keyboard (Tab; the arrows, Page Down, Home and End scroll it). Where nothing lies beyond there is
+no fade and no stop for Tab. A phone does not clip the lines: there the opened turn itself scrolls. The proof's
+"lines beyond" reads every turn of the five recorded battles at four widths, the panel shut and open.
 
 ## What a Pokémon is now: a changed type, a copy
 
@@ -1001,9 +1012,31 @@ and counts a request to one as an error.
 
 ```sh
 node screen/dev/serve.mjs            # then http://localhost:8765/screen/dev/   (?fixture=win, ?lenient=1)
-node --test screen/dev/              # the model, on every recorded battle, in Node
+node --test "screen/dev/*.test.mjs"   # the model, on every recorded battle, and the shard driver's own cases, in Node
 node screen/dev/proof.mjs http://localhost:8765 ./proof-out    # the screen, in a headless browser (needs playwright)
+node screen/dev/proof-shards.mjs http://localhost:8765 ./proof-out --fonts phone=… --fonts mac=…   # the same, in shards
 ```
+
+### The proof in shards, and a change's own set
+
+A scenario of the proof opens its own pages and leans on no other, so `dev/proof-shards.mjs` runs each as a
+process of its own, in every font set at once, the longest first, ten at a time (`--jobs`), and puts the lines back
+in the proof's order with the same closing line. It leaves with 1 if a check failed or a shard stopped before its
+end. Measured on 24 CPUs: the 71 scenarios in both font sets in under half an hour, where one after another they
+take 100 minutes a set. Each closed browser leaves defunct processes: run the proof where the first
+process reaps its children (an init process), or the process limit fills after some seventy shards and browser
+launches time out. After each scenario the proof prints its seconds: the wall time, the runner's own CPU, the
+seconds it asked to wait outright and the seconds it waited for a battle to come to a choice.
+
+`--set NAME` runs a named set of scenarios (`dev/proof-sets.json`, which says how a set is chosen): the ones a kind
+of change can break. `first` is the set for a change to the first screen, the name or the bar. `end` is the set for a change
+to the end screen (its chart, the opened turn, the breakdown). A third argument to
+`proof.mjs` names scenarios exactly, joined by `|`; `--list` prints every name.
+
+Three scenarios that were the longest are several: the recorded 1,000-turn game is "the long game" (it was the
+second half of "chart axis"), the fullest plates with conditions are their own scenario, and "words over the scene"
+is one scenario a part. Every check kept its name. With `PROOF_WAITS=1` a scenario's line of seconds is followed by
+where its waits were asked: the proof's line, how often, the seconds.
 
 On the development page the R key plays the recorded choice.
 

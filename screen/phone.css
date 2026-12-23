@@ -748,7 +748,7 @@
 .pz.pz[data-phone] .rvb .why { white-space: normal; min-width: 0; }
 .pz.pz[data-phone] .rvb .why .w1 { white-space: nowrap; }
 .pz.pz[data-phone] .rvb .c[data-row] { grid-column: 1 / -1; }
-.pz.pz[data-phone] .detail .then .rvt { display: flex; flex-wrap: wrap; white-space: normal; margin: calc(var(--r) * 0.3) 0 0; gap: calc(var(--r) * 0.2) calc(var(--r) * 0.4); }
+.pz.pz[data-phone] .detail .then .rvt { display: flex; flex-wrap: wrap; white-space: normal; max-width: 100%; /* (the desk keeps 0.6 r for its left margin; a phone's block has none and takes its line whole) */ margin: calc(var(--r) * 0.3) 0 0; gap: calc(var(--r) * 0.2) calc(var(--r) * 0.4); }
 .pz.pz[data-phone] .detail .then .rvt > * { white-space: nowrap; }
 
 /* [chips] A plate's chips by rank (the markup's data-rank: 1 decides this turn and is never put away). Those of rank 1

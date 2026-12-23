@@ -1,14 +1,19 @@
-// proof-phone.mjs BASE OUT [ONLY] : the Stage's phone layout played by a script in a headless browser, by touch
+// proof-phone.mjs BASE OUT [WHICH] : the Stage's phone layout played by a script in a headless browser, by touch
 // alone, on the recorded battles. The window is a Galaxy S24 Ultra's, upright (412 x 915) and sideways (915 x 412),
 // with a touch pointer and a phone's viewport; two smaller phones and the widths between are looked at too.
 //   BASE  where serve.mjs is serving, e.g. http://localhost:8765     OUT  a folder for the pictures and report.json
 // Needs the playwright package (it is not a dependency of the screen). Every check is listed in report.json; the
 // exit code is 1 if any failed. This is an emulation: no phone is involved.
-import { chromium } from 'playwright';
+//   WHICH  nothing: every scenario. "--list": every scenario's name, one a line, then "N scenarios"; none is run. Names joined by
+//          "|": exactly those scenarios (so proof-shards.mjs runs each as a process of its own; a name that is no
+//          scenario's fails the run). "~words,words": every scenario whose name holds one of the words ("=name": that
+//          one alone).
 import fs from 'node:fs';
 import { PLACE_NAMES, HOUR_NAMES } from '../terrain.js';
-const [base = 'http://localhost:8765', out = './proof-phone-out', only = ''] = process.argv.slice(2);
-fs.mkdirSync(out, { recursive: true });
+const [base = 'http://localhost:8765', out = './proof-phone-out', which = ''] = process.argv.slice(2);
+const LIST = which === '--list', only = which.startsWith('~') ? which.slice(1) : '', EXACT = !LIST && which && !only ? which.split('|').filter(Boolean) : null, ran = new Set(), listed = [];
+const { chromium } = LIST ? { chromium: null } : await import('playwright');
+if (!LIST) fs.mkdirSync(out, { recursive: true });
 const TALL = [412, 915], WIDE = [915, 412], S24 = { tall: TALL, wide: WIDE };
 const report = { checks: [], errors: [], sprites: [], timings: [], notes: [], pictures: 0, elsewhere: [] };
 // Every picture comes from our own folder on the server that serves the page (SPRITES, by default /sprites/, as the
@@ -16,7 +21,7 @@ const report = { checks: [], errors: [], sprites: [], timings: [], notes: [], pi
 // or a picture the folder lacks, fails the run.
 const SPRITES = process.env.SPRITES === undefined ? '/sprites/' : process.env.SPRITES;
 const check = (name, ok, detail = '') => { report.checks.push({ name, ok: !!ok, detail: String(detail) }); console.log(ok ? 'ok  ' : 'FAIL', name, detail ? '· ' + detail : ''); return !!ok; };
-const browser = await chromium.launch();
+const browser = LIST ? null : await chromium.launch();
 
 async function open(id, [width, height], more = '', extra = {}, before) { // before(page): to change a recording on its way to the page
 	const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, ...extra }), page = await ctx.newPage();
@@ -122,7 +127,7 @@ const fetched = async (route) => { for (let i = 0; ; i++) { try { return await r
 process.on('unhandledRejection', (e) => { check('the proof itself: nothing failed outside a scenario', false, String((e && e.message) || e).split('\n')[0]); });
 let ended = false; /* UNTIL=part of a scenario's name: the proof stops before that scenario (with FROM on a second machine the same proof is run in two parts, each scenario once) */
 let resumed = !process.env.FROM; /* FROM=part of a scenario's name: the proof is taken up from that scenario on (to read the later ones sooner on a second machine; a whole proof is run without it) */
-const run = async (name, fn) => { if (process.env.UNTIL && name.includes(process.env.UNTIL)) ended = true; if (ended) return; if (!resumed) { if (name.includes(process.env.FROM)) resumed = true; else return; } if (only && !only.split(',').some((o) => (o.startsWith('=') ? name === o.slice(1) : name.includes(o)))) return; /* (several parts of names may be given, with commas; =name is that scenario alone) */ console.log('\n== ' + name); try { await fn(); } catch (e) { check(name + ': ran', false, e.message.split('\n')[0]); } };
+const run = async (name, fn) => { if (LIST) { listed.push(name); return; } if (EXACT) { if (!EXACT.includes(name)) return; ran.add(name); } if (process.env.UNTIL && name.includes(process.env.UNTIL)) ended = true; if (ended) return; if (!resumed) { if (name.includes(process.env.FROM)) resumed = true; else return; } if (only && !only.split(',').some((o) => (o.startsWith('=') ? name === o.slice(1) : name.includes(o)))) return; /* (several parts of names may be given, with commas; =name is that scenario alone) */ console.log('\n== ' + name); try { await fn(); } catch (e) { check(name + ': ran', false, e.message.split('\n')[0]); } };
 const calm = (size) => (size[0] > size[1] ? [8, Math.round(size[1] * 0.3)] : [8, Math.round(size[1] * 0.36)]); // a place in the scene that is no Pokemon, plate, card or chip: its left edge
 // (where that place is taken, as by his own Pokemon upright at its larger size, the first place in the scene that is none of those)
 const calmAt = (page, size) => page.evaluate(([fx, fy]) => { const sc = document.querySelector('.scene').getBoundingClientRect(), one = (x, y) => { if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return true; const e = document.elementFromPoint(x, y); return !!e && !e.closest('.hit, .hud, button, .card, .tray, .top, .seat, .sheet, .teamp, .msg, .over, .weather, .caption, .corner, .toast, .soundpop'); },
@@ -896,7 +901,7 @@ for (const [tag, size] of Object.entries(S24)) await run(`words ${tag}`, async (
 	check(`words ${tag}: at night, with no weather, the other side's plate has no back in any place`, night.length === 3 && night.every((t) => t.backed[0] < 0.06), night.map((t) => `${t.place}: ${t.backed.join(' and his own ')}`).join(', '));
 	{ const wet = table.filter((t) => ['rain', 'hail', 'sandstorm'].includes(t.weather)); check(`words ${tag}: while rain, hail or sand is up both plates' backs are at their most, at every hour (what falls is light and crosses the words)`, wet.length === 45 && wet.every((t) => t.backed.every((v) => v >= 0.7)), `the least is ${Math.min(...wet.flatMap((t) => t.backed))}`); }
 	{ const by = (h) => table.filter((t) => t.hour === h).flatMap((t) => t.backed), span = (a) => `${Math.min(...a)} to ${Math.max(...a)}`; report.notes.push(`${tag}: how dark the plates' backs are, by hour (all places and weathers): ` + HOUR_NAMES.map((h) => `${h} ${span(by(h))}`).join('; ')); }
-	report.contrast = [...(report.contrast || []), ...table]; fs.writeFileSync(`${out}/contrast.json`, JSON.stringify(report.contrast, null, '\t'));
+	report.contrast = [...(report.contrast || []), ...table]; fs.writeFileSync(`${out}/${EXACT ? 'contrast-' + tag : 'contrast'}.json`, JSON.stringify(report.contrast, null, '\t')); /* a scenario run as a process of its own keeps its own table */
 });
 
 // 11m. Before a battle: the first screen (his six, Play), the model's panels and the leaderboard, by touch. Off unless
@@ -1817,6 +1822,9 @@ for (const [tag, size] of [['galaxy', GALAXY], ['galaxy-short', GALAXY_SHORT], [
 		if (cs.length === 4 && !tight && (rowsOf !== 2 || colsOf !== 2)) why.push(`four cells in ${rowsOf} rows of ${colsOf}`); if (cs.length === 4 && tight && rowsOf !== 3) why.push(`four cells in ${rowsOf} rows`);
 		for (const r of det.querySelectorAll('.then .rvt')) { if (!shown(r)) continue; if (!inDet(box(r))) why.push('a sent-in Pokemon\'s figures out of the turn\'s box'); for (const e of r.children) if (shown(e) && lines(e) > 1) why.push(`"${e.textContent.trim()}" on two lines`); }
 		if (det.scrollWidth > det.clientWidth + 1) why.push(`the turn's box scrolls sideways by ${det.scrollWidth - det.clientWidth}`);
+		// the turn's lines on a phone: never a column that scrolls by itself, so never the desk's fade nor its Tab stop (the opened turn itself scrolls)
+		{ const l = det.querySelector('.lines'); if (l && shown(l)) { const st = getComputedStyle(l), mask = (st.maskImage && st.maskImage !== 'none') || (st.webkitMaskImage && st.webkitMaskImage !== 'none');
+			if (l.classList.contains('below') || l.classList.contains('above') || l.hasAttribute('tabindex') || mask) why.push('the lines bear a fade or a Tab stop, which are a desk\'s'); if (st.overflowY !== 'visible' && l.scrollHeight > l.clientHeight + 1) why.push(`the lines are clipped by ${l.scrollHeight - l.clientHeight} px in a box of their own`); } }
 		return { turn: dh.querySelector('.t').textContent.trim(), tags: tags.map((t) => t.k), cells: cs.map((c) => c.lab), names: cs.map((c) => c.nm).filter(Boolean), rows: rowsOf, why, last: !!dh.querySelector('[data-step="1"][disabled]'), then: det.querySelectorAll('.then .rvt').length }; }, tight);
 	while (await page.locator('.detail [data-step="-1"]:not([disabled])').count()) { await page.tap('.detail [data-step="-1"]'); await page.waitForTimeout(50); }
 	const bad = [], seen = []; let both = '', four = '', thens = 0, longest = ''; const labels = new Set(), under = new Set();
@@ -1824,6 +1832,8 @@ for (const [tag, size] of [['galaxy', GALAXY], ['galaxy-short', GALAXY_SHORT], [
 		if (t.tags.includes('luck') && (t.tags.includes('below') || t.tags.includes('above')) && !both) both = t.turn; if (t.cells.length === 4 && !four) four = t.turn; for (const s of await small()) under.add(s);
 		if (t.last) break; await page.tap('.detail [data-step="1"]'); await page.waitForTimeout(60); }
 	check(`breakdown ${tag}: on every turn (by the arrows) the head's grades stand on one line clear of the head, the band's cells are ${tight ? 'a row for each "to win" and one for the rest' : 'two rows of two at most'}, no label or name is on two lines or wider than its cell, and each "to win" cell's bar stands under its figure`, seen.length > 10 && !bad.length, bad.length ? bad.slice(0, 4).join(' | ') : `${seen.length} turns; labels: ${[...labels].join(', ')}; longest name "${longest}"; ${thens} sent-in lines`);
+	{ const marked = await page.evaluate(() => { const l = document.querySelector('.detail .lines'); if (!l) return false; l.classList.add('below'); return true; }), t = await turnNow(); await page.evaluate(() => { const l = document.querySelector('.detail .lines'); if (l) l.classList.remove('below'); });
+		check(`breakdown ${tag}: the turn's lines are no column that scrolls by itself on a phone: on no turn do they bear the desk's fade or its Tab stop, or stand clipped in a box of their own (and a fade put on them by hand is seen by this reading)`, !bad.some((x) => /the lines/.test(x)) && marked && t.why.some((x) => /a fade or a Tab stop/.test(x)), bad.filter((x) => /the lines/.test(x)).slice(0, 2).join(' | ') || `${seen.length} turns read; put on by hand: ${t.why.filter((x) => /the lines/.test(x)).join('; ') || 'NOT SEEN'}`); }
 	check(`breakdown ${tag}: the band's labels are the built ones`, ['To win with your choice', 'To win with its pick', 'Difference', 'Luck'].every((l) => labels.has(l)) && labels.size === 4, [...labels].join(', '));
 	check(`breakdown ${tag}: no word of the end frame is under 12 px, on any turn`, under.size === 0, [...under].slice(0, 6).join(', '));
 	check(`breakdown ${tag}: a turn with four cells in its band was read`, !!four, four);
@@ -2508,6 +2518,55 @@ async function histLong(page, tag) {
 	return { played };
 }
 
+// A Pokemon sent in after the move, AT ITS LONGEST, on a phone. No recorded battle holds a sent-in choice with a grade,
+// so the longest line under "Then, who to send in" never arose in any proof: here, as the desk's proof does, his six
+// bear the format's six longest names and every sent-in choice of two battles has its figures, a grade and luck. Each
+// such turn is opened at the four small sizes and 412 x 735: nothing of the block passes its column's edge or the
+// window's, no name, figure or grade is broken, a label stands on its figure's line, no word is under 12 px, and no
+// block of options is clipped.
+{ const NAMES = SPECIES.map((n) => n.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join('-')).sort((a, b) => b.length - a.length || (a < b ? -1 : 1)).slice(0, 6);
+	const VERDICTS = [{ his: 0, pick: 1, grade: 'below' }, { his: 1, pick: 0, grade: 'above' }, { his: 1, pick: 1, grade: 'below' }];
+	const longest = (id) => (page) => page.route(`**/fixtures/${id}.json`, async (route) => { const r = await fetched(route), f = JSON.parse(await r.text()); let k = 0;
+		for (const e of f.breakdown.entries) if (e.forced && e.state === 'done') { const v = VERDICTS[k++ % VERDICTS.length]; Object.assign(e, { matched: false, pick: { kind: 'switch', name: NAMES[1] }, expected: { his: v.his, pick: v.pick }, band: { his: 0, pick: 0 }, worth: v.his - v.pick, within: 0, grade: v.grade, luck: 0.2, lucky: true, marks: [{ kind: 'crit', side: 'you' }] }); }
+		const team = f.events.find((e) => e.type === 'request' && e.request && e.request.side).request.side.pokemon.map((q) => q.details.split(',')[0]), to = [NAMES[5], ...NAMES.slice(0, 5)]; let text = JSON.stringify(f);
+		team.forEach((n, i) => { text = text.replace(new RegExp('(?<![A-Za-z-])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z-])', 'g'), `\u0001${i}\u0001`); }); to.forEach((n, i) => { text = text.split(`\u0001${i}\u0001`).join(n); });
+		await route.fulfill({ response: r, body: text }); });
+	for (const [tag, size] of [...SMALL, ['412x735', [412, 735]]]) await run(`sent in longest ${tag}`, async () => {
+		const seen = { thens: 0, graded: 0, two: 0, names: new Set(), px: 99, widths: new Set(), turns: 0 }, bad = [];
+		for (const id of ['loss-odds', 'win']) { const f = JSON.parse(fs.readFileSync(new URL(`../../engine/fixtures/${id}.json`, import.meta.url), 'utf8')), turns = [...new Set(f.breakdown.entries.filter((e) => e.forced && e.state === 'done').map((e) => e.turn))];
+			const page = await open(id, size, '&lenient=1&kind=browser&breakdown=1&breakdownPace=0&think=0', {}, longest(id)); await settle(page); await tapCalm(page, size); await playOut(page);
+			const worked = await page.waitForFunction(() => { const tp = document.querySelector('.over .tp.rv'); return !!tp && !tp.querySelector('.wide.rvw') && tp.children.length > 0; }, null, { timeout: 60000 }).then(() => true, () => false);
+			if (!worked) { bad.push(`${id}: the breakdown was not worked out`); continue; }
+			for (const t of turns) { await page.evaluate((t) => { const e = document.querySelector(`.over .big rect.pick[data-turn="${t}"]`); if (e) e.dispatchEvent(new MouseEvent('click', { bubbles: true })); }, t);
+				const opened = await page.waitForFunction((t) => { const e = document.querySelector('.detail .dh .t'); return !!e && e.textContent.trim() === 'Turn ' + t; }, t, { timeout: 5000 }).then(() => true, () => false);
+				if (!opened) { bad.push(`${id}: turn ${t} did not open`); continue; } await page.waitForTimeout(300); seen.turns++;
+				const r = await page.evaluate(() => { const d = document.querySelector('.detail'), R = (e) => e.getBoundingClientRect(), tc = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : ''), bad = [], out = { thens: 0, graded: 0, two: 0, names: [], px: 99, widths: [] };
+					const rects = (e) => { const rg = document.createRange(); rg.selectNodeContents(e); return [...rg.getClientRects()].filter((x) => x.width > 0.5); }, mid = (x) => (x.top + x.bottom) / 2;
+					const linesOf = (rs) => { const tops = []; for (const x of rs) if (!tops.some((y) => Math.abs(y - mid(x)) < x.height * 0.6)) tops.push(mid(x)); return tops.length; };
+					for (const p of d.querySelectorAll('.think .then')) { if (!p.getClientRects().length) continue; out.thens++;
+						const think = p.closest('.think'), hr = R(think), cs = getComputedStyle(think), left = Math.max(0, hr.left + parseFloat(cs.paddingLeft)) - 0.5, right = Math.min(innerWidth, hr.right - parseFloat(cs.paddingRight)) + 0.5;
+						for (const e of [p, ...p.querySelectorAll('*')]) { if (!e.getClientRects().length || ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+							const far = rects(e).find((x) => x.right > right || x.left < left); if (far) bad.push(`"${tc(e).slice(0, 40)}" passes its column's edge by ${Math.round(Math.max(far.right - right, left - far.left))} px`);
+							const px = parseFloat(getComputedStyle(e).fontSize); out.px = Math.min(out.px, px); if (px < 11.95) bad.push(`"${tc(e).slice(0, 30)}" is ${px} px`); }
+						for (const e of p.querySelectorAll('.nb, .rvt .pr, .rvt .rk, .rvt > b, .rvt .solo, .rvt .wait')) if (e.getClientRects().length && linesOf(rects(e)) > 1) bad.push(`"${tc(e)}" is broken over lines`);
+						for (const n of p.querySelectorAll('.nb')) out.names.push(tc(n));
+						for (const e of p.querySelectorAll('.rvt')) { if (!e.getClientRects().length) continue; if (e.querySelector('.rk')) out.graded++;
+							for (const l of e.querySelectorAll('.lab')) { const fig = l.parentElement.classList.contains('pr') ? l.parentElement.querySelector('b') : l.nextElementSibling; if (fig && rects(l).length && rects(fig).length && Math.abs(mid(rects(l)[0]) - mid(rects(fig)[0])) > 6) bad.push(`"${tc(l)}" is parted from its figure "${tc(fig)}"`); }
+							const kids = [...e.children].filter((k) => R(k).width > 0), lines = linesOf(kids.map(R)); if (lines > 1) out.two++;
+							if (R(e).right > Math.min(innerWidth, hr.right) + 0.5) bad.push(`the figures end ${Math.round(R(e).right - Math.min(innerWidth, hr.right))} px past their column`);
+							out.widths.push(`${Math.round(R(e).width)} of ${Math.round(e.parentElement.clientWidth)} px in ${lines}`); } }
+					for (const t of d.querySelectorAll('.think')) { if (t.scrollHeight > t.clientHeight + 1) bad.push(`a block of options is clipped by ${t.scrollHeight - t.clientHeight} px`); if (t.scrollWidth > t.clientWidth + 1) bad.push(`a block of options runs ${t.scrollWidth - t.clientWidth} px past its side`); }
+					return { bad, ...out }; });
+				for (const b of r.bad) bad.push(`${id} turn ${t}: ${b}`); seen.thens += r.thens; seen.graded += r.graded; seen.two += r.two; seen.px = Math.min(seen.px, r.px); for (const n of r.names) seen.names.add(n); for (const w of r.widths) seen.widths.add(w);
+			}
+			await clean(page, `sent in longest ${tag}, ${id}: the last such turn open`); await shot(page, `${tag}-sentin-${id}`); await done(page, `sent in longest ${tag}, ${id}`);
+		}
+		check(`sent in longest ${tag}: with his six bearing the format's longest names and every sent-in choice given its figures, a grade and luck, nothing under "Then, who to send in" passes its column's edge or the window's, no name, figure or grade is broken, a label stands on its figure's line, no word is under 12 px, and no block of options is clipped`,
+			seen.graded >= 2 && NAMES.slice(0, 2).every((n) => [...seen.names].some((x) => x.includes(n))) && bad.length === 0,
+			bad.slice(0, 4).join('; ') || `${seen.turns} turns opened, ${seen.graded} lines of figures with a grade, ${seen.two} on two lines (${[...seen.widths].slice(0, 4).join('; ')} line(s)); the smallest word ${seen.px} px; names: ${[...seen.names].slice(0, 4).join(', ')}`);
+	});
+}
+
 // The recorded 1,000-turn game (the simulator's limit), played through with Skip at the four small sizes: about a quarter
 // of an hour each. In the simulator's own order the warning stands DRAWN as the calm note at the choice of each of the 24
 // turns it speaks of, and at the choice after it nothing is said; at the end, a tie, the chart's turn numbers stand apart
@@ -2546,7 +2605,9 @@ for (const [tag, size] of SMALL) await run(`long game ${tag}`, async () => {
 	await done(page, `long game ${tag}`);
 });
 
-if (SPRITES) { console.log('\n== pictures');
+if (LIST) await new Promise((done) => process.stdout.write(listed.join('\n') + `\n${listed.length} scenarios\n`, done)).then(() => process.exit(0)); /* the names, one a line, and as the last line their count (the shard driver holds a list to it); the list is written whole before the process leaves: a process that leaves with lines still on their way to a pipe loses them (a busy machine cut a list of 535 to 212) */
+if (EXACT) { const lost = EXACT.filter((n) => !ran.has(n)); check('the proof itself: every scenario asked for by name is one of its own', lost.length === 0, lost.length ? `no scenario is named ${lost.map((n) => '"' + n + '"').join(', ')} (for part of a name: "~${lost[0]}")` : ''); }
+if (SPRITES) { if (!EXACT) console.log('\n== pictures'); /* named scenarios, each a process of its own: each says of its own pictures, under its own name */
 	check('pictures: every picture the screen asked for was in our own folder', report.sprites.length === 0 && report.pictures > 0, `${report.pictures} answered from ${SPRITES}${report.sprites.length ? '; ' + [...new Set(report.sprites)].slice(0, 5).join(', ') : ''}`);
 	check('pictures: nothing was asked of any other host', report.elsewhere.length === 0, [...new Set(report.elsewhere)].slice(0, 4).join(' ')); }
 await browser.close();
@@ -2554,4 +2615,5 @@ const failed = report.checks.filter((c) => !c.ok);
 fs.writeFileSync(`${out}/report.json`, JSON.stringify({ at: new Date().toISOString(), passed: report.checks.length - failed.length, failed: failed.length, ...report }, null, 1));
 console.log(`\n${report.checks.length - failed.length} of ${report.checks.length} checks passed` + (failed.length ? `; failed: ${failed.map((c) => c.name).join(' | ')}` : ''));
 if (report.sprites.length) console.log(`sprites the host did not give: ${[...new Set(report.sprites)].length}`);
+await new Promise((done) => process.stdout.write('\n', done)); /* every line is written before the process leaves: a closing line lost on its way to a pipe would read as a scenario stopped early */
 process.exit(failed.length ? 1 : 0);

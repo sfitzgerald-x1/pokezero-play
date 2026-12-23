@@ -11,8 +11,11 @@ import * as BD from '../breakdown.js';
 import { ITEMS, FIXED, MOVES } from '../data.js';
 import { rollScene, PLACE_NAMES, HOUR_NAMES } from '../terrain.js';
 import { footing } from '../ground.js';
+// The third argument names the scenarios to run, exactly, joined by "|" (none: all of them); `--list` prints every
+// scenario's name, one a line, and runs none. `proof-shards.mjs` runs the proof by these two, a scenario a process.
 const [base = 'http://localhost:8765', out = './proof-out', only = ''] = process.argv.slice(2);
-fs.mkdirSync(out, { recursive: true });
+const LIST = only === '--list', NAMES = !LIST && only ? only.split('|') : null, listed = [];
+if (!LIST) fs.mkdirSync(out, { recursive: true });
 const SIZES = [[1280, 800], [1440, 900], [1920, 1080]];
 const report = { checks: [], errors: [], sprites: [], timings: [] };
 const check = (name, ok, detail = '') => { report.checks.push({ name, ok: !!ok, detail: String(detail) }); console.log(ok ? 'ok  ' : 'FAIL', name, detail ? '· ' + detail : ''); };
@@ -27,13 +30,22 @@ const browser = await chromium.launch({ args: ['--disable-font-subpixel-position
 // Every picture comes from our own folder on the server that serves the page (SPRITES, by default /sprites/: the
 // folder of our own, unpacked beside the repository). No other host is asked, and a request to one is an error.
 const SPRITES = process.env.SPRITES === undefined ? '/sprites/' : process.env.SPRITES;
+// What a scenario's time is made of, for the line printed after it: the seconds it asked to wait outright, and the
+// seconds it waited for a battle to come to its next choice.
+const spent = { waits: 0, settle: 0, at: {} };
+// With PROOF_WAITS set, that line is followed by where the waits were asked: the seconds, how often, and the proof's
+// line that asked (the place to look before a wait is changed).
+const WAITS = !!process.env.PROOF_WAITS;
+const where = () => { const m = (new Error().stack || '').split('\n').slice(3).map((l) => /proof\.mjs:(\d+):\d+/.exec(l)).find(Boolean); return m ? m[1] : '?'; }; // the line that called this one's caller
+const asked = (kind, line, ms) => { const k = `${kind}, line ${line}`, a = spent.at[k] || (spent.at[k] = [0, 0]); a[0] += ms; a[1]++; };
+const countWaits = (page) => { const P = Object.getPrototypeOf(page); if (P.waitForTimeout.counted) return; const wait = P.waitForTimeout; P.waitForTimeout = function (ms) { spent.waits += ms; if (WAITS) asked('a wait asked outright', where(), ms); return wait.call(this, ms); }; P.waitForTimeout.counted = true; };
 async function open(id, [width, height], more = '', recordVideo, touch, still, before) {
 	const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, ...(recordVideo ? { recordVideo } : {}), ...(touch ? { hasTouch: true } : {}), ...(still ? { reducedMotion: 'reduce' } : {}) }), page = await ctx.newPage();
 	// Sound is one chip: off, a press turns it on (and the first time opens its panel); on, a press opens the panel, where
 	// "Turn sound off" is. A page of the proof has seen the panel before, so that turning sound on opens nothing over
 	// what a scenario reads; `&fresh=1` in the address is a visitor who has not.
 	await ctx.addInitScript(() => { try { if (!/[?&]fresh=1/.test(location.search) && localStorage.getItem('pz-stage-levels') === null) localStorage.setItem('pz-stage-levels', 'seen'); } catch { /* no storage */ } });
-	page.errors = [];
+	page.errors = []; countWaits(page);
 	page.on('pageerror', (e) => page.errors.push('pageerror: ' + e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) page.errors.push('console: ' + m.text()); });
 	// a picture no longer wanted is aborted, which is no error; a picture the sprite host did not give is counted apart
 	page.on('request', (r) => { if (SPRITES && new URL(r.url()).origin !== new URL(base).origin && !r.url().startsWith('data:')) page.errors.push('asked another host: ' + r.url()); });
@@ -45,23 +57,40 @@ async function open(id, [width, height], more = '', recordVideo, touch, still, b
 }
 const peek = (page) => page.evaluate(() => { const p = window.stage.peek(); return { phase: p.phase, turn: p.turn, rqid: p.rqid, open: !!p.request, force: !!(p.request && p.request.forceSwitch), over: p.over, unknown: p.unknown, recorded: window.recorded() }; });
 const soundOff = async (page) => { if (await page.locator('.soundpop').isHidden()) await page.click('[data-el=sound]'); await page.click('.soundpop [data-sound=off]'); };
-const settle = (page, ms = 90000) => page.waitForFunction(() => { const p = window.stage && window.stage.peek && window.stage.peek(); return p && (p.phase === 'over' || (p.phase === 'choose' && p.request)); }, null, { timeout: ms });
+const settle = async (page, ms = 90000) => { const t = Date.now(), line = WAITS ? where() : ''; try { return await page.waitForFunction(() => { const p = window.stage && window.stage.peek && window.stage.peek(); return p && (p.phase === 'over' || (p.phase === 'choose' && p.request)); }, null, { timeout: ms }); } finally { spent.settle += Date.now() - t; if (WAITS) asked('waiting for a choice', line, Date.now() - t); } };
 // To the request with this number in a recorded battle, the turns before it skipped. A request's number is its place in
 // the battle whatever was refused on the way (a refused choice leaves the same request open), so a check that wants
 // one moment of a recording names it by this and not by a count of presses.
 const toRq = async (page, rq) => { for (let i = 0; i < 300; i++) { await settle(page); const p = await peek(page); if (p.phase === 'over' || p.rqid >= rq) return p; await recorded(page); await page.keyboard.press('s'); await page.waitForFunction((r) => { const q = window.stage.peek(); return q.phase !== 'choose' || q.rqid !== r; }, p.rqid, { timeout: 2500 }).catch(() => {}); } return peek(page); };
 const shot = async (page, name) => { const f = `${out}/${name}.png`; await page.waitForTimeout(350); await page.screenshot({ path: f + '.part', type: 'png' }); fs.renameSync(f + '.part', f); };
 const done = async (page, name) => { check(name + ': no error on the page', page.errors.length === 0, page.errors.slice(0, 3).join(' | ')); report.errors.push(...page.errors); await page.context().close(); };
+// The opening of a battle, where no check reads it: put away by the screen's own Skip as soon as it plays, so that the
+// first choice comes at once (Skip ends at a choice, as it does for a visitor).
+const skipOpening = async (page) => { await page.waitForFunction(() => { const p = window.stage && window.stage.peek && window.stage.peek(); return p && ['play', 'choose', 'over'].includes(p.phase); }, null, { timeout: 60000 }); await page.keyboard.press('s'); };
+// What is drawn of the plates and the weather's label, read no sooner than it stands: two frames on, and every
+// animation or transition of theirs that ends has ended (`ms` at the most).
+const drawn = (page, ms) => page.evaluate((ms) => Promise.race([new Promise((r) => setTimeout(r, ms)), new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))).then(() => Promise.all(document.getAnimations().filter((x) => { const t = x.effect && x.effect.target; return t && t.closest && t.closest('.hud, .weather') && x.effect.getComputedTiming().endTime !== Infinity; }).map((x) => x.finished.catch(() => {}))))]), ms);
 // the recorded choice, by a press on the tray
 // (where the recording itself holds a refused choice, the first press is answered with that refusal: press again)
-async function recorded(page) {
-	const p = await peek(page), [kind, n] = p.recorded.split(' ');
-	for (let i = 0; i < 3; i++) { await page.click(`.tray [data-${kind}="${n}"]`); await page.waitForTimeout(120); const q = await peek(page); if (!(q.phase === 'choose' && q.open && q.rqid === p.rqid && await page.locator('.toast.on').count())) break; }
+// `quick`: the wait after the press ends as soon as what it waits for is known (the request was taken, or a note came
+// up or changed: a refusal), 120 ms at the most as before. For play that only has to arrive somewhere.
+async function recorded(page, quick = false) {
+	const p = await peek(page), [kind, n] = p.recorded.split(' '), note = () => { const t = document.querySelector('.toast.on'); return t ? t.className + '|' + t.textContent : ''; };
+	for (let i = 0; i < 3; i++) { const before = quick ? await page.evaluate(note) : ''; await page.click(`.tray [data-${kind}="${n}"]`);
+		if (quick) await page.waitForFunction(({ r, before }) => { const q = window.stage.peek(), t = document.querySelector('.toast.on'); return !(q.phase === 'choose' && q.request && q.rqid === r) || (t ? t.className + '|' + t.textContent : '') !== before; }, { r: p.rqid, before }, { timeout: 120 }).catch(() => {}); else await page.waitForTimeout(120);
+		const q = await peek(page); if (!(q.phase === 'choose' && q.open && q.rqid === p.rqid && await page.locator('.toast.on').count())) break; }
 	return p;
 }
-async function playOut(page, { skip = true, limit = 400 } = {}) { let n = 0; for (; n < limit; n++) { await settle(page); const p = await peek(page); if (p.phase === 'over') break; await recorded(page); if (skip) await page.keyboard.press('s'); } return n; }
+async function playOut(page, { skip = true, limit = 400, quick = false } = {}) { let n = 0; for (; n < limit; n++) { await settle(page); const p = await peek(page); if (p.phase === 'over') break; await recorded(page, quick); if (skip) await page.keyboard.press('s'); } return n; }
 
-const run = async (name, fn) => { if (only && !name.includes(only)) return; console.log('\n== ' + name); try { await fn(); } catch (e) { check(name + ': ran', false, e.message.split('\n')[0]); } };
+const run = async (name, fn) => {
+	if (LIST) { listed.push(name); return; }
+	if (NAMES && !NAMES.includes(name)) return;
+	console.log('\n== ' + name); const t0 = Date.now(), c0 = process.cpuUsage(), s = (ms) => (ms / 1000).toFixed(1); spent.waits = spent.settle = 0; spent.at = {};
+	try { await fn(); } catch (e) { check(name + ': ran', false, e.message.split('\n')[0]); }
+	const c = process.cpuUsage(c0); console.log(`-- ${name}: ${s(Date.now() - t0)} s wall, ${s((c.user + c.system) / 1000)} s runner cpu, ${s(spent.waits)} s fixed waits, ${s(spent.settle)} s waiting for a choice`);
+	if (WAITS) for (const [k, [ms, n]] of Object.entries(spent.at).sort((a, b) => b[1][0] - a[1][0]).slice(0, 16)) console.log(`--   ${s(ms)} s in ${n}: ${k}`);
+};
 
 // 1. a whole battle at each size, then a second straight after
 for (const size of SIZES) await run(`whole battle ${size[0]}x${size[1]}`, async () => {
@@ -1851,7 +1880,9 @@ async function wordsOn(page, sel, whereSel, frames = 1) {
 				ratios.sort((p, q) => p - q); return ratios[Math.floor(ratios.length * 0.05)]; })); }
 		return words.map((w, i) => { const rs = frames.map((f) => f[i]).filter((r) => r !== null); return rs.length ? { ...w, ratio: Math.min(...rs) } : null; }).filter(Boolean); }, { pngs, words });
 }
-await run('words over the scene', async () => {
+// Five scenarios, one a part (the end frame; what opens while he chooses; the link dropped; a turn playing; the first
+// screen): each surface is measured within one part, so its check of every word stands whole in that part's scenario.
+const wordsOver = async (part) => {
 	// the end frame as it is, and again with the whole scene (the place, the weather's marks, both Pokémon, their shadows, everything in .world) taken out of the page: the same picture, or something of the scene was showing.
 	// The words are taken out of both (a glyph's edge is drawn differently when the layers behind it change), and a difference of a level or two is let pass (so are the dark fades over the bar and the tray): anything of the scene that showed would differ by tens.
 	// The end frame fades in after the scene has gone (0.2 s later, over 0.4 s): the pictures are taken only once it is whole, when every animation and
@@ -1868,10 +1899,11 @@ await run('words over the scene', async () => {
 	const note = (name, rows, at) => { const s = surfaces[name] || (surfaces[name] = { words: 0, measures: 0, lowest: 99, of: '', short: [] }); s.measures++; s.words += rows.length;
 		for (const w of rows) { if (w.ratio / need(w) < s.lowest / (s.big ? 3 : 4.5)) { s.lowest = +w.ratio.toFixed(2); s.big = w.big; s.of = `${w.where} "${w.text}" (${at})`; } if (w.ratio < need(w)) s.short.push(`${w.where} "${w.text}" ${w.ratio.toFixed(2)} (${at})`); } };
 	const stand = async (page, sc) => { await page.evaluate((sc) => window.stage.scene(sc), sc); await page.waitForTimeout(140); };
-	const toEnd = async (page) => { for (let i = 0; i < 90; i++) { await settle(page); if ((await peek(page)).phase === 'over') break; await recorded(page); await page.keyboard.press('s'); } await page.waitForTimeout(900); };
+	const toEnd = async (page) => { for (let i = 0; i < 90; i++) { await settle(page); if ((await peek(page)).phase === 'over') break; await recorded(page, true); await page.keyboard.press('s'); } await page.waitForTimeout(900); };
 
+	if (part === 'the end frame') {
 	// (a) the end frame: a battle with the network's odds, played to its end, at the three sizes; then stood in each place and hour
-	for (const size of SIZES) { const page = await open('loss-odds', size, '&place=meadow&hour=day'); await toEnd(page); const w = size[0], hashes = new Set();
+	for (const size of SIZES) { const page = await open('loss-odds', size, '&place=meadow&hour=day&think=0'); await toEnd(page); const w = size[0], hashes = new Set();
 		if (await page.locator('.over .tp button').count()) await page.locator('.over .tp button').first().click(); await page.waitForTimeout(250);
 		for (const sc of SCENES) { await stand(page, sc); note('the end frame', await wordsOn(page, '.over *, .top *', '.over .head, .over .tp, .over .big, .over .detail, .over, .top'), `${sc.place} ${sc.hour} ${w}`);
 			hashes.add(await page.evaluate(() => { const c = document.querySelector('canvas.terrain.on'); return `${c ? getComputedStyle(c).opacity : 'none'} ${getComputedStyle(document.querySelector('.wx')).opacity}`; })); }
@@ -1887,8 +1919,10 @@ await run('words over the scene', async () => {
 		note('the end frame', await wordsOn(page, '.over *, .top *', '.over .head, .over .tp, .over .big, .over .detail, .over, .top'), `${sc.place} ${sc.hour} ${w}, a forfeit`); // before the scene is taken out below: a chip's colour takes a moment to come back after its words were hidden, and would be read half gone
 		const gone = await sceneGone(page); check(`end by forfeit ${w}: the two Pokémon that still stood, their shadows, the place and the weather's marks are put away, and with the whole scene taken out of the page the end frame is the same picture`, /forfeited/.test(await page.textContent('.over h1')) && gone.same && gone.state.slots.every((o) => o === '0') && gone.state.shadows.every((d) => d === 'none') && gone.state.terrain.every((o) => o === '0') && gone.state.wx === '0', JSON.stringify(gone.state));
 		await page.waitForTimeout(500); await shot(page, `end-forfeit-over-${sc.place}-${sc.hour}-${w}`); await done(page, `end by forfeit ${w}`); }
-	{ const page = await open('win', SIZES[1], '&place=shore&hour=day'); await toEnd(page); for (const sc of SCENES) { await stand(page, sc); note('the end frame', await wordsOn(page, '.over *, .top *', '.over .head, .over .tp, .over .big, .over .detail, .over, .top'), `${sc.place} ${sc.hour} 1440, a win`); } await shot(page, 'end-over-shore-day-1440-win'); await done(page, 'end frame, a win'); }
+	{ const page = await open('win', SIZES[1], '&place=shore&hour=day&think=0'); await toEnd(page); for (const sc of SCENES) { await stand(page, sc); note('the end frame', await wordsOn(page, '.over *, .top *', '.over .head, .over .tp, .over .big, .over .detail, .over, .top'), `${sc.place} ${sc.hour} 1440, a win`); } await shot(page, 'end-over-shore-day-1440-win'); await done(page, 'end frame, a win'); }
 
+	}
+	if (part === 'while he chooses') {
 	// (b) what opens over the scene while he chooses: at 1440 on every place and hour, and on the two lightest at the other sizes
 	for (const size of SIZES) { const w = size[0], list = w === 1440 ? SCENES : BRIGHT, page = await open('win', size, '&place=meadow&hour=day&note=' + encodeURIComponent('Your battle was brought back.')); await settle(page); await page.waitForTimeout(300);
 		for (const sc of BRIGHT) { await stand(page, sc); note('the engine’s note', await wordsOn(page, '.toast.on', '.toast'), `${sc.place} ${sc.hour} ${w}`); }
@@ -1901,6 +1935,8 @@ await run('words over the scene', async () => {
 		{ const b = await page.locator('.slot.net .hit[data-key]').boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 }); await page.waitForTimeout(250); for (const sc of list) { await stand(page, sc); note('the other side’s card', await wordsOn(page, '.hud.net > .card *', '.card'), `${sc.place} ${sc.hour} ${w}`); } if (w === 1440) { await stand(page, BRIGHT[1]); await shot(page, 'sprite-card-over-shore-day-1440'); } await page.mouse.move(5, 5); await page.waitForTimeout(200); }
 		await done(page, `over the scene ${w}`); }
 
+	}
+	if (part === 'the link dropped') {
 	// (b2) what the screen says when the connection goes: the engine's sentence and "Go back in", over the scene. With
 	// no weather on every place and hour; under each weather (six frames: it moves) on the two lightest and the darkest;
 	// at the three sizes. And "Go back in" goes back into the battle.
@@ -1918,8 +1954,10 @@ await run('words over the scene', async () => {
 		check(`connection ${w}: when the link drops the screen says so in plain words of its own (no server is spoken of, and that nothing is lost), with one button, and Go back in goes back into the battle each time`, said === 'The link to the battle dropped. Nothing is lost.' && !/server|connect/i.test(said) && label === 'Go back in' && back === 5, `"${said}" [${label}]; back in ${back} of 5`);
 		await done(page, `connection went ${w}`); }
 
+	}
+	if (part === 'a turn playing') {
 	// (c) while a turn plays: the caption, the numbers that rise from a hit, the turn's label, the hint and the chips, a turn in each place and hour
-	{ let numbers = 0; const chrome = []; for (const sc of SCENES) { const page = await open('win', SIZES[1], `&place=${sc.place}&hour=${sc.hour}`); await settle(page); await recorded(page); await page.mouse.move(5, 5);
+	{ let numbers = 0; const chrome = []; for (const sc of SCENES) { const page = await open('win', SIZES[1], `&place=${sc.place}&hour=${sc.hour}`); await skipOpening(page); await settle(page); await recorded(page); await page.mouse.move(5, 5);
 			// the first turn of this battle is two switches: the turn's label, the hint and Skip stay on screen (a knockout, as in the second turn, puts them away)
 			await page.waitForTimeout(900); { const rows = await wordsOn(page, '.caption *, .corner *, .hint *, .weather *', '.caption, .corner, .hint, .weather'); chrome.push(rows.filter((w) => /hint|corner/.test(w.where)).length); note('a turn playing: the turn’s label, the hint and Skip', rows, `${sc.place} ${sc.hour} 1440`); }
 			await page.keyboard.press('s'); await settle(page); await recorded(page); await page.mouse.move(5, 5); // the second turn has a hit
@@ -1929,14 +1967,18 @@ await run('words over the scene', async () => {
 		check('over the scene: a number rose from a hit in the turns measured', numbers >= 10, `${numbers} of ${SCENES.length}`);
 		check('over the scene: the turn’s label, the hint and Skip were on screen in every turn measured', chrome.length === SCENES.length && chrome.every((n) => n >= 3), `words of the hint and the corner in each: ${chrome.join(' ')}`); }
 
+	}
+	if (part === 'the first screen') {
 	// (g) the first screen, on a page that asks for it: the words that lie over the place there
 	{ const page = await open('win', SIZES[1], '&first=1&models=kept'); await page.waitForFunction(() => window.stage && window.stage.peek && window.stage.peek().phase === 'first', null, { timeout: 60000 }); await page.waitForTimeout(500);
 		for (const sc of SCENES) { await stand(page, sc); note('the first screen: "Your team", his six\'s names and levels, the line under Play', await wordsOn(page, '.first .fh, .first .fm .nm, .first .fm > .lab, .first .vs', '.first'), `${sc.place} ${sc.hour}`); }
 		await done(page, 'the first screen, words'); }
+	}
 
 	for (const [name, s] of Object.entries(surfaces)) check(`over the scene: ${name}: every word keeps at least 4.5 to 1 (3 to 1 for large type) against what is behind it`, s.short.length === 0 && s.words > 0, s.short.length ? s.short.slice(0, 4).join('; ') : `lowest ${s.lowest} to 1: ${s.of}; ${s.words} words in ${s.measures} measurements`);
-	report.overScene = surfaces; fs.writeFileSync(`${out}/over-the-scene.json`, JSON.stringify(surfaces, null, '\t'));
-});
+	report.overScene = { ...(report.overScene || {}), ...surfaces }; fs.writeFileSync(`${out}/over-the-scene, ${part}.json`, JSON.stringify(surfaces, null, '\t'));
+};
+for (const part of ['the end frame', 'while he chooses', 'the link dropped', 'a turn playing', 'the first screen']) await run(`words over the scene: ${part}`, () => wordsOver(part));
 
 await run('touch', async () => {
 	const page = await open('win', SIZES[0], '', null, true), tap = (sel) => page.tap(sel), ph = async () => (await peek(page)).phase;
@@ -2061,7 +2103,8 @@ await run('play breakdown', async () => {
 			for (const hd of qa('.think > .lab', d)) { heads.push(tc(hd)); const home = R(hd.closest('.think')), rs = rects(hd); if (rs.some((r) => r.right > home.right + 0.5 || r.left < home.left - 0.5)) bad.push(`turn ${turn}: the heading "${tc(hd)}" is cut`); const ws = rects(hd.classList.contains('lab2') ? q('span', hd) : hd); if (linesOf(ws) > 1) bad.push(`turn ${turn}: the words of the heading "${tc(hd)}" take ${linesOf(ws)} lines`); const key = q('.you', hd); if (key && linesOf(rects(key)) > 1) bad.push(`turn ${turn}: the key "${tc(key)}" is broken`); }
 			{ const under = qa('.think > .lab', d).map((e) => e.nextElementSibling).filter(Boolean).map((e) => Math.round(R(e).top)); if (under.length > 1 && Math.max(...under) - Math.min(...under) > 1) bad.push(`turn ${turn}: the two lists do not start level under their headings (${under.join(', ')})`); }
 			{ const dh = q('.dh', d), kids = [...dh.children].filter((e) => shown(e) && R(e).width > 0); if (kids.some((e) => R(e).right > box.right + 0.5)) bad.push(`turn ${turn}: the turn's head is cut`); if (kids.some((e, i) => i && R(e).left < R(kids[i - 1]).right - 0.5)) bad.push(`turn ${turn}: the turn's head runs together`); }
-			thens = qa('.think.yours .then .rvt', d).map(tc); for (const e of qa('.then .rvt', d)) if (linesOf(rects(e)) > 1) bad.push(`turn ${turn}: a sent-in Pokemon's figures are broken over lines`);
+			thens = qa('.think.yours .then .rvt', d).map(tc); // a sent-in Pokemon's figures: inside their column; no piece broken; on a second line only where one does not hold them
+			for (const e of qa('.then .rvt', d)) { const kids = [...e.children].filter((k) => R(k).width > 0), home = R(e.closest('.think')), gap = parseFloat(getComputedStyle(e).columnGap) || 0, natural = kids.reduce((s, k) => s + R(k).width, 0) + gap * Math.max(0, kids.length - 1) + parseFloat(getComputedStyle(e).marginLeft), room = e.parentElement.clientWidth; if (R(e).right > home.right + 0.5) bad.push(`turn ${turn}: a sent-in Pokemon's figures are cut at their column's edge by ${Math.round(R(e).right - home.right)} px`); if (qa('.pr, .rk, :scope > b, .solo, .wait', e).some((k) => linesOf(rects(k)) > 1)) bad.push(`turn ${turn}: a piece of a sent-in Pokemon's figures is broken over lines`); if (linesOf(kids.map(R)) > 1 && natural <= room - 0.5) bad.push(`turn ${turn}: a sent-in Pokemon's figures are broken over lines where one would hold them`); }
 			for (const o of qa('.opt', d)) { opts++; const s = o.firstElementChild, fig = q('b', o), bar = q('.b', o), rs = rects(s); if (!rs.length) continue; const right = Math.max(...rs.map((r) => r.right)); if (right > (bar && R(bar).width > 0 ? R(bar).left : R(fig).left) + 0.5) bad.push(`turn ${turn}: ${tc(s)} runs into its bar`); else if (fig.scrollWidth > fig.clientWidth + 1) bad.push(`turn ${turn}: ${tc(s)}: its figure is cut`); }
 			for (const e of qa('.rvb *, .then .rvt *, .dh .rk *', d)) if ([...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) small = Math.min(small, px(e)); }
 		for (const e of qa('.over .tp.rv, .over .tp.rv *, [data-el=rvsum] *')) if (shown(e) && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) small = Math.min(small, px(e));
@@ -2443,8 +2486,8 @@ await run('conditions', async () => {
 	const canon = (o) => JSON.stringify(Object.keys(o).sort().filter((k) => Object.keys(o[k]).length).map((k) => [k, Object.keys(o[k]).sort().map((j) => [j, o[k][j]])]));
 	const shown = {}, holds = {}; let steps = 0, labels = 0, idles = 0;
 	for (const id of ids) { const f = JSON.parse(fs.readFileSync(new URL(`../../engine/fixtures/made/${id}.json`, import.meta.url), 'utf8')), stepOf = {}; let i = -1; for (const e of f.events) { if (e.type === 'lines') i++; if (e.type === 'request') stepOf[e.rqid] = i; }
-		const page = await open(id, SIZES[1], '&lenient=1'), bad = []; let n = 0;
-		for (let guard = 0; guard < 40; guard++) { await settle(page); const p = await peek(page); if (p.phase === 'over') break; await page.waitForTimeout(260); const step = stepOf[p.rqid], hidden = truth[id][step]; if (hidden === undefined) { bad.push(`request ${p.rqid} has no step`); break; }
+		const page = await open(id, SIZES[1], '&lenient=1&think=0'), bad = []; let n = 0; await skipOpening(page);
+		for (let guard = 0; guard < 40; guard++) { await settle(page); const p = await peek(page); if (p.phase === 'over') break; await drawn(page, 260); const step = stepOf[p.rqid], hidden = truth[id][step]; if (hidden === undefined) { bad.push(`request ${p.rqid} has no step`); break; }
 			const m = await read(page), [v1, s1, odd1, by1] = keysOf(m.you), [v2, s2, odd2, by2] = keysOf(m.net), got = { p1: v1, 'p1:side': s1, p2: v2, 'p2:side': s2 }, want = {};
 			for (const [who, x] of Object.entries(hidden)) { if (who === 'weather') continue; const key = who.endsWith(':side') ? who : who.slice(0, 2), w = {}; for (const [k, val] of Object.entries(x)) { if (NOT_SHOWN.has(k)) continue; if (k === 'status:slp') { if (got[key].rest !== undefined) w.rest = val - 1; continue; } w[k] = k === 'perishsong' || k === 'yawn' || k === 'spikes' || k === 'slot:wish' ? val : true; } want[key] = w; }
 			for (const k of ['p1', 'p1:side', 'p2', 'p2:side']) want[k] = want[k] || {}; n++; steps++; for (const o of Object.values(got)) for (const k of Object.keys(o)) shown[k] = (shown[k] || 0) + 1; if (by1) holds[`${id}: his plate "${by1}"`] = 1; if (by2) holds[`${id}: their plate "${by2}"`] = 1;
@@ -2454,17 +2497,21 @@ await run('conditions', async () => {
 				else if (idler) { idles++; if (m.weather.idle !== 'yes' || m.weather.t !== `no effect while ${idler} is in` || m.weather.n) bad.push(`step ${step + 1}: the label with ${idler} in: "${m.weather.n} ${m.weather.t}" idle ${m.weather.idle}`); }
 				else if (m.weather.idle === 'yes' || (left ? Number(m.weather.n) !== left || !/^turns? left$/.test(m.weather.t) : m.weather.t !== 'does not end')) bad.push(`step ${step + 1}: the label "${m.weather.n} ${m.weather.t}" (idle ${m.weather.idle}), the simulator ${left || 'does not end'}`); }
 			else if (m.weather) bad.push(`step ${step + 1}: a weather label with no weather`);
-			if (!p.recorded) break; await recorded(page); await page.keyboard.press('s'); }
+			if (!p.recorded) break; await recorded(page, true); await page.keyboard.press('s'); }
 		check(`conditions, ${id}: at each of its ${n} choices the plates' chips, a Rest's count and the weather's label are what the simulator holds; what decides a turn is shown at 12 px or more; a count of 1 is filled`, n > 0 && bad.length === 0, bad.slice(0, 2).join(' | ') + (bad.length > 2 ? ` (${bad.length})` : ''));
 		await done(page, `conditions, ${id}`); }
 	const need = ['perishsong', 'encore', 'yawn', 'confusion', 'destinybond', 'mustrecharge', 'twoturnmove', 'truantTurn', 'flashfire', 'leechseed', 'substitute', 'attract', 'partiallytrapped', 'trapped', 'rest', 'spikes', 'slot:wish'];
 	check(`conditions: over the ${ids.length} made positions every condition was on a plate at some choice, a weather's label was read, and an idle one`, need.every((k) => shown[k] > 0) && labels > 5 && idles > 2, `${steps} choices; ${need.filter((k) => !shown[k]).join(', ') || 'none missing'}; ${labels} labels, ${idles} idle`);
 	const H = Object.keys(holds); check('conditions: held by an ability: THEIR plate says his own Arena Trap, Shadow Tag and Magnet Pull hold it; his own says theirs', ['Arena Trap', 'Shadow Tag', 'Magnet Pull'].every((a) => H.some((h) => h.includes(`their plate "Held: ${a}"`))) && H.some((h) => /his plate "(Held: Shadow Tag|Cannot switch)"/.test(h)), H.join('; ').slice(0, 600));
-	// (b) the plates at their fullest with conditions
+});
+
+// (b) the plates at their fullest with conditions: a scenario of its own
+await run('conditions, the fullest plates', async () => {
+	const TYPE = /^(Normal|Fire|Water|Electric|Grass|Ice|Fighting|Poison|Ground|Flying|Psychic|Bug|Rock|Ghost|Dragon|Dark|Steel)$/;
 	const FIVE = bothSides((x, y, side) => [`|move|${x}|Earthquake|${y}`, `|-start|${x}|perish2`, `|-start|${x}|Encore`, `|-start|${x}|confusion`, `|-singlemove|${x}|Destiny Bond`, `|-start|${x}|move: Leech Seed`, `|-sidestart|${side}|Spikes`, `|-sidestart|${side}|Spikes`, `|-sidestart|${side}|Spikes`]);
 	const NINE = [...FIVE, ...bothSides((x) => [`|-boost|${x}|atk|2`, `|-unboost|${x}|def|1`, `|-status|${x}|tox`, `|-activate|${x}|trapped`])];
 	const FIRST = ['Perish 2', 'Encore: Earthquake \u00b7 turn 2', 'Destiny Bond'];
-	for (const size of [...SIZES, [1024, 640]]) for (const [what, lines, first] of [['five conditions and Spikes', FIVE, FIRST], ['nine chips', NINE, [...FIRST, 'Cannot switch']]]) { const w = size[0], page = await open('sim-skies', size, '&place=shore&hour=day', undefined, undefined, true, withLines(lines)); await settle(page); await page.waitForTimeout(500);
+	for (const size of [...SIZES, [1024, 640]]) for (const [what, lines, first] of [['five conditions and Spikes', FIVE, FIRST], ['nine chips', NINE, [...FIRST, 'Cannot switch']]]) { const w = size[0], page = await open('sim-skies', size, '&place=shore&hour=day', undefined, undefined, true, withLines(lines)); await skipOpening(page); await settle(page); await page.waitForTimeout(500);
 		for (const panel of [false, true]) { if (panel) { await page.keyboard.press('h'); await page.waitForTimeout(700); } const a = await benchAt(page), tag = `conditions ${w}, ${what}, the panel ${panel ? 'open' : 'shut'}`;
 			const more = await page.evaluate(() => { const cs = getComputedStyle(document.querySelector('.pz')), u = { net: parseFloat(cs.getPropertyValue('--un')), you: parseFloat(cs.getPropertyValue('--uy')) }, out = {};
 				for (const key of ['net', 'you']) { const a = document.querySelector(`.hud.${key}`).getBoundingClientRect(), on = []; for (const k of ['net', 'you']) { const e = document.querySelector(`.slot.${k} .hit`); if (!e || !e.getClientRects().length) continue; const r = e.getBoundingClientRect(), p = 4 * u[k], x = Math.min(a.right, r.right - p) - Math.max(a.left, r.left + p), y = Math.min(a.bottom, r.bottom) - Math.max(a.top, r.top + p); if (x > 0.5 && y > 0.5) on.push(`${k === 'net' ? 'their' : 'his'} Pokemon by ${Math.round(x)} x ${Math.round(y)} px`); }
@@ -2525,7 +2572,7 @@ await run('turn limit', async () => {
 // games of 30 to 1,000 turns (made marks: the chart reads nothing else of a game). Every number on the turns' axis
 // is read as drawn: none meets the next, the word "turn" or the chart's right edge.
 await run('chart axis', async () => {
-	for (const size of [...SIZES, [1024, 640]]) { const w = size[0], page = await open('win', size, '&lenient=1&kind=browser&breakdown=1&breakdownPace=0'); await playOut(page); await page.waitForSelector('.over .big svg');
+	for (const size of [...SIZES, [1024, 640]]) { const w = size[0], page = await open('win', size, '&lenient=1&kind=browser&breakdown=1&breakdownPace=0&think=0'); await playOut(page, { quick: true }); await page.waitForSelector('.over .big svg');
 		for (const panel of [false, true]) { if (panel) { await page.keyboard.press('h'); await page.waitForTimeout(700); }
 			const got = await page.evaluate(async () => { const { chart } = await import(new URL('../chart.js', location.href)); const big = document.querySelector('.over .big'), own = big.innerHTML, out = [];
 				const hit = (a, b) => !(a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top || b.bottom <= a.top);
@@ -2539,16 +2586,20 @@ await run('chart axis', async () => {
 			check(`chart axis ${w}, the panel ${panel ? 'open' : 'shut'}: at 30, 120, 200, 500 and 1,000 turns the turns' numbers stand apart from each other, from the word "turn" and inside the chart, and every length has numbers`, bad.length === 0 && got.out.every((o) => o.n >= 2) && k.n >= 4, bad.slice(0, 3).join('; ') || `the chart ${got.w} px: ${got.out.map((o) => `${o.turns} turns: ${o.n} numbers from ${o.first} to ${o.last}, ${o.gap} px between`).join('; ')}`);
 		}
 		await done(page, `chart axis ${w}`); }
+});
+
+// A scenario of its own (it is the longest there is); its checks keep the names they had as the second half of "chart axis".
+await run('the long game', async () => {
 	// THE RECORDED 1,000-TURN GAME (engine/fixtures/long), played to its end: a tie at the simulator's turn limit. Its end
 	// screen as it stands: the axis read as drawn, the counts on the heading line, a one-option turn opened, the warnings in History.
-	{ const size = SIZES[1], page = await open('limit-tie', size, '&lenient=1&kind=browser&breakdown=1&breakdownPace=0'), t0 = Date.now(), at = {}; let n = 0;
+	{ const size = SIZES[1], page = await open('limit-tie', size, '&lenient=1&kind=browser&breakdown=1&breakdownPace=0&think=0'), t0 = Date.now(), at = {}; let n = 0;
 		// Played with Skip at every turn but one (turn 599, at its own pace). At the choice of each turn the simulator warned of, and of the turn after two of them, the battle's sentence is read AS DRAWN.
 		const warned = (t) => t >= 500 && (t % 100 === 0 || (t >= 900 && t % 10 === 0) || t >= 990);
 		const hist = {};
 		for (; n < 1300; n++) { await settle(page, 120000); const p = await peek(page); if (p.phase === 'over') break;
 			if (p.turn === 300) { // History opened in a long game, scrolled up while turns come in, taken to its foot, and shut again
 				const H = () => page.evaluate(() => { const h = document.querySelector('.pz .hist'), b = [...h.children], r = [...h.querySelectorAll('.row')].pop(), a = r && r.getBoundingClientRect(), c = h.getBoundingClientRect(); return { shown: getComputedStyle(h).display !== 'none', foot: Math.round(h.scrollHeight - h.scrollTop - h.clientHeight), top: Math.round(h.scrollTop), blocks: b.length, last: b.length ? b[b.length - 1].firstElementChild.textContent : '', rows: h.querySelectorAll('.row').length, seen: !!a && a.height > 0 && a.bottom <= c.bottom + 1 && a.top >= c.top - 1 }; });
-				const step = async () => { await recorded(page); await page.keyboard.press('s'); await settle(page, 120000); n++; };
+				const step = async () => { await recorded(page, true); await page.keyboard.press('s'); await settle(page, 120000); n++; };
 				await page.waitForTimeout(500); hist.shut = await H(); await page.keyboard.press('h'); await page.waitForTimeout(800); hist.open = await H();
 				await page.evaluate(() => { document.querySelector('.pz .hist').scrollTop = 140; }); await page.waitForTimeout(250); for (let k = 0; k < 3; k++) await step(); await page.waitForTimeout(600); hist.up = await H();
 				await page.evaluate(() => { const h = document.querySelector('.pz .hist'); h.scrollTop = h.scrollHeight; }); await page.waitForTimeout(250); await step(); await page.waitForTimeout(600); hist.down = await H();
@@ -2556,7 +2607,7 @@ await run('chart axis', async () => {
 				await page.evaluate(() => { const pz = document.querySelector('.pz'), s = pz.querySelector('.sheet:not(.board)'), h = pz.querySelector('.hist'), W = innerWidth; window.shutFrames = { gone: 0, seen: 0 }; const t0 = performance.now(); const tick = () => { const inSight = s.getBoundingClientRect().left < W - 1 && getComputedStyle(s).visibility !== 'hidden', drawn = getComputedStyle(h).display !== 'none'; if (inSight) { window.shutFrames.seen++; if (!drawn) window.shutFrames.gone++; } if (performance.now() - t0 < 900) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
 				await page.keyboard.press('h'); await page.waitForTimeout(1100); hist.shutAgain = await H(); hist.frames = await page.evaluate(() => window.shutFrames); n--; continue; }
 			if (warned(p.turn) || p.turn === 501 || p.turn === 601) { await page.waitForTimeout(p.turn === 600 ? 900 : 450); at[p.turn] = await readNote(page); if (p.turn === 500) await page.screenshot({ path: `${out}/limit-warning-at-the-choice.png` }); }
-			await recorded(page); if (p.turn !== 599) await page.keyboard.press('s'); }
+			await recorded(page, true); if (p.turn !== 599) await page.keyboard.press('s'); }
 		await page.waitForSelector('.over .big svg', { timeout: 120000 });
 		{ const turns = Object.keys(at).map(Number).filter(warned), want = (t) => (t === 1000 ? 'This battle ends in a tie at the end of this turn.' : `This battle will end in a tie at turn 1000: ${1000 - t} ${t === 999 ? 'turn' : 'turns'} left.`), wrong = turns.filter((t) => at[t].text !== want(t) || !at[t].on || at[t].opacity < 0.95 || !at[t].inside || at[t].over.length || at[t].cap !== '' || at[t].phase !== 'choose');
 			check(`chart axis, the recorded 1,000-turn game: in the simulator's own order (the warning is the last line of the turn before) the warning stands DRAWN as a quiet note at the choice of each of the 24 turns it announces, inside the window, over no words, no control and neither plate (his carries "Held: Shadow Tag"): after Skip at 23 of them and at its own pace at turn 600; and nothing is said at the choice after (turns 501 and 601)`, turns.length === 24 && wrong.length === 0 && at[501] && at[601] && !at[501].on && !at[601].on && at[500].chips >= 1,
@@ -2581,6 +2632,94 @@ await run('chart axis', async () => {
 				hist.shut && !hist.shut.shown && o.shown && o.foot <= 2 && o.seen && o.last === 'Turn 300' && o.blocks === 301 && u.top === 140 && u.rows > o.rows && u.last === 'Turn 303' && d.foot <= 2 && d.seen && d.last === 'Turn 304' && hist.shutAgain && !hist.shutAgain.shown && hist.frames && hist.frames.seen >= 2 && hist.frames.gone === 0 && end.blocks === 1001 && end.wrong === -1 && end.rows === 6780,
 				`shut ${hist.shut && hist.shut.shown ? 'RENDERED' : 'away'}; opened at "${o.last}": ${o.blocks} turns, ${o.foot} px from its foot, the newest row ${o.seen ? 'seen' : 'NOT SEEN'}; scrolled to 140: at ${u.top} after three turns (${u.rows - o.rows} rows came, "${u.last}"); at its foot: ${d.foot} px, "${d.last}"; shut again ${hist.shutAgain && hist.shutAgain.shown ? 'RENDERED' : 'away'}, the list drawn in ${hist.frames ? hist.frames.seen - hist.frames.gone : '?'} of the ${hist.frames ? hist.frames.seen : '?'} frames the sheet was in sight; at the end ${end.blocks} turns${end.wrong < 0 ? '' : ', OUT OF ORDER at ' + end.wrong}, ${end.rows} rows`); }
 		await page.screenshot({ path: `${out}/limit-tie-end.png` }); await done(page, 'chart axis, the recorded 1,000-turn game'); }
+});
+
+// The turn's lines, where they are more than their column holds. The column scrolls; a fade at its foot says that more
+// lies below, and one at its head that more lies above. On every turn of the five recorded battles, at four widths,
+// the panel shut and open: wherever the lines run past their column the fade is there and the keyboard can reach the
+// column, and where they do not there is neither. On the turn that runs furthest past: a wheel over the column
+// scrolls it, the fades follow, its last line is reached, and the keyboard reaches and scrolls it.
+await run('lines beyond', async () => {
+	const index = JSON.parse(fs.readFileSync(new URL('../../engine/fixtures/index.json', import.meta.url), 'utf8')), seen = { turns: 0, over: 0, most: 0, at: '' };
+	const read = (page) => page.evaluate(() => { const d = document.querySelector('.detail'), l = d.querySelector('.lines'), cs = getComputedStyle(l), rows = [...l.children], last = rows[rows.length - 1], lr = l.getBoundingClientRect();
+		return { turn: Number((d.querySelector('.dh .t').textContent.match(/\d+/) || [0])[0]), over: l.scrollHeight - l.clientHeight, side: l.scrollWidth - l.clientWidth, top: Math.round(l.scrollTop), left: Math.round(l.scrollHeight - l.scrollTop - l.clientHeight), below: l.classList.contains('below'), above: l.classList.contains('above'), mask: (cs.maskImage || cs.webkitMaskImage || 'none') !== 'none', tab: l.tabIndex === 0, label: l.getAttribute('aria-label') || '', scrolls: cs.overflowY === 'auto', lastIn: !!last && last.getBoundingClientRect().bottom <= lr.bottom + 1, focused: document.activeElement === l, ring: document.activeElement === l && getComputedStyle(l).outlineStyle !== 'none', isLast: d.querySelector('.dh [data-step="1"]').disabled, x: lr.left + lr.width / 2, y: lr.top + lr.height / 2 }; });
+	for (const { id } of index.fixtures) for (const size of [...SIZES, [1024, 640]]) { const w = size[0], page = await open(id, size, '&lenient=1&kind=browser&breakdown=1&breakdownPace=0&think=0'); await playOut(page, { quick: true }); await page.waitForSelector('.over .big svg');
+		await page.waitForFunction(() => { const tp = document.querySelector('.over .tp.rv'); return !!tp && !tp.querySelector('.wide.rvw') && tp.children.length > 0; }, null, { timeout: 60000 });
+		for (const panel of [false, true]) { if (panel) { await page.keyboard.press('h'); await page.waitForTimeout(700); } const bad = [], all = []; await page.mouse.move(5, size[1] - 5);
+			for (let i = 0; i < 80; i++) { const r = await read(page); if (r.turn <= 1) break; await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(25); }
+			for (let i = 0; i < 80; i++) { await page.waitForTimeout(70); const r = await read(page); all.push(r); seen.turns++; const more = r.over > 1;
+				if (more) { seen.over++; if (r.over > seen.most) { seen.most = r.over; seen.at = `${id} ${w}, the panel ${panel ? 'open' : 'shut'}, turn ${r.turn}`; } }
+				if (r.side > 1) bad.push(`turn ${r.turn}: the lines run ${r.side} px past the column's side`);
+				if (more && !(r.below && r.mask && !r.above && r.tab && r.label && r.scrolls)) bad.push(`turn ${r.turn}: ${r.over} px lie below and ${r.below && r.mask ? '' : 'NO FADE says so; '}${r.above ? 'a fade at the head with nothing above; ' : ''}${r.tab && r.label ? '' : 'the keyboard cannot reach the column; '}${r.scrolls ? '' : 'it does not scroll'}`);
+				if (!more && (r.below || r.above || r.mask || r.tab || r.label)) bad.push(`turn ${r.turn}: nothing lies beyond, and ${r.mask ? 'a fade is drawn' : 'the column is marked'}`);
+				if (r.isLast) break; await page.keyboard.press('ArrowRight'); }
+			const worst = all.slice().sort((a, b) => b.over - a.over)[0], how = [];
+			if (worst && worst.over > 1) { // the turn that runs furthest past: wheel, the foot, the head again, and the keyboard
+				await page.evaluate((t) => document.querySelector(`.over .big rect.pick[data-turn="${t}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })), worst.turn); await page.waitForFunction((t) => { const e = document.querySelector('.detail .dh .t'); return !!e && e.textContent.trim() === 'Turn ' + t; }, worst.turn, { timeout: 5000 }); await page.waitForTimeout(250);
+				const a = await read(page); if (id === 'loss-odds' && panel && (w === 1280 || w === 1440)) await shot(page, `lines-beyond-at-rest-${w}`);
+				await page.mouse.move(a.x, a.y); await page.mouse.wheel(0, Math.min(24, a.over - 2 > 4 ? Math.floor(a.over / 2) : a.over)); await page.waitForTimeout(250); const b = await read(page);
+				if (!(b.top > 0)) bad.push(`turn ${worst.turn}: a wheel over the column does not scroll it`); else if (!b.above || !b.mask || (b.left > 1) !== b.below) bad.push(`turn ${worst.turn}: scrolled by ${b.top} px with ${b.left} px below: ${b.above ? '' : 'no fade at the head; '}${(b.left > 1) !== b.below ? 'the foot\'s fade is wrong' : ''}`);
+				await page.mouse.wheel(0, a.over + 200); await page.waitForTimeout(300); const c = await read(page); if (id === 'loss-odds' && panel && (w === 1280 || w === 1440)) await shot(page, `lines-beyond-at-the-foot-${w}`);
+				if (c.left > 1 || !c.lastIn || c.below || !c.above || !c.mask) bad.push(`turn ${worst.turn}: at the foot: ${c.left} px still below, the last line ${c.lastIn ? 'whole' : 'NOT whole'}, ${c.below ? 'a fade at the foot still; ' : ''}${c.above ? '' : 'no fade at the head'}`);
+				await page.mouse.move(5, size[1] - 5); await page.evaluate(() => (document.querySelector('.detail .dh [data-step="1"]:not(:disabled)') || document.querySelector('.detail .dh [data-step="-1"]')).focus()); let tabs = 0; for (; tabs < 14; tabs++) { await page.keyboard.press('Tab'); if ((await read(page)).focused) break; }
+				const f = await read(page); if (!f.focused) bad.push(`turn ${worst.turn}: the keyboard does not reach the column (14 presses of Tab)`); else { if (!f.ring) bad.push(`turn ${worst.turn}: the column has the focus and shows no ring`);
+					await page.keyboard.press('Home'); await page.waitForTimeout(250); const g = await read(page); await page.keyboard.press('End'); await page.waitForTimeout(250); const e = await read(page); await page.keyboard.press('Home'); await page.waitForTimeout(250); const h2 = await read(page);
+					if (g.top !== 0 || g.above || !g.below) bad.push(`turn ${worst.turn}: Home: at ${g.top} px, ${g.above ? 'a fade at the head still' : ''}${g.below ? '' : ' no fade at the foot'}`); if (e.left > 1 || !e.lastIn || e.below) bad.push(`turn ${worst.turn}: End: ${e.left} px still below`); if (h2.turn !== worst.turn) bad.push(`turn ${worst.turn}: the keys moved the turn to ${h2.turn}`); how.push(`Tab ${tabs + 1}`); }
+				how.unshift(`turn ${worst.turn} runs ${worst.over} px past: a wheel to ${b.top} px, then its foot`); }
+			check(`lines beyond, ${id} ${w}, the panel ${panel ? 'open' : 'shut'}: on each of its turns, where the lines are more than their column holds a fade at the foot says so and the keyboard can reach the column, and where they are not there is neither; the lines never run past the column's side; on the turn that runs furthest past, a wheel over the column scrolls it, the fades follow (the head's comes, the foot's goes at the last line), and Tab reaches it, Home and End scroll it`, all.length > 1 && bad.length === 0,
+				bad.slice(0, 3).join('; ') + (bad.length > 3 ? ` (${bad.length})` : '') || `${all.length} turns, ${all.filter((r) => r.over > 1).length} run past${how.length ? '; ' + how.join('; ') : ''}`); }
+		await done(page, `lines beyond, ${id} ${w}`); }
+	check('lines beyond: over the five recorded battles some turns ran past their column and some did not, so both were read', seen.over > 10 && seen.turns - seen.over > 10, `${seen.turns} turns read, ${seen.over} ran past; the furthest by ${seen.most} px (${seen.at})`);
+});
+
+// A Pokemon sent in after the move, at its longest. Under "Then, who to send in" stand the names with their shares and,
+// once the breakdown is worked out, that choice's figures and its grade. The recorded battles hold no sent-in choice
+// with a grade, so the longest line never arose in them: here every sent-in choice of two battles is given the
+// longest there can be (the format's five longest names; "To win", "its pick", a three-figure difference, a grade
+// and luck), and each is opened at every width, the panel shut and open. Nothing of the line is cut or broken, its
+// figures take a second line only where one does not hold them, and no block of options is clipped.
+await run('sent in at its longest', async () => {
+	const names = JSON.parse(fs.readFileSync(new URL('format-species.json', import.meta.url))).sprites.map((n) => n.split('-').map((w) => w[0].toUpperCase() + w.slice(1)).join('-')).sort((a, b) => b.length - a.length || (a < b ? -1 : 1)).slice(0, 6);
+	const VERDICTS = [{ his: 0, pick: 1, grade: 'below' }, { his: 1, pick: 0, grade: 'above' }, { his: 1, pick: 1, grade: 'below' }];
+	const longest = (id) => (page) => page.route(`**/fixtures/${id}.json`, async (route) => { const r = await route.fetch(), f = JSON.parse(await r.text()); let k = 0;
+		for (const e of f.breakdown.entries) if (e.forced && e.state === 'done') { const v = VERDICTS[k++ % VERDICTS.length]; Object.assign(e, { matched: false, pick: { kind: 'switch', name: names[1] }, expected: { his: v.his, pick: v.pick }, band: { his: 0, pick: 0 }, worth: v.his - v.pick, within: 0, grade: v.grade, luck: 0.2, lucky: true, marks: [{ kind: 'crit', side: 'you' }] }); }
+		// his six are given the format's six longest names, wherever the recording names them (the five longest to the five that can be sent in)
+		const team = f.events.find((e) => e.type === 'request' && e.request && e.request.side).request.side.pokemon.map((p) => p.details.split(',')[0]), to = [names[5], ...names.slice(0, 5)]; let text = JSON.stringify(f);
+		team.forEach((n, i) => { text = text.replace(new RegExp('(?<![A-Za-z-])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![A-Za-z-])', 'g'), `\u0001${i}\u0001`); }); to.forEach((n, i) => { text = text.split(`\u0001${i}\u0001`).join(n); });
+		await route.fulfill({ response: r, body: text }); });
+	const seen = { five: 0, lines: 0, two: 0, said: new Set(), named: new Set(), chart: 1e9, gave: {} }, shots = {};
+	for (const id of ['loss-odds', 'win']) { const f = JSON.parse(fs.readFileSync(new URL(`../../engine/fixtures/${id}.json`, import.meta.url), 'utf8')), turns = [...new Set(f.breakdown.entries.filter((e) => e.forced && e.state === 'done').map((e) => e.turn))];
+		for (const size of [...SIZES, [1024, 640]]) { const w = size[0], page = await open(id, size, '&lenient=1&kind=browser&breakdown=1&breakdownPace=0&think=0', undefined, undefined, false, longest(id)); await playOut(page, { quick: true }); await page.waitForSelector('.over .big svg');
+			await page.waitForFunction(() => { const tp = document.querySelector('.over .tp.rv'); return !!tp && !tp.querySelector('.wide.rvw') && tp.children.length > 0; }, null, { timeout: 60000 });
+			for (const panel of [false, true]) { if (panel) { await page.keyboard.press('h'); await page.waitForTimeout(700); } const bad = [], got = [], gave = [];
+				for (const t of turns) { await page.evaluate((t) => document.querySelector(`.over .big rect.pick[data-turn="${t}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })), t);
+					await page.waitForFunction((t) => { const e = document.querySelector('.detail .dh .t'); return !!e && e.textContent.trim() === 'Turn ' + t; }, t, { timeout: 5000 }); await page.waitForTimeout(250);
+					const r = await page.evaluate(() => { const d = document.querySelector('.detail'), R = (e) => e.getBoundingClientRect(), tc = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : ''), bad = [], out = [];
+						const rects = (e) => { const rg = document.createRange(); rg.selectNodeContents(e); return [...rg.getClientRects()].filter((r) => r.width > 0); }, linesOf = (rs) => { const tops = []; for (const r of rs) { const c = (r.top + r.bottom) / 2; if (!tops.some((t) => Math.abs(t - c) < r.height * 0.6)) tops.push(c); } return tops.length; };
+						for (const p of d.querySelectorAll('.think .then')) { const think = p.closest('.think'), hr = R(think), left = hr.left + parseFloat(getComputedStyle(think).paddingLeft) - 0.5, right = hr.right - parseFloat(getComputedStyle(think).paddingRight) + 0.5;
+							for (const e of [p, ...p.querySelectorAll('*')]) { if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue; const far = rects(e).find((x) => x.right > right || x.left < left); if (far) bad.push(`"${tc(e).slice(0, 40)}" is cut at its column's edge by ${Math.round(Math.max(far.right - right, left - far.left))} px`); }
+							for (const e of p.querySelectorAll('.nb, .rvt .pr, .rvt .rk, .rvt > b, .rvt .solo, .rvt .wait')) if (linesOf(rects(e)) > 1) bad.push(`"${tc(e)}" is broken over lines`);
+							const e = p.querySelector('.rvt'); if (e) { const kids = [...e.children].filter((k) => R(k).width > 0), home = R(e.closest('.think')), gap = parseFloat(getComputedStyle(e).columnGap) || 0, natural = kids.reduce((s, k) => s + R(k).width, 0) + gap * Math.max(0, kids.length - 1) + parseFloat(getComputedStyle(e).marginLeft), room = e.parentElement.clientWidth; const lines = linesOf(kids.map(R)); if (R(e).right > home.right + 0.5) bad.push(`the figures end ${Math.round(R(e).right - home.right)} px past their column`); if (lines > 1 && natural <= room - 0.5) bad.push(`the figures take ${lines} lines where one would hold them (${Math.round(natural)} of ${room} px)`); out.push({ said: tc(e), lines, names: p.querySelectorAll('.nb').length, named: [...p.querySelectorAll('.nb')].map((n) => tc(n).replace(/ (<?\d+%).*$/, '')), natural: Math.round(natural), room }); } }
+						for (const t of d.querySelectorAll('.think')) { if (t.scrollHeight > t.clientHeight + 1) bad.push(`a block of options is clipped by ${t.scrollHeight - t.clientHeight} px`); if (t.scrollWidth > t.clientWidth + 1) bad.push(`a block of options runs ${t.scrollWidth - t.clientWidth} px past its side`); }
+						if (R(document.querySelector('.over')).bottom > innerHeight + 0.5) bad.push('the end screen runs below the window');
+						return { bad, out, chart: Math.round(R(document.querySelector('.over .big')).height), gave: d.querySelector('.think.scroll') ? 'scroll' : d.classList.contains('brief') ? 'brief' : d.classList.contains('dense') ? 'dense' : '', label: tc(d.querySelector('.then > .lab')), labelShown: [...d.querySelectorAll('.then > .lab .x')].some((x) => x.getClientRects().length > 0) }; });
+					gave.push(r.gave); if (r.gave) seen.gave[r.gave] = (seen.gave[r.gave] || 0) + 1; if (r.gave === 'scroll') bad.push(`turn ${t}: a block of options has to scroll`); if (r.label !== 'Then, who to send in' || (r.labelShown === (r.gave === 'brief' || r.gave === 'scroll'))) bad.push(`turn ${t}: the label "${r.label}" ${r.labelShown ? 'whole' : 'short'} with ${r.gave || 'nothing given'}`);
+					if (panel && id === 'loss-odds' && (w === 1280 || w === 1440) && !shots[w] && r.out.some((o) => o.names === 5)) { shots[w] = t; await shot(page, `sent-in-at-its-longest-${w}`); }
+					bad.push(...r.bad.map((b) => `turn ${t}: ${b}`)); got.push(...r.out); seen.chart = Math.min(seen.chart, r.chart); for (const o of r.out) { seen.lines++; for (const n of o.named) seen.named.add(n); if (o.names === 5) seen.five++; if (o.lines > 1) seen.two++; for (const word of ['Blunder', 'Genius', 'Luck', 'To win 100%', 'its pick 100%', '\u2212100', '+100']) if (o.said.includes(word)) seen.said.add(word); } }
+				const widest = got.slice().sort((a, b) => b.natural - a.natural)[0];
+				check(`sent in at its longest, ${id} ${w}, the panel ${panel ? 'open' : 'shut'}: with the format's five longest names and the longest figures (a grade and luck beside a three-figure difference) nothing under "Then, who to send in" is cut at its column's edge or broken; the figures take a second line only where one does not hold them; no block of options is clipped or has to scroll (where one would be, its rows stand closer, and then the label says "Then") and the end screen keeps inside the window`, got.length >= 1 && bad.length === 0,
+					bad.slice(0, 3).join('; ') + (bad.length > 3 ? ` (${bad.length})` : '') || `${got.length} lines over ${turns.length} turns; the widest "${widest.said}" needs ${widest.natural} px of ${widest.room}: ${widest.lines} line${widest.lines > 1 ? 's' : ''}; ${got.filter((o) => o.lines > 1).length} took two; rows closer on ${gave.filter((g) => g === 'dense').length} turns, the short label on ${gave.filter((g) => g === 'brief').length}`); }
+			// With less room still (the opened turn made shorter, a step at a time): what gives way, in its order, down to the last resort.
+			if (id === 'loss-odds' && w === 1440 && shots[w]) { const t = shots[w], h = await page.evaluate(() => document.querySelector('.detail').clientHeight), steps = [], RANK = ['', 'dense', 'brief', 'scroll'];
+				const again = async () => { await page.keyboard.press('ArrowRight'); await page.waitForTimeout(80); await page.evaluate((t) => document.querySelector(`.over .big rect.pick[data-turn="${t}"]`).dispatchEvent(new MouseEvent('click', { bubbles: true })), t); await page.waitForFunction((t) => { const e = document.querySelector('.detail .dh .t'); return !!e && e.textContent.trim() === 'Turn ' + t; }, t, { timeout: 5000 }); await page.waitForTimeout(250); };
+				for (const less of [0, 4, 8, 12, 16, 18, 20, 22, 24, 28, 32, 40, 48, 64, 96]) { const tag = await page.addStyleTag({ content: `.pz .over.rv .detail.detail { height: ${h - less}px !important; }` }); await again();
+					steps.push({ less, ...(await page.evaluate(() => { const d = document.querySelector('.detail'), ts = [...d.querySelectorAll('.think')], sc = d.querySelector('.think.scroll'); let reach = true; if (sc) { sc.scrollTop = sc.scrollHeight; reach = getComputedStyle(sc).overflowY === 'auto' && sc.lastElementChild.getBoundingClientRect().bottom <= sc.getBoundingClientRect().bottom + 1; sc.scrollTop = 0; }
+						return { gave: sc ? 'scroll' : d.classList.contains('brief') ? 'brief' : d.classList.contains('dense') ? 'dense' : '', clipped: ts.some((x) => !x.classList.contains('scroll') && x.scrollHeight > x.clientHeight + 1), wide: ts.some((x) => x.scrollWidth > x.clientWidth + 1), whole: [...d.querySelectorAll('.then > .lab .x')].some((x) => x.getClientRects().length > 0), reach }; })) }); await tag.evaluate((n) => n.remove()); }
+				await again(); const ranks = steps.map((x) => RANK.indexOf(x.gave));
+				check('sent in at its longest, with less room still (the opened turn made shorter by up to 96 px at 1440, the panel open): the rows stand closer first; then the label of who to send in says "Then"; only then does the block scroll, and it scrolls to its last line; at no step is a block clipped or run past its side', ranks.every((r, i) => !i || r >= ranks[i - 1]) && ['dense', 'scroll'].every((g) => steps.some((x) => x.gave === g)) && steps.every((x) => !x.clipped && !x.wide && x.reach && x.whole === (x.gave === '' || x.gave === 'dense')), steps.filter((x, i) => !i || x.gave !== steps[i - 1].gave || x.clipped || x.wide || !x.reach).map((x) => `from ${x.less} px less: ${x.gave === 'brief' ? 'closer rows and the short label' : x.gave === 'scroll' ? 'those and a scroll' : x.gave === 'dense' ? 'closer rows' : 'as it is'}${x.clipped ? ' CLIPPED' : ''}${x.wide ? ' PAST ITS SIDE' : ''}${x.reach ? '' : ' ITS END NOT REACHED'}${x.whole === (x.gave === '' || x.gave === 'dense') ? '' : ' THE LABEL WRONG'}`).join('; ')); }
+			await done(page, `sent in at its longest, ${id} ${w}`); } }
+	const want = ['Blunder', 'Genius', 'Luck', 'To win 100%', 'its pick 100%', '\u2212100', '+100'];
+	check('sent in at its longest: the lines read held a list of five names, each of the longest figures and words, and at least one that needed its second line', seen.five > 0 && names.slice(0, 5).every((n) => seen.named.has(n)) && want.every((x) => seen.said.has(x)) && seen.two > 0, `${seen.lines} lines, ${seen.five} of five names; named: ${[...seen.named].join(', ')}; ${seen.two} on two lines; not seen: ${want.filter((x) => !seen.said.has(x)).join(', ') || 'none'}; rows closer in ${seen.gave.dense || 0} readings, the short label in ${seen.gave.brief || 0}, a scroll in ${seen.gave.scroll || 0}; the chart at its least ${seen.chart} px`);
 });
 
 // The name, asked once (the page's option askName): on a first visit, before any six is dealt, a panel asks for the
@@ -2664,10 +2803,14 @@ await run('name asked', async () => {
 });
 
 await browser.close();
+// A process that leaves with lines still on their way to a pipe loses them: what is said last is written, and only then
+// does it leave. The list ends with its count, so that a list cut short can never pass for a whole one.
+const say = (text) => new Promise((done) => process.stdout.write(text + '\n', done));
+if (LIST) { await say([...listed, `${listed.length} scenarios`].join('\n')); process.exit(0); }
 
 const failed = report.checks.filter((c) => !c.ok);
 fs.writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1));
 report.sprites = [...new Set(report.sprites)];
 fs.writeFileSync(`${out}/report.json`, JSON.stringify(report, null, 1));
-console.log(`\n${report.checks.length - failed.length} of ${report.checks.length} checks passed`, JSON.stringify(report.timings), `\nsprites the host did not give: ${report.sprites.length ? report.sprites.join(', ') : 'none'}`);
+await say(`\n${report.checks.length - failed.length} of ${report.checks.length} checks passed ${JSON.stringify(report.timings)} \nsprites the host did not give: ${report.sprites.length ? report.sprites.join(', ') : 'none'}`);
 process.exit(failed.length ? 1 : 0);
