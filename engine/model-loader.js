@@ -181,7 +181,9 @@ async function fromFiles(db, manifest) {
 async function pruneFiles(db, manifest) {
 	const keys = (await inFiles(db, 'readonly', (store) => store.getAllKeys())) || [], goes = going(manifest);
 	let removed = 0;
-	for (const key of keys) if (key !== manifest.sha256 && goes(key) && await inFiles(db, 'readwrite', (store) => { store.delete(key); }) === true) removed++;
+	// (a replaced file goes, and with it the parts kept of one whose download was cut and never taken up again)
+	for (const key of keys) { const part = typeof key === 'string' && key.includes(':part:'), sha = part ? key.split(':part:')[0] : key;
+		if (sha !== manifest.sha256 && goes(sha) && await inFiles(db, 'readwrite', (store) => { store.delete(key); }) === true && !part) removed++; }
 	return removed;
 }
 // A FILE IN PARTS IS KEPT PART BY PART WHILE IT COMES. A part that came whole is kept on the device at once, under
@@ -378,6 +380,8 @@ async function prune(cache, manifest) {
 		for (const request of await cache.keys()) {
 			const path = new URL(request.url).pathname;
 			if (path.startsWith(PREFIX) && path !== PREFIX + manifest.sha256 && goes(path.slice(PREFIX.length)) && await cache.delete(request)) removed++;
+			// (and the parts kept of a replaced file whose download was cut and never taken up again)
+			else if (path.startsWith(PARTS)) { const sha = path.slice(PARTS.length).split('/')[0]; if (sha !== manifest.sha256 && goes(sha)) await cache.delete(request); }
 		}
 	} catch { /* leave them */ }
 	return removed;
@@ -493,6 +497,8 @@ export function modelShelf(entries, { base, hub, cacheName = 'pz-model' } = {}) 
 		},
 		async first() { for (const e of entries) if ((await stateOf(e)).state !== 'absent') return e.id; return entries[0].id; },
 		ids() { return entries.map((e) => e.id); },
+		// how many parts of that lineage's file are kept from a download that was cut (0: none, or it is not served in parts)
+		async partsKept(id) { const e = need(id); try { const held = plainPage() ? partsHeld({ db: await openFiles() }, e) : partsHeld({ cache: await openCache(cacheName) }, e); return held ? await held.have() : 0; } catch { return 0; } },
 		bot(id) { return need(id).bot || null; },
 	};
 }

@@ -569,6 +569,8 @@
 .pz .fine { margin: calc(var(--r) * 0.5) 0 0; font: calc(var(--r) * 0.78)/1.5 var(--sans); color: var(--muted); }
 .pz [data-el=modelBtn] .car { display: inline-block; width: 0; height: 0; margin-left: calc(var(--r) * 0.5); border-left: calc(var(--r) * 0.28) solid transparent; border-right: calc(var(--r) * 0.28) solid transparent; border-top: calc(var(--r) * 0.36) solid var(--muted); vertical-align: middle; } /* the mark that the chip opens a choice: drawn, so that no font has to hold it */
 .pz .ml .szw { border: 1px solid var(--hair); border-radius: 999px; padding: calc(var(--r) * 0.22) calc(var(--r) * 0.6); color: var(--text); white-space: nowrap; font-size: max(10px, calc(var(--r) * 0.6875)); } /* an entry's plain word beside the others: "Smaller download", "Larger network" */
+.pz .nwm { display: inline-block; border-radius: 999px; padding: calc(var(--r) * 0.22) calc(var(--r) * 0.55); background: var(--amber); color: #1a1206; font: 600 max(10px, calc(var(--r) * 0.625))/1 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; vertical-align: middle; } /* what is new since his last visit: the line's first words, the count on the chip, the entry in the list */
+.pz [data-el=modelBtn] .nwm { margin-left: calc(var(--r) * 0.55); } .pz .dl.news { gap: calc(var(--r) * 0.8); } .pz .dl.news .n { min-width: 0; font-size: max(10px, calc(var(--r) * 0.8125)); } .pz .dl.news .lab, .pz .dl.news .chip { font-size: max(10px, calc(var(--r) * 0.6875)); }
 .pz [data-el=modelBtn] .ck { color: var(--net); margin-left: calc(var(--r) * 0.4); } .pz [data-el=modelBtn].alone .ck { margin-left: 0; }
 
 /* ---------- the leaderboard: a sheet in the history's place, at any time ---------- */

@@ -20,6 +20,13 @@ export const count = (n) => (!n ? '' : n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n
 export const trained = (games) => (games ? `${count(games)} games` : '');
 const onDevice = (l) => l.where === 'device';
 export const needsFetch = (l) => !!l && onDevice(l) && l.state === 'absent';
+// WHAT IS NEW SINCE HIS LAST VISIT. The engine marks an entry `news`: 'line', a model this device has been here
+// before and has not been shown; 'checkpoint', a newer one of a model it has. The screen holds no rule of its own
+// about who has been here before. `newsMark` is the count on the chip that opens the list, of what is in the list
+// and not yet seen: "1 new", "2 new"; where all of it is newer checkpoints, "1 update", "2 updates". It is a
+// count, after the chip's caret, so that it is read of the list and not of the model that plays.
+export const isNews = (l) => !!l && (l.news === 'line' || l.news === 'checkpoint');
+export const newsMark = (list) => { const all = (list || []).filter(isNews), n = all.length; return !n ? '' : all.every((l) => l.news === 'checkpoint') ? `${n} ${n === 1 ? 'update' : 'updates'}` : `${n} new`; };
 // THE FIRST SCREEN'S BUTTON: "Play", or the download of a network that is not on the device, with its size where
 // its entry gives one ("Download and play \u00b7 187 MB").
 export const playWord = (l) => (!needsFetch(l) ? 'Play' : l.bytes > 0 ? `Download and play \u00b7 ${megabytes(l.bytes)}` : 'Download and play');
@@ -114,6 +121,10 @@ export function offerHtml(l, s = {}) {
 	const mode = s.mode || 'offer';
 	if (mode === 'progress') { const p = progressOf(l, s);
 		return `<div class="dl" role="status" data-strip="${esc(stripKey(l, s))}"><span class="nm">${esc(l.name)} <span class="lab">${esc(titleOf(l))}</span></span><span class="pb"><i style="width:${p.width}"></i></span><span class="n"><b>${p.got}</b> of ${p.total} MB</span><button type="button" class="chip" data-model="cancel">${s.keep ? `Stop \u00b7 keep ${esc(s.keep)}` : 'Cancel'}</button></div>`; }
+	// 'news': one quiet line, said once, in the strip's place: what is new, by its title and its megabytes, and the two
+	// ways on. A new model is seen in the list; a newer checkpoint is fetched, as the list's own button fetches it.
+	if (mode === 'news') { const up = l.news === 'checkpoint';
+		return `<div class="dl news" role="status"><span class="nwm">${up ? 'Updated model' : 'New model'}</span><span class="lab">${esc(titleOf(l))}</span>${l.bytes > 0 ? `<span class="n">${megabytes(l.bytes)}</span>` : ''}<button type="button" class="chip" data-model="${up ? 'fetch' : 'see'}" data-id="${esc(l.id)}">${up ? 'Update' : 'See it'}</button><button type="button" class="chip" data-model="notnow">Not now</button></div>`; }
 	if (mode === 'failed') return `<div class="dl failed" role="alert"><span class="nm">${esc(l.name)} did not arrive. ${WHY[s.code] || ''}</span><button type="button" class="btn primary" data-model="fetch">Try again</button><button type="button" class="chip" data-model="later">Not now</button></div>`;
 	const update = mode === 'update';
 	return `<div class="shade soft" data-model="later"></div><div class="offer" role="dialog" aria-label="${update ? 'An update to the model' : 'Download the model'}">
@@ -144,7 +155,7 @@ export function modelsHtml(lines, using, s = {}) {
 			if (here && l.state !== 'absent') acts.push(`<button type="button" class="chip" data-model="remove" data-id="${esc(l.id)}">Remove</button>`);
 			acts.push(on ? `<span class="lab using">${needsFetch(l) ? 'Chosen' : 'Playing'}</span>` /* chosen, and playing only once it is here */ : `<button type="button" class="chip" data-model="use" data-id="${esc(l.id)}">Play this</button>`);
 		}
-		return `<div class="ml ${on ? 'on' : ''} ${l.example ? 'eg' : ''}"><span class="hd"><span class="t">${esc(l.name)}</span><span class="lab ckl">${esc(titleOf(l))}</span>${eg(l)}${sizeWord(lines, l) ? `<span class="lab szw">${esc(sizeWord(lines, l))}</span>` : ''}<span class="lab mst ${here && l.state === 'kept' ? 'kept' : ''} ${l.state === 'newer' ? 'newer' : ''}">${state}</span></span>
+		return `<div class="ml ${on ? 'on' : ''} ${l.example ? 'eg' : ''}"><span class="hd"><span class="t">${esc(l.name)}</span><span class="lab ckl">${esc(titleOf(l))}</span>${eg(l)}${sizeWord(lines, l) ? `<span class="lab szw">${esc(sizeWord(lines, l))}</span>` : ''}${l.news === 'line' ? '<span class="nwm">New</span>' : ''}<span class="lab mst ${here && l.state === 'kept' ? 'kept' : ''} ${l.state === 'newer' ? 'newer' : ''}">${state}</span></span>
 			${pub(l)}${factsHtml(l)}<span class="acts">${acts.join('')}</span></div>`; };
 	return `<div class="shade" data-model="close"></div><div class="models" role="dialog" aria-label="Models"><div class="hh"><span class="t">Models</span><button type="button" class="chip" data-model="close" aria-label="Close the models">Close<span class="keycap">Esc</span></button></div>${lines.filter(onDevice).map(row).join('')}</div>`;
 }

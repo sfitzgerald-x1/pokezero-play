@@ -45,7 +45,8 @@ chose where the page offers more than one, the parts of a network's file that ha
 to come (so that a download that was cut goes on from where it stopped; they go once the whole file is kept), a
 note that a larger network is being started (it is taken away the moment that network has run; if the browser
 closed the page before that, the page plays the smaller network at your next visit and does not try again unless
-you choose it again), the battle dealt to that name and not yet played (so that a reload shows the same six), a
+you choose it again), which networks this page has already shown you, by their ids (so that a new one is pointed out
+once and not again), the battle dealt to that name and not yet played (so that a reload shows the same six), a
 battle in hand (so that a reload goes back into it), a finished game until the host has it, the breakdown of your
 most recent game (for up to seven days, so that a reload does not lose it), and the screen's settings (sound,
 speed, "its pick"). Clearing this site's data in the browser removes all of it.

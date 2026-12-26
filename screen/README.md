@@ -343,6 +343,22 @@ Two options of `mountStage`, both off unless given, each needing something of th
   the model opens the list: each lineage with Download or Update, Remove, and which plays. A model that plays on
   a server has nothing to download. The chosen lineage is given to `deal()` and `start()` as `line`, and
   `describe()` is read at each start.
+- **What is new** (since his last visit). The engine says it: an entry of `models()` may carry `news: 'line'`
+  (a model this device, which has been here before, has not been shown) or `news: 'checkpoint'` (a newer one of
+  a model it has), and `told: true` once its line was put away at an earlier visit. The screen holds no rule of
+  its own about who has been here before. On the first screen, with the six, the newest listed (the last) is said
+  once in one quiet line in the place the download's strip takes: "New model · Gen 3 · Apr 2026 · 47M · 187 MB"
+  with "See it" and "Not now"; for a newer checkpoint "Updated model · … · 42 MB" with "Update" and "Not now". Play
+  is not moved by it. It never stands in a battle, with the name's panel or an offer up, with the list open, or
+  while a download's strip stands. The list opened ("See it", or its chip) is the thing seen: the entry is marked
+  "New" in it, and the line and the count are gone for good (`engine.noted(id, 'seen')`); so is "Update", which
+  fetches as the list's own button does. "Not now", or Play pressed past the line, is the thing told
+  (`engine.noted(id, 'told')`): the line is not said again, and a count stays on the chip that opens the list,
+  after its caret ("1 new", "2 new"; "1 update" where all of it is newer checkpoints), until the list is opened.
+  It is a count so that it is read of the list, not of the model that plays. Where the engine tells what is new
+  (`describe().news === true`) a newer checkpoint's panel does not come up unasked: the line says it. An engine
+  that tells nothing is as before, panel and all. The development page takes `?news=line|checkpoint|both|none`,
+  `?told=1` and `?title47=…`, and lists what it was told in `window.noted`.
 - **More than one network** (the list holds more than one that plays on the device). A new visitor plays the
   first entry with no question. The chip that names the network carries a small drawn mark that it opens a
   choice. In the list each entry has a plain word from the entries' own figures: the one with the smallest file

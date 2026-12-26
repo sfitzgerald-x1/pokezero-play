@@ -35,6 +35,9 @@ const wasAsked = () => { try { return localStorage.getItem(ASKED) === '1'; } cat
 const nowAsked = (name) => { remember(name); try { localStorage.setItem(ASKED, '1'); } catch { /* refused just now: canKeep() below says so at the next visit */ } };
 // Will this browser keep a note? Read by writing the kept name over itself (no key of its own): a browser that
 // refuses storage, or has no name kept because it could not keep one, says no.
+// Whether this device held something of the page's own BEFORE this load (a name, or the note that it was asked for
+// one): read here, before anything is written, for the engine's notice of a network that is new since the last visit.
+const hereBefore = (() => { try { return localStorage.getItem('pz-name') !== null || localStorage.getItem(ASKED) !== null; } catch { return false; } })();
 const canKeep = () => { try { const v = localStorage.getItem('pz-name'); if (v == null) return false; localStorage.setItem('pz-name', v); return true; } catch { return false; } };
 const handOff = () => document.documentElement.classList.remove('pz-hand'); // (set before the first paint by index.html)
 window.pzLocal = { get engine() { return engine; }, get battle() { return lastBattle; } }; // for tests: engine.stats() is the time a decision takes; battle is the id of the one last started
@@ -88,7 +91,7 @@ $('get-button').onclick = () => { show('get', false); load(); };
 // The engine, made once. Under it every finished game is filed with the host; over it the battle in hand is kept
 // (so a finished battle shown again after a reload is not filed a second time).
 function make() {
-	return engine ||= keeping(recording(measuring(browserEngine({
+	return engine ||= keeping(recording(measuring(browserEngine({ before: hereBefore,
 		worker: new URL('../engine/bot-worker.js', here).href, pyodide: new URL(options.pieces.pyodide, here).href, ort: new URL(options.pieces.ort, here).href,
 		sim: new URL(options.pieces.sim, here).href, bot: new URL(options.pieces.bot, here).href, threads: options.threads || 1,
 		modelInfo: { name: manifest.name, sha256: manifest.sha256 }, simulator: options.simulator || null, version: options.version || null, versions: options.versions || null, simBase: here.href, shows: options.shows || {}, board: options.board ? new URL(options.board, here).href : '', deals: options.deals ? new URL(options.deals, here).href : '',
@@ -240,7 +243,7 @@ async function first() {
 		async fetch(id, opts) { const got = await held.fetch(id, opts); measure.model = { from: 'network', kept: got.kept }; return got; },
 		async bytes(id, onProgress) { const was = (await held.playing(id)).kept, bytes = await held.bytes(id, onProgress); if (!measure.model) measure.model = { from: was ? 'cache' : 'network', kept: was || (await held.playing(id)).kept }; return bytes; },
 	};
-	engine = keeping(recording(measuring(browserEngine({
+	engine = keeping(recording(measuring(browserEngine({ before: hereBefore,
 		worker: new URL('../engine/bot-worker.js', here).href, pyodide: new URL(options.pieces.pyodide, here).href, ort: new URL(options.pieces.ort, here).href,
 		sim: new URL(options.pieces.sim, here).href, bot: new URL(options.pieces.bot, here).href, threads: options.threads || 1,
 		models: shelf, simulator: options.simulator || null, version: options.version || null, versions: options.versions || null, simBase: here.href, shows: options.shows || {}, leave: !!options.leave,

@@ -157,6 +157,7 @@ touched. A screen finds these by `typeof engine.models === 'function'`.
                      parameters, score, meta, from?, has? }]
     fetchModel(id, { onProgress({ received, total }), signal })  ->  { kept }
     removeModel(id)
+    noted(id, 'told' | 'seen')  ->  true | false
     start({ name, line })        deal({ name, line })
 
 - `id` is the lineage's; `name` is its name; `checkpoint.model` is the board's name for the checkpoint and `games`
@@ -180,6 +181,19 @@ touched. A screen finds these by `typeof engine.models === 'function'`.
   by its path under the page (`local/bot/pokezero.zip`), or by its name alone when it lies elsewhere; the uncut
   words go to the console (`plainWords` in `model-loader.js`, which `EngineError` and `ModelError` both pass
   their message through, as a battle's `refused` and `failed` events do).
+- WHAT IS NEW SINCE THIS DEVICE'S LAST VISIT. An entry of `models()` may carry `news: 'line'` (a lineage this device
+  has not been shown) or `news: 'checkpoint'` (a newer checkpoint of a lineage whose earlier file it holds: `state`
+  is then `'newer'`), and with it `told: true` once the notice was put away. `noted(id, 'told')` says the notice
+  was put away (it is not to be said again; a mark may stay); `noted(id, 'seen')` says he has looked (the list
+  opened, the notice followed): nothing more is told of that checkpoint. `fetchModel(id)` counts as 'seen' too.
+  Both answer `true` once it is kept and `false` where it is not (he is then told once more at the next visit).
+  The engine keeps one record for it on the device, the lineages and checkpoints it has shown, and sends it
+  nowhere. A FIRST VISIT is shown everything listed and told nothing. A device that was here before the record
+  existed counts as shown the first listed lineage and any other it carries a sign of (a file or kept parts of
+  it, a deal or a battle on it), and is told of the rest; the page says it was here with `before: true` in the
+  engine's options, read before it keeps anything at that load. Where a browser keeps nothing, nothing is told.
+  `describe()` says `news: true` where the engine tells this at all (the record can be kept on this device): a
+  screen that sees it lets the notice speak of a newer checkpoint and brings no panel up unasked for one.
 - `removeModel` forgets every checkpoint of that lineage. The lineage of a battle that is not over is not removed:
   it rejects with `EngineError` `playing` (the battle could not be played on), and nothing is forgotten.
 - `line` in `deal` and in `start` says which lineage is wanted; left out, the one last played, else the first with

@@ -234,7 +234,8 @@ export function browserEngine(options = {}) {
 	}
 	async function describe() {
 		await settle();
-		return { kind: 'browser', contract: 3, format: o.format, model: o.modelInfo || { name: '' }, shows, leave: !!o.leave, version: said(fallback()), versions: known.map(said) };
+		return { kind: 'browser', contract: 3, format: o.format, model: o.modelInfo || { name: '' }, shows, leave: !!o.leave, version: said(fallback()), versions: known.map(said),
+			...((await shownNow()) ? { news: true } : {}) }; // (`news`: this engine tells what is new since the device's last visit; absent where the record of what was shown cannot be kept)
 	}
 
 	function fail(message, reason) {
@@ -639,11 +640,57 @@ export function browserEngine(options = {}) {
 	}
 	function stop() { breaking?.stop('model'); worker?.terminate(); worker = null; starting = null; loaded = null; contract = null; for (const b of battles.values()) b.events.end(); battles.clear(); held?.(); held = null; }
 
+	// WHAT THIS DEVICE HAS BEEN SHOWN, so that a network that has come since its last visit is pointed out once and
+	// not again. One record on the device: { v: 1, lines: { [lineage]: [checkpoints shown] }, told: { [lineage]:
+	// checkpoint } }. models() says of an entry `news: 'line'` (a lineage this device has not been shown) or `news:
+	// 'checkpoint'` (a newer checkpoint of a lineage whose earlier file it holds), and with it `told: true` once the
+	// notice was put away; noted(id, 'told' | 'seen') keeps what was done with it ('seen' ends it for that checkpoint).
+	// A FIRST VISIT is shown everything listed and told nothing. A device that was here before this record existed
+	// (`o.before`: the page's word that it held something of its own before this load; or a deal, a battle, the note of
+	// trying, a network's file or kept parts of one, found here) counts as shown the first listed lineage and any other
+	// it carries a sign of: it is told of the rest. Where nothing can be kept, nothing is told. Nothing is sent anywhere.
+	const SHOWN = KEY ? KEY + '-shown' : '';
+	const shownRec = {
+		get() { try { const r = JSON.parse(localStorage.getItem(SHOWN)); return r && r.v === 1 && r.lines && typeof r.lines === 'object' ? { v: 1, lines: r.lines, told: r.told && typeof r.told === 'object' ? r.told : {} } : null; } catch { return null; } },
+		set(r) { try { localStorage.setItem(SHOWN, JSON.stringify(r)); return localStorage.getItem(SHOWN) !== null; } catch { return false; } },
+	};
+	// (what was kept here, read now: before this load keeps anything of its own. null: storage is refused)
+	const wasHere = SHOWN ? (() => { try { localStorage.getItem(SHOWN); return { deals: Object.values(deals.all()), battle: kept.get(), trying: trying.get() }; } catch { return null; } })() : null;
+	let shownReady = null; // (settled once in a page's life: the record read, or made for a first visit or for a device from before)
+	const shownNow = () => (shownReady ||= (async () => {
+		if (!SHOWN || !o.models || !wasHere) return null;
+		const had = shownRec.get(); if (had) return had;
+		const list = await o.models.list(), parts = async (e) => { try { return (await o.models.partsKept?.(e.id)) || 0; } catch { return 0; } };
+		const signOf = async (e) => e.state !== 'absent' || wasHere.deals.some((d) => d && d.line === e.id) || (!!wasHere.trying && wasHere.trying.line === e.id) || (!!wasHere.battle && wasHere.battle.model === e.sha256) || (await parts(e)) > 0;
+		let before = o.before === true || wasHere.deals.length > 0 || !!wasHere.battle || !!wasHere.trying;
+		const signs = []; for (const e of list) { signs.push(await signOf(e)); if (signs[signs.length - 1]) before = true; }
+		const rec = { v: 1, lines: {}, told: {} }, held = (e) => (e.state === 'kept' ? [e.checkpoint.model] : e.state === 'newer' && e.has ? [e.has] : []);
+		for (const [i, e] of list.entries()) { if (!before) rec.lines[e.id] = [e.checkpoint.model]; else if (i === 0 || signs[i]) rec.lines[e.id] = held(e); }
+		return shownRec.set(rec) ? rec : null; // (it cannot be kept: nothing is told, now or at the next visit)
+	})().catch(() => null));
+	async function listed() {
+		const list = await o.models.list(), rec = await shownNow();
+		if (!rec) return list;
+		return list.map((e) => { const c = rec.lines[e.id], now = e.checkpoint.model, news = !Array.isArray(c) ? 'line' : e.state === 'newer' && !c.includes(now) ? 'checkpoint' : null;
+			return news ? { ...e, news, ...(rec.told[e.id] === now ? { told: true } : {}) } : e; });
+	}
+	// noted(id, 'told'): the notice of that lineage was put away (it is not said again; a mark may stay). noted(id,
+	// 'seen'): he has looked (the list opened, the notice followed, its download begun): nothing more is told of that
+	// checkpoint. true once it is kept; false where it is not (he is told once more at the next visit).
+	async function noted(id, how) {
+		const rec = await shownNow(); if (!rec || (how !== 'told' && how !== 'seen')) return false;
+		const e = (await o.models.list()).find((x) => x.id === id); if (!e) return false;
+		const now = e.checkpoint.model, c = Array.isArray(rec.lines[id]) ? rec.lines[id] : null;
+		if (how === 'told') { if (c && c.includes(now)) return true; rec.told[id] = now; }
+		else { rec.lines[id] = [...new Set([...(c || []), now])].slice(-8); delete rec.told[id]; }
+		return shownRec.set(rec);
+	}
 	// A shelf of models: what is offered and what is on this device; fetch one; remove one. (Removing the one that is
 	// loaded stops the engine. The lineage of a battle that is not over is not removed: EngineError 'playing'.)
 	const shelf = o.models ? {
-		models: () => o.models.list(),
-		fetchModel: (id, opts) => { breaking?.stop('model'); trying.clear(id); return o.models.fetch(id, opts); }, // (asked for by the visitor: it is tried again)
+		models: () => listed(), // (each entry as the shelf gives it, with `news` and `told` where there is something to tell)
+		noted,
+		fetchModel: (id, opts) => { breaking?.stop('model'); trying.clear(id); noted(id, 'seen').catch(() => {}); return o.models.fetch(id, opts); }, // (asked for by the visitor: it is tried again)
 		async removeModel(id) {
 			const k = kept.get(), now = await o.models.playing(id); // (throws for a lineage that is not on the shelf)
 			if ((battles.size && line === id) || (k && k.model === now.sha256 && Array.isArray(k.input) && k.input.some((l) => l.startsWith('>p1 ')))) throw new EngineError('playing', 'That network is playing a battle that is not over.');

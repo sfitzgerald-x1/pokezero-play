@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { boardFigures, boardChart, boardHtml, playerOf, when, against } from '../board.js';
-import { runsOn, megabytes, trained, count, setsDate, facts, factsLine, needsFetch, playing, offerHtml, modelsHtml, titleOf, titlesOf, creditsAddress, homeLink, askHtml, nameGames, nameRefused, sizeWord, shortOf, notLoaded, playWord, progressOf, stripKey } from '../first.js';
+import { runsOn, megabytes, trained, count, setsDate, facts, factsLine, needsFetch, playing, offerHtml, modelsHtml, titleOf, titlesOf, creditsAddress, homeLink, askHtml, nameGames, nameRefused, sizeWord, shortOf, notLoaded, playWord, progressOf, stripKey, isNews, newsMark } from '../first.js';
 import { createBattle, called, percentOf, hpLeft, moveInfo, speciesInfo, workedOut, statNow, standing, before, faster, soleAbility, typesOf, typesChanged, abilityOf, STATS, nextToxic, turnsAsleep, heldBy, BINDS, conditionsOf, bindTurn, wishLeft, restLeft, abilityHold, weatherIdle, weatherMayIdle, weatherNow, sleepLasts, LASTS } from '../model.js';
 import { MOVES, SPECIES, HPIVS } from '../data.js';
 import { chart, versus, timesText } from '../model.js';
@@ -1090,4 +1090,27 @@ test('the first screen\'s button says a download\'s size; a chosen network is "C
 	const m = createBattle(); m.told('This device could not load it. The 10M plays.');
 	assert.deepEqual(m.state.history.map((r) => [r.turn, r.kind, r.side, r.text, r.sub]), [[0, 'note', '', 'This device could not load it. The 10M plays.', true]]);
 	assert.deepEqual(rowsOf(m.state.history, 0).map((r) => r.text), ['This device could not load it. The 10M plays.']);
+});
+test('what is new since his last visit: the line\'s words for a new model and a newer checkpoint, the count on the chip, the entry\'s mark', () => {
+	const T47 = 'Gen 3 \u00b7 Apr 2026 \u00b7 47M', T10 = 'Gen 3 \u00b7 Apr 2026 \u00b7 10M';
+	const a = { id: 'g', name: 'PokeZero', checkpoint: { model: 'g165', games: 165000000, title: T10 }, parameters: 10000000, bytes: 42288924, where: 'device', state: 'kept', score: null, meta: null };
+	const b = { id: 'g47', name: 'PokeZero', checkpoint: { model: 'g175', games: 175000000, title: T47 }, parameters: 46669771, bytes: 187405909, where: 'device', state: 'absent', score: null, meta: null };
+	const text = (html) => html.replace(/<[^>]*>/g, '|').replace(/\|+/g, '|').replace(/^\||\|$/g, '');
+	// a new model: its title and megabytes from the entry, "See it" and "Not now"; no word the entry does not give
+	const n = offerHtml({ ...b, news: 'line' }, { mode: 'news' });
+	assert.equal(text(n), `New model|${T47}|187 MB|See it|Not now`); assert.ok(n.includes('class="dl news"') && n.includes('data-model="see" data-id="g47"') && n.includes('data-model="notnow"') && !/strong|larg|fast|better/i.test(n));
+	// a newer checkpoint of one he has: "Update" fetches it, as the list's own button does
+	const u = offerHtml({ ...a, state: 'newer', has: 'older', news: 'checkpoint' }, { mode: 'news' });
+	assert.equal(text(u), `Updated model|${T10}|42 MB|Update|Not now`); assert.ok(u.includes('data-model="fetch" data-id="g"') && u.includes('data-model="notnow"'));
+	// no megabytes where the entry gives none; an id where it gives no title; a title is written as text
+	assert.equal(text(offerHtml({ ...b, bytes: 0, news: 'line' }, { mode: 'news' })), `New model|${T47}|See it|Not now`);
+	assert.equal(text(offerHtml({ id: 'x', name: 'N', checkpoint: { model: 'x9' }, bytes: 5e6, where: 'device', news: 'line' }, { mode: 'news' })), 'New model|x9|5.0 MB|See it|Not now');
+	assert.ok(offerHtml({ ...b, checkpoint: { model: 'm', title: '<b>"x"' }, news: 'line' }, { mode: 'news' }).includes('&lt;b&gt;&quot;x&quot;'));
+	// the count on the chip: of what is new, whatever else the list holds; updates only where all of it is updates
+	const L = { ...b, news: 'line' }, C = { ...a, news: 'checkpoint' };
+	for (const [list, says] of [[[], ''], [null, ''], [[a, b], ''], [[a, L], '1 new'], [[L, { ...L, id: 'k' }], '2 new'], [[C], '1 update'], [[C, { ...C, id: 'k' }], '2 updates'], [[C, L], '2 new'], [[{ ...a, news: 'other' }, { ...b, news: true }], '']]) assert.equal(newsMark(list), says);
+	assert.ok(isNews(L) && isNews(C) && !isNews(a) && !isNews(null) && !isNews({ news: 'yes' }));
+	// the list: the entry that is a new model is marked "New"; a newer checkpoint is said by its state, as before
+	const list = modelsHtml([a, L], 'g', {}); assert.equal((list.match(/<span class="nwm">New<\/span>/g) || []).length, 1); assert.ok(list.indexOf('class="nwm"') > list.indexOf(T47));
+	assert.ok(!modelsHtml([a, b], 'g', {}).includes('nwm') && !modelsHtml([{ ...C, state: 'newer', has: 'older' }], 'g', {}).includes('nwm') && modelsHtml([{ ...C, state: 'newer', has: 'older' }], 'g', {}).includes('Update out'));
 });

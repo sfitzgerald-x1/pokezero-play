@@ -23,7 +23,7 @@ import { createBattle, toId, called } from './model.js';
 import { createView, turningPoints } from './view.js';
 import { rollScene, isScene } from './terrain.js';
 import { pickTrack } from './sound.js';
-import { needsFetch, playing, factsLine, runsOn, titlesOf, titleOf, creditsAddress, homeLink, nameRefused, shortOf, notLoaded, playWord } from './first.js';
+import { needsFetch, playing, factsLine, runsOn, titlesOf, titleOf, creditsAddress, homeLink, nameRefused, shortOf, notLoaded, playWord, isNews, newsMark } from './first.js';
 import { setSpriteSource } from './sprites.js';
 
 export const MIN_WIDTH = 900;
@@ -313,7 +313,7 @@ export function mountStage(root, options) {
 			view.setScene(options.terrain === false ? null : isScene(options.scene) ? options.scene : rollScene(d.id)); // the same place and hour the battle will stand in
 			showFirst(); view.nameGames(name, games); if (went) view.focusPlay();
 			const l = lineNow(), several = !!lines && lines.length > 1;
-			if (l && !offered && (needsFetch(l) || (l.where === 'device' && l.state === 'newer'))) { offered = true; setTimeout(() => { if (my === token && view.getPhase() === 'first' && !fetching) view.offer(l, { mode: needsFetch(l) ? 'offer' : 'update', several }); }, options.offerAfter ?? 900); } // his team first, then the offer
+			if (l && !offered && (needsFetch(l) || (l.where === 'device' && l.state === 'newer' && !(info && info.news === true)))) { offered = true; setTimeout(() => { if (my === token && view.getPhase() === 'first' && !fetching) { view.offer(l, { mode: needsFetch(l) ? 'offer' : 'update', several }); newsLine(); } }, options.offerAfter ?? 900); } /* an engine that tells what is new (`describe().news`) has a newer checkpoint said by the line, once: the panel does not come up unasked there */ // his team first, then the offer
 		} catch (error) {
 			if (my !== token) return;
 			if (asking && error && error.code === 'name') { asking = 'ask'; askWhy = nameRefused(error.why, error.message); name = guest; firstScreen(); return; } // refused from the panel: said there, and the panel stays
@@ -343,19 +343,34 @@ export function mountStage(root, options) {
 			if (error && error.code === 'aborted') fallBack(); /* stopped: the choice is back with one that is on the device */ showFirst(); if (error && error.code !== 'aborted') { if (thenPlay) failedPlay = id; view.progress(l, { mode: 'failed', code: error.code }); }
 		}
 	}
-	function playNow() { const l = lineNow(); if (fetching || !firstMons().length) return; if (needsFetch(l)) fetchLine(l.id, true); else begin(); }
+	function playNow() { const l = lineNow(); if (fetching || !firstMons().length) return; if (newsUp) noteNews('told', untold()); /* he played past the line: it is not said again */ if (needsFetch(l)) fetchLine(l.id, true); else begin(); }
 	const canList = () => !!lines && lines.some((x) => x.where === 'device'); // a list is of models that play on the device
 	const choices = () => !!lines && lines.filter((x) => x.where === 'device').length > 1; // more than one network to choose between
 	const inHand = () => !!held && choices(); // a battle with a choice beside it: nothing is chosen or removed until the next first screen, and the chip is a label
-	{ const write = view.progress; view.progress = (line, s) => { if (!view.progressKeep(line, s)) write(line, s); }; } // a strip that stands keeps its elements as progress comes
-	{ const first0 = view.first; view.first = (mons, s) => first0(mons, s && s.play && s.play !== 'Play' ? { ...s, play: playWord(lineNow()) } : s); } // where the button is a download it says the download's size
-	{ const set = view.setModel; view.setModel = (l, list = true) => set(l, list && !inHand(), choices()); } // the chip that names the network: a label in such a battle, and marked where it opens a choice
+	// WHAT IS NEW SINCE HIS LAST VISIT (README, "What is new"). The engine marks an entry `news`. The newest listed (the
+	// last) is said once, in one quiet line in the strip's place, on the first screen with the six: never in a battle,
+	// with a panel or the list up, or while a download's strip stands. What he does with it is told to the engine
+	// (`noted`): 'seen' when the list is opened (the line and the chip's count are gone for good), 'told' when the line
+	// is put away or played past (the count stays until the list is opened). `newsSaid` is what this visit has told.
+	const newsSaid = new Map(); let newsUp = '', stripUp = '';
+	const news = () => (lines || []).filter((l) => l.where === 'device' && isNews(l) && newsSaid.get(l.id) !== 'seen');
+	const untold = () => news().filter((l) => !l.told && newsSaid.get(l.id) !== 'told');
+	function noteNews(how, list) { for (const l of list) { newsSaid.set(l.id, how); try { Promise.resolve(typeof engine.noted === 'function' ? engine.noted(l.id, how) : null).catch(() => {}); } catch { /* not kept: he is told once more at his next visit */ } } }
+	function newsLine() {
+		const due = !held && asking !== 'ask' && view.getPhase() === 'first' && firstMons().length > 0 && !fetching && !stripUp && !view.isModalOpen(), l = due ? untold().pop() : null;
+		if (l) { newsUp = l.id; view.progress(l, { mode: 'news' }); } else if (newsUp) { newsUp = ''; if (!stripUp) view.progress(null); }
+		view.setModel(lineNow(), canList());
+	}
+	{ const write = view.progress; view.progress = (line, s) => { const news = !!line && !!s && s.mode === 'news'; stripUp = line && s && !news ? String(s.mode || 'strip') : ''; if (!news) newsUp = ''; if (!view.progressKeep(line, s)) write(line, s); }; } // a strip that stands keeps its elements as progress comes
+	{ const first0 = view.first; view.first = (mons, s) => { first0(mons, s && s.play && s.play !== 'Play' ? { ...s, play: playWord(lineNow()) } : s); if (!fetching) stripUp = ''; newsLine(); }; } // where the button is a download it says the download's size
+	{ const set = view.setModel; view.setModel = (l, list = true) => set(l, list && !inHand(), choices(), held || newsUp ? '' : newsMark(news())); } // the chip that names the network: a label in such a battle, and marked where it opens a choice
 	async function modelAct(act, id, from) {
 		const l = lineNow(), several = !!lines && lines.length > 1, list = () => view.models(lines, lineNow().id, {});
-		if (act === 'list') { if (canList() && !inHand()) list(); return; }
-		if (act === 'close' || act === 'later') { view.modal(''); if (act === 'later') { failedPlay = ''; view.progress(null); if (fallBack() && view.getPhase() === 'first') showFirst(); } return; }
+		if (act === 'list' || act === 'see') { if (canList() && !inHand()) { noteNews('seen', news()); list(); newsLine(); } return; } // the list opened is what is new seen: the entries are still marked in it
+		if (act === 'notnow') { noteNews('told', untold()); newsLine(); return; }
+		if (act === 'close' || act === 'later') { view.modal(''); if (act === 'later') { failedPlay = ''; view.progress(null); if (fallBack() && view.getPhase() === 'first') showFirst(); } newsLine(); return; }
 		if (act === 'cancel') { fetching?.abort(); return; }
-		if (act === 'fetch') { const want = id || (l && l.id); fetchLine(want, from === 'strip' && failedPlay === want); return; }
+		if (act === 'fetch') { const want = id || (l && l.id); noteNews('seen', news().filter((x) => x.id === want)); if (newsUp) noteNews('told', untold()); fetchLine(want, from === 'strip' && failedPlay === want); return; }
 		if (act === 'use') { if (inHand()) return; { const was = lineNow(); if (onHand(was) && was.id !== id) before = was.id; } using = id; store.set('line', id); boardKept = null; if (view.getPhase() === 'first') showFirst(); else view.setModel(lineNow(), canList()); list(); return; }
 		if (act === 'remove' && !inHand() && typeof engine.removeModel === 'function') { await engine.removeModel(id); lines = await engine.models(); fallBack(); if (view.getPhase() === 'first') showFirst(); list(); }
 		void several;
@@ -394,7 +409,7 @@ export function mountStage(root, options) {
 			// choice goes back to that one and it is said once.
 			{ const asked = lineNow(), on = lines && b.line ? lines.find((x) => x.id === b.line) : null; held = on ? on.id : asked ? asked.id : '';
 				if (on && b.fell && asked && on.id !== asked.id) { using = on.id; store.set('line', on.id); boardKept = null; fell = notLoaded((lines.find((x) => x.id === b.fell.from)) || asked, on, b.fell.lost === true); }
-				if (inHand()) view.setModel(lineNow(), canList()); }
+				newsUp = ''; view.setModel(lineNow(), canList()); }
 			battle = b; name = b.name || name; view.setName(name); options.onName?.(name); view.setLeave(canLeave());
 			view.setScene(options.terrain === false ? null : isScene(options.scene) ? options.scene : rollScene(b.id)); // the place and hour are rolled from the battle's own id: the same when it is brought back
 			tune(); // and its music, if sound and music are on
