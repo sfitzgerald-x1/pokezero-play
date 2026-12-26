@@ -20,6 +20,9 @@ export const count = (n) => (!n ? '' : n >= 1e9 ? `${(n / 1e9).toFixed(1)}B` : n
 export const trained = (games) => (games ? `${count(games)} games` : '');
 const onDevice = (l) => l.where === 'device';
 export const needsFetch = (l) => !!l && onDevice(l) && l.state === 'absent';
+// THE FIRST SCREEN'S BUTTON: "Play", or the download of a network that is not on the device, with its size where
+// its entry gives one ("Download and play \u00b7 187 MB").
+export const playWord = (l) => (!needsFetch(l) ? 'Play' : l.bytes > 0 ? `Download and play \u00b7 ${megabytes(l.bytes)}` : 'Download and play');
 // WHAT A CHECKPOINT IS CALLED where a visitor reads it. Its id ("g165") is what records keep; a visitor reads the
 // TITLE its lineage's entry gives: `checkpoint.title` for the one it offers ("Gen 3 \u00b7 Apr 2026 \u00b7 10M"), `titles[id]` for an
 // older one. Where no title is given it is the id. The full public name (`checkpoint.name`) is said once, on a
@@ -49,7 +52,28 @@ export const factsHtml = (l) => `<span class="facts4">${facts(l).map((f) => `<sp
 // the same in one line, for a row that has to be short (the board's choice between lineages)
 export const factsLine = (l) => facts(l).filter((f) => !f.dim).map((f) => (/^vs /.test(f.k) ? `${f.n} ${f.k}` : /sets$/.test(f.k) ? `${f.n} sets` : /games/.test(f.k) ? `${f.n} games` : f.n)).join(' · ');
 
-const WHY = { unreachable: 'It could not be reached.', size: 'What came was not the whole file.', checksum: 'What came was not the file.', aborted: '', storage: '' };
+// THE PLAIN WORD ON AN ENTRY, where the list holds more than one network that plays on the device: what is certain of
+// it beside the others, from the entries' own figures and nothing else. The one with the smallest file is the
+// "Smaller download" (its megabytes stand among its facts, and are not said again); the one with the most parameters (where every entry gives its count; else the one with the
+// largest file) is the "Larger network"; among three or more they are the "Smallest" and the "Largest", and one
+// between them has no word. One alone has no word, and neither have two of a size. That one is STRONGER is never
+// said by a word: that is a figure's to say (its score, among its facts).
+export function sizeWord(lines, l) {
+	const dev = (lines || []).filter((x) => onDevice(x) && x.bytes > 0), me = l && dev.find((x) => x.id === l.id); if (!me || dev.length < 2) return '';
+	const by = dev.every((x) => x.parameters > 0) ? (x) => x.parameters : (x) => x.bytes, small = Math.min(...dev.map((x) => x.bytes)), big = Math.max(...dev.map(by));
+	const least = dev.filter((x) => x.bytes === small), most = dev.filter((x) => by(x) === big), many = dev.length > 2, isLeast = least.length === 1 && least[0] === me, isMost = most.length === 1 && most[0] === me;
+	if (isLeast && !isMost) return `${many ? 'Smallest' : 'Smaller'} download`;
+	if (isMost && !isLeast) return `${many ? 'Largest' : 'Larger'} network`;
+	return '';
+}
+// A NETWORK IN A FEW LETTERS, where a line has no room for its title ("Stop \u00b7 keep the 10M"): the count of its
+// parameters where its entry gives one, as "the 10M"; else its title, whole.
+export const shortOf = (l) => (!l ? '' : l.parameters > 0 ? `the ${count(l.parameters)}` : titleOf(l, playing(l)));
+// A network that came down whole and that this device then could not load, where the engine went on with another.
+// `lost`: a battle in hand on it could therefore not be brought back, and this is a new one: both are said in one note.
+export const notLoaded = (from, to, lost = false) => { const s = shortOf(to), what = from ? titleOf(from) : 'it';
+	return lost ? `This device could not load ${what}, so your last battle could not be brought back. This is a new one${s ? ` against ${s}` : ''}.` : `This device could not load ${what}.${s ? ` ${s[0].toUpperCase()}${s.slice(1)} plays.` : ''}`; };
+const WHY = { unreachable: 'It could not be reached.', size: 'What came was not the whole file.', checksum: 'What came was not the file.', aborted: '', storage: '', memory: 'This device could not load it.', device: 'This device could not load it.' };
 const pub = (l) => { const c = l.checkpoint || {}; if (!c.name) return ''; return /^https:\/\/[^\s"<>]+$/.test(c.url || '') ? `<a class="pub" href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.name)}</a>` : `<span class="pub">${esc(c.name)}</span>`; };
 // THE PAGE'S CREDITS. A page that copies pictures and sounds credits their sources in a file of its own and gives
 // the screen that file's address (the option `credits`, an address as `music` is). An http or https address is
@@ -65,7 +89,7 @@ export const homeLink = (given, base) => { const o = given && typeof given === '
 const eg = (l) => (l.example ? '<span class="lab eg">Example, not a real model</span>' : '');
 
 // The panel over the first screen. mode: 'offer' (not on this device), 'update' (an older checkpoint is kept and a
-// newer one is out), 'progress' (coming down), 'failed'.
+// newer one is out), 'progress' (coming down; `keep`: what stopping keeps, where another network is on the device), 'failed'.
 // ---------- the name, asked once ----------
 // A first visit plays under a name the page made. Before any six is dealt he is asked once, with that name in the
 // field ready to type over; he can always go on without typing. The words say what a name is for and that it is
@@ -81,10 +105,15 @@ export function askHtml(name, s = {}) {
 		<p class="fine" id="pz-ask-fine">Type over it, or play as a guest<span class="bykey">: <span class="keycap">Enter</span></span>. Letters, digits and spaces, up to 18. Asked once.</p>
 		<p class="why" id="pz-ask-why" role="alert"${s.why ? '' : ' hidden'}>${esc(s.why || '')}</p></div>`;
 }
+// A download's progress as the strip says it: the megabytes that have come, the megabytes in all, the bar's width.
+// The strip is written once and then only these change (view.js `progressKeep`), so they are worked out in one place.
+export const progressOf = (l, s = {}) => { const got = s.received || 0, total = s.total || (l && l.bytes) || 0, k = total ? Math.min(1, got / total) : 0; return { got: megabytesFine(got), total: megabytesFine(total), width: `${(100 * k).toFixed(1)}%` }; };
+// What makes a strip this download's own: the network, the whole it speaks of, and the words on its way out.
+export const stripKey = (l, s = {}) => [l ? l.id : '', progressOf(l, s).total, s.keep || ''].join('|');
 export function offerHtml(l, s = {}) {
 	const mode = s.mode || 'offer';
-	if (mode === 'progress') { const got = s.received || 0, total = s.total || l.bytes, k = total ? Math.min(1, got / total) : 0;
-		return `<div class="dl" role="status"><span class="nm">${esc(l.name)} <span class="lab">${esc(titleOf(l))}</span></span><span class="pb"><i style="width:${(100 * k).toFixed(1)}%"></i></span><span class="n"><b>${megabytesFine(got)}</b> of ${megabytesFine(total)} MB</span><button type="button" class="chip" data-model="cancel">Cancel</button></div>`; }
+	if (mode === 'progress') { const p = progressOf(l, s);
+		return `<div class="dl" role="status" data-strip="${esc(stripKey(l, s))}"><span class="nm">${esc(l.name)} <span class="lab">${esc(titleOf(l))}</span></span><span class="pb"><i style="width:${p.width}"></i></span><span class="n"><b>${p.got}</b> of ${p.total} MB</span><button type="button" class="chip" data-model="cancel">${s.keep ? `Stop \u00b7 keep ${esc(s.keep)}` : 'Cancel'}</button></div>`; }
 	if (mode === 'failed') return `<div class="dl failed" role="alert"><span class="nm">${esc(l.name)} did not arrive. ${WHY[s.code] || ''}</span><button type="button" class="btn primary" data-model="fetch">Try again</button><button type="button" class="chip" data-model="later">Not now</button></div>`;
 	const update = mode === 'update';
 	return `<div class="shade soft" data-model="later"></div><div class="offer" role="dialog" aria-label="${update ? 'An update to the model' : 'Download the model'}">
@@ -99,7 +128,9 @@ export function offerHtml(l, s = {}) {
 // WHERE THE BOT RUNS, in words, from what the engine says of itself (describe().kind). A visitor's page runs it on
 // his device. A server or a recording is a development page and is marked as one, so that the two are never taken
 // for each other.
-export const runsOn = (kind) => (kind === 'browser' ? { words: 'on this device', dev: false } : kind === 'server' ? { words: 'on a server \u00b7 development', dev: true } : kind === 'replay' ? { words: 'a recording \u00b7 development', dev: true } : { words: '', dev: false });
+// `words` are for a line that says where the bot runs (under Play: "… · runs on this device"; in the list "On this
+// device" says that a network is KEPT, so the line says "runs"); `label` is the short form beside the game's name in the bar.
+export const runsOn = (kind) => (kind === 'browser' ? { words: 'runs on this device', label: 'on this device', dev: false } : kind === 'server' ? { words: 'on a server \u00b7 development', dev: true } : kind === 'replay' ? { words: 'a recording \u00b7 development', dev: true } : { words: '', dev: false });
 // The list of models: one entry for each lineage that plays ON THE DEVICE (one that plays on a server is not a
 // visitor's choice and is not listed). `using` is the lineage that will play.
 export function modelsHtml(lines, using, s = {}) {
@@ -111,9 +142,9 @@ export function modelsHtml(lines, using, s = {}) {
 			if (here && l.state === 'absent') acts.push(`<button type="button" class="chip" data-model="fetch" data-id="${esc(l.id)}">Download · ${megabytes(l.bytes)}</button>`);
 			if (here && l.state === 'newer') acts.push(`<button type="button" class="chip" data-model="fetch" data-id="${esc(l.id)}">Update · ${megabytes(l.bytes)}</button>`);
 			if (here && l.state !== 'absent') acts.push(`<button type="button" class="chip" data-model="remove" data-id="${esc(l.id)}">Remove</button>`);
-			acts.push(on ? '<span class="lab using">Playing</span>' : `<button type="button" class="chip" data-model="use" data-id="${esc(l.id)}">Play this</button>`);
+			acts.push(on ? `<span class="lab using">${needsFetch(l) ? 'Chosen' : 'Playing'}</span>` /* chosen, and playing only once it is here */ : `<button type="button" class="chip" data-model="use" data-id="${esc(l.id)}">Play this</button>`);
 		}
-		return `<div class="ml ${on ? 'on' : ''} ${l.example ? 'eg' : ''}"><span class="hd"><span class="t">${esc(l.name)}</span><span class="lab ckl">${esc(titleOf(l))}</span>${eg(l)}<span class="lab mst ${here && l.state === 'kept' ? 'kept' : ''} ${l.state === 'newer' ? 'newer' : ''}">${state}</span></span>
+		return `<div class="ml ${on ? 'on' : ''} ${l.example ? 'eg' : ''}"><span class="hd"><span class="t">${esc(l.name)}</span><span class="lab ckl">${esc(titleOf(l))}</span>${eg(l)}${sizeWord(lines, l) ? `<span class="lab szw">${esc(sizeWord(lines, l))}</span>` : ''}<span class="lab mst ${here && l.state === 'kept' ? 'kept' : ''} ${l.state === 'newer' ? 'newer' : ''}">${state}</span></span>
 			${pub(l)}${factsHtml(l)}<span class="acts">${acts.join('')}</span></div>`; };
 	return `<div class="shade" data-model="close"></div><div class="models" role="dialog" aria-label="Models"><div class="hh"><span class="t">Models</span><button type="button" class="chip" data-model="close" aria-label="Close the models">Close<span class="keycap">Esc</span></button></div>${lines.filter(onDevice).map(row).join('')}</div>`;
 }

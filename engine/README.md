@@ -180,10 +180,29 @@ touched. A screen finds these by `typeof engine.models === 'function'`.
   by its path under the page (`local/bot/pokezero.zip`), or by its name alone when it lies elsewhere; the uncut
   words go to the console (`plainWords` in `model-loader.js`, which `EngineError` and `ModelError` both pass
   their message through, as a battle's `refused` and `failed` events do).
-- `removeModel` forgets every checkpoint of that lineage. A battle in hand under it stays in hand and comes back
-  when the model is on the device again.
-- `line` in `start` says which lineage plays; left out, the one last played, else the first with a file on the
-  device, else the first listed. While only an earlier checkpoint is kept, that one plays (and the record of the
+- `removeModel` forgets every checkpoint of that lineage. The lineage of a battle that is not over is not removed:
+  it rejects with `EngineError` `playing` (the battle could not be played on), and nothing is forgotten.
+- `line` in `deal` and in `start` says which lineage is wanted; left out, the one last played, else the first with
+  a file on the device, else the first listed. Each answers `line`: the deal's, the lineage its six are for; the
+  battle's, the lineage it is played on. A BATTLE THAT IS NOT OVER KEEPS THE LINEAGE IT BEGAN WITH, whatever is
+  asked for: its `deal` (`started: true`) and its `start` answer that lineage, and a screen shows that network
+  for it. Choosing another network takes effect with the next battle, and asks for none of its file until then.
+  A deal is the name's: the same six whichever lineage asks; `games` is the name's count on the lineage asked.
+  A lineage's entry may name a bot folder of its own (`bot`, found from the page's folder): its inputs file
+  and its tables.
+- THE NOTE OF TRYING. A network may be more than a device can hold: the browser then ends the page while the
+  network is brought up, and no code of the page's hears of it. So before any lineage but the first listed is
+  brought up, the engine keeps a note on the device, and takes it away at that network's first answer: the worker
+  runs the network once as it brings it up, so a battle brought back after a reload needs no choice of the visitor's
+  for the note to go. A `start`
+  that finds the note does not try that lineage: the first listed plays, and the battle carries
+  `fell: { from, why: 'device', lost? }` beside its `line`. A screen then puts the visitor's choice back to `line` and
+  says so once. The lineage is tried again only when the visitor has chosen it anew (a `deal` or `start` asked
+  for another lineage, then for that one again), or asked for it with `fetchModel`. A battle in hand on a
+  lineage that fell cannot be played on by another network: it is given up, and `fell.lost` is true where the
+  visitor had chosen in it. The engine says no `note` for it: the words are the screen's.
+  A failure the page lives to tell (a file that would not load, a worker that said why) is an `EngineError` as
+  before, and leaves no note. While only an earlier checkpoint is kept, that one plays (and the record of the
   game names it) until the newer has been fetched. The six of a deal do not depend on the lineage.
 - `describe().model` is `{ name, sha256, line }` of what would play now; read it at each start.
 - A record's `model` carries the same three, so a board can file a game under its lineage and checkpoint.

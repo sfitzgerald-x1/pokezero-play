@@ -6,10 +6,11 @@ import { createSound, musicLaw } from './sound.js';
 import { tabsHtml, boardHtml } from './board.js';
 import * as BD from './breakdown.js';
 import { offerHtml, modelsHtml, playing, titleOf, askHtml, nameGames } from './first.js';
+import { progressOf, stripKey } from './first.js';
 import { footing } from './ground.js';
 import { drawTerrain, isScene } from './terrain.js';
 import { chart, turningPoints } from './chart.js';
-import { phoneMode, phoneLayout, phoneClear, phoneCard } from './phone.js'; // [phone]
+import { phoneMode, phoneLayout, phoneClear, phoneCard, phoneList } from './phone.js'; // [phone]
 
 const TYPE = { Normal: '#a8a878', Fire: '#f08030', Water: '#6890f0', Electric: '#f8d030', Grass: '#78c850', Ice: '#98d8d8', Fighting: '#d0483c', Poison: '#b060c0', Ground: '#e0c068', Flying: '#a890f0', Psychic: '#f85888', Bug: '#a8b820', Rock: '#b8a038', Ghost: '#8a70b8', Dragon: '#8058f8', Dark: '#8a7060', Steel: '#b8b8d0' };
 // One of the other side's Pokemon that has not been seen yet: a small ball, drawn here (two halves, a band, a button), in the other side's teal.
@@ -688,6 +689,12 @@ export function createView(root, on) {
 	const warnSay = () => { toast(S.tieSay, true); clearTimeout(toastTimer); warned = true; };
 	new MutationObserver(() => { if (warnDue()) warnSay(); else if (warned && pz.dataset.phase !== 'choose') { warned = false; clearToast(); } }).observe(pz, { attributes: true, attributeFilter: ['data-phase'] });
 	new MutationObserver(() => { if (warned && !el.toast.classList.contains('on') && warnDue()) warnSay(); }).observe(el.toast, { attributes: true, attributeFilter: ['class'] });
+	// A NOTE THAT STAYS (`noteStay`: a thing he must not miss, said once of a battle at its start). It is the quiet note,
+	// not timed: it stands from when it is said until his next choice has been taken, and is said again where another
+	// note has come and gone meanwhile. The end of the battle and the first screen put it away.
+	let kept = '', keptSeen = false; const keptSay = () => { toast(kept, true); clearTimeout(toastTimer); };
+	new MutationObserver(() => { if (!kept) return; const p = pz.dataset.phase; if (p === 'choose') keptSeen = true; else if (keptSeen || p === 'over' || p === 'first' || p === 'load') { kept = ''; keptSeen = false; clearToast(); return; } if (!el.toast.classList.contains('on')) keptSay(); }).observe(pz, { attributes: true, attributeFilter: ['data-phase'] });
+	new MutationObserver(() => { if (kept && !el.toast.classList.contains('on') && !warnDue()) keptSay(); }).observe(el.toast, { attributes: true, attributeFilter: ['class'] });
 	for (const part of [el.over, el.first]) new MutationObserver(replaceToast).observe(part, { childList: true, subtree: true }); // the end frame comes up, a turn of the breakdown is opened, the six are dealt
 
 	// ---------- the history ----------
@@ -1363,11 +1370,16 @@ export function createView(root, on) {
 		},
 		phase(p) { pz.dataset.phase = p; if (p === 'play' && (!el.toast.classList.contains('calm') || el.toast.dataset.help || el.toast.dataset.limit /* [phone] a phone's note of the turn limit is of the choice: it goes when the turn plays */)) clearToast(); if (p === 'over') wxSet(null); /* at the end the weather's marks stop: nothing moves behind the end frame */ }, getPhase: () => pz.dataset.phase,
 		note(text) { toast(text, true); }, // a line the engine wants said once, quietly
+		noteStay(text) { kept = String(text || ''); keptSeen = pz.dataset.phase === 'choose'; if (kept) keptSay(); }, // a quiet note that is not timed: it stays until his next choice
+		// A strip that is coming down keeps its elements: where the strip that stands is this download's own (the same
+		// network, total and words), only its figure and its bar's width are changed, and true is returned; so a press that
+		// goes down on its button and comes up after more has come is still a press (progress comes many times a second).
+		progressKeep(line, s) { const dl = line && s && s.mode === 'progress' ? el.first.querySelector('.dlbox .dl[data-strip]') : null; if (!dl || dl.dataset.strip !== stripKey(line, s)) return false; const p = progressOf(line, s), n = dl.querySelector('.n b'), bar = dl.querySelector('.pb i'); if (!n || !bar) return false; if (n.textContent !== p.got) n.textContent = p.got; if (bar.style.width !== p.width) bar.style.width = p.width; return true; },
 		present, chosen, canSwitch, toast, refusedWhy, retold: history, caption, play, release, sync, sheet, team, filter, finish, message, layout,
 		// the first screen, the model's panels and the leaderboard's sheet
 		first, modal, board,
 		ask(name, s) { ask(name, s); }, nameGames(name, games) { nameLine(name, games); }, focusPlay() { askGone(); el.first.querySelector('[data-play]')?.focus(); },
-		offer(line, s) { modal(offerHtml(line, s)); }, models(lines, using, s) { modal(modelsHtml(lines, using, s)); },
+		offer(line, s) { modal(offerHtml(line, s)); }, models(lines, using, s) { modal(modelsHtml(lines, using, s)); if (pz.dataset.phone) phoneList(el.modal, lines); /* [phone] what a download costs and keeps, said before it */ },
 		progress(line, s) { const d = el.first.querySelector('.go'); if (!d) return; let box = el.first.querySelector('.dlbox'); if (!line) { box?.remove(); return; } if (!box) { box = document.createElement('div'); box.className = 'dlbox'; box.addEventListener('click', (ev) => { const b = ev.target.closest('[data-model]'); if (b) on.model(b.dataset.model, b.dataset.id, 'strip'); }); d.before(box); } box.innerHTML = offerHtml(line, s); },
 		// Before a choice of his has been taken there is nothing to give up (on an engine that says so): the control is "Leave"
 		setLeave(yes) { giveUp = yes ? 'Leave' : 'Forfeit'; if (!el.forfeit.classList.contains('armed')) el.forfeit.textContent = giveUp; },
@@ -1383,9 +1395,9 @@ export function createView(root, on) {
 		setFoe(mode) { foeWanted = mode === false || mode === '' || mode === 'plate' ? '' : 'column'; layout(); },
 		setBoard(yes) { boardOn = !!yes; el.histTabs.innerHTML = tabsHtml('hist', boardOn); el.boardBtn.hidden = !boardOn || pz.dataset.phase === 'first' || pz.dataset.phase === 'over'; if (pz.dataset.phase === 'first') el.board.hidden = !boardOn; },
 		// The bar's chip for the model that plays: its lineage's name and what its checkpoint is called. Where the checkpoint has a TITLE and the lineage's name is the bar's own ("PokeZero", at its left end), the chip says the title alone: the name is not said twice, and the room goes to "Your chance". With no list to open it is a label, not a control.
-		setModel(line, list = true) { el.modelBtn.hidden = !line; el.modelBtn.disabled = !list; if (!line) return; const id = playing(line), called = titleOf(line, id), alone = called !== id && line.name === pz.querySelector('.top .title').textContent;
-			el.modelBtn.innerHTML = `${alone ? '' : esc(line.name) + ' '}<span class="ck">${esc(called)}</span>`; el.modelBtn.classList.toggle('alone', alone); el.modelBtn.setAttribute('aria-label', `${line.name} ${called}`); },
-		setWhere(w) { el.where.textContent = w.words; el.where.classList.toggle('dev', !!w.dev); el.where.hidden = !w.words; },
+		setModel(line, list = true, choice = false) { el.modelBtn.hidden = !line; el.modelBtn.disabled = !list; if (!line) return; /* choice: the list holds more than one network: the chip carries a mark that it opens one */ const id = playing(line), called = titleOf(line, id), alone = called !== id && line.name === pz.querySelector('.top .title').textContent;
+			el.modelBtn.innerHTML = `${alone ? '' : esc(line.name) + ' '}<span class="ck">${esc(called)}</span>${list && choice ? '<span class="car" aria-hidden="true"></span>' : ''}`; el.modelBtn.classList.toggle('alone', alone); el.modelBtn.setAttribute('aria-label', `${line.name} ${called}${list && choice ? ': choose a network' : ''}`); },
+		setWhere(w) { el.where.textContent = w.label || w.words; el.where.classList.toggle('dev', !!w.dev); el.where.hidden = !w.words; },
 		isModalOpen: () => pz.dataset.modal === 'open', isBoardOpen: () => pz.dataset.sheet === 'open' && pz.dataset.sheetkind === 'board',
 		stepTurn(n) { if (end && end.sel) selectTurn(end.sel + n); },
 		isPhone: () => !!pz.dataset.phone, /* the phone's arrangement is on (it sets data-phone from the screen's own measure) */

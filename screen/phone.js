@@ -6,7 +6,23 @@
 //   wide   sideways, or any short window: the desktop's arrangement with one thin tray row
 // With neither, the screen is the desktop's and nothing here applies. Nothing here applies either unless
 // phone.css is linked (it sets --pz-phone), so a page that has not taken the phone layout sees no change.
+import { megabytes, shortOf } from './first.js';
 const clamp = (lo, v, hi) => Math.max(lo, Math.min(hi, v));
+
+// WHAT A DOWNLOAD COSTS AND KEEPS, SAID BEFORE IT (on a phone, where megabytes are his plan's and his memory's). In a list of more than one network, an entry that is not on this device says in one
+// sentence-faced line right over its buttons: its megabytes TO DOWNLOAD, and that it stays here until he removes it
+// ("187 MB, kept on this device" read, under "Not on this device", as if the file were here already); before that,
+// only where the BROWSER ITSELF says the connection is cellular (navigator.connection.type: Android's Chrome says
+// it, an iPhone says nothing, and then nothing is said), that he is on mobile data; and after it, where the list
+// holds a smaller network, what happens if this device cannot load this one: the smaller one plays (and, where
+// that one is on the device already, his team is kept). No figure of memory is given: none is known before the download.
+export function phoneList(box, lines) {
+	const all = lines || [], kept = (x) => x.state === 'kept' || x.state === 'newer'; if (all.length < 2) return;
+	for (const row of box.querySelectorAll('.models .ml')) { const f = row.querySelector('.acts [data-model=fetch][data-id]'), acts = row.querySelector('.acts'); if (!f || !acts || row.querySelector('.cost')) continue;
+		const l = all.find((x) => x.id === f.dataset.id); if (!l || l.state !== 'absent' || !(l.bytes > 0)) continue;
+		const smaller = all.filter((x) => x.id !== l.id && x.bytes > 0 && x.bytes < l.bytes), other = smaller.find(kept) || smaller[0], to = other ? shortOf(other) : '', cell = typeof navigator !== 'undefined' && !!navigator.connection && navigator.connection.type === 'cellular';
+		const p = document.createElement('p'); p.className = 'cost'; p.textContent = `${cell ? 'You are on mobile data. ' : ''}${megabytes(l.bytes)} to download. It stays on this device until you remove it here.${to ? ` If this device cannot load it, ${to} plays${kept(other) ? ' and your team is kept' : ''}.` : ''}`; acts.before(p); }
+}
 
 // '' (the desktop's layout), 'tall' or 'wide'
 export function phoneMode(pz, W, H) {

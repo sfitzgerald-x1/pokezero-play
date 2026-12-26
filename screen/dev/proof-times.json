@@ -1,4 +1,14 @@
 {
+	"sent in longest galaxy-wide": 52,
+	"sent in longest galaxy-wide-short": 52,
+	"sent in longest galaxy": 37,
+	"sent in longest galaxy-short": 36,
+	"sent in longest 412x735": 36,
+	"networks galaxy": 34,
+	"networks galaxy-short": 34,
+	"networks galaxy-wide": 34,
+	"networks galaxy-wide-short": 34,
+	"networks 412x735": 34,
 	"long game galaxy-wide-short": 936,
 	"long game galaxy-wide": 930,
 	"long game galaxy": 814,
@@ -612,5 +622,6 @@
 	"words over the scene: a turn playing": 67,
 	"words over the scene: the first screen": 5,
 	"sent in at its longest": 139,
-	"lines beyond": 381
+	"lines beyond": 381,
+	"two networks": 28
 }

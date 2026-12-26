@@ -606,5 +606,7 @@ export function createBattle() {
 	// the simulator's, so a battle brought back does not have it; and it is never a turning point's line.
 	function said(text, side) { S.history.push({ turn: S.turn, side: side || '', kind: 'refused', text, group }); }
 
-	return { state: S, apply, request, story, said };
+	// A sentence the screen itself says of this battle (not a line of the simulator's): History keeps it, under the turn it is said in.
+	function told(text) { row('note', null, String(text), { sub: true }); }
+	return { state: S, apply, request, story, said, told };
 }

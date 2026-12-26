@@ -23,7 +23,7 @@ import { createBattle, toId, called } from './model.js';
 import { createView, turningPoints } from './view.js';
 import { rollScene, isScene } from './terrain.js';
 import { pickTrack } from './sound.js';
-import { needsFetch, playing, factsLine, runsOn, titlesOf, titleOf, creditsAddress, homeLink, nameRefused } from './first.js';
+import { needsFetch, playing, factsLine, runsOn, titlesOf, titleOf, creditsAddress, homeLink, nameRefused, shortOf, notLoaded, playWord } from './first.js';
 import { setSpriteSource } from './sprites.js';
 
 export const MIN_WIDTH = 900;
@@ -75,14 +75,21 @@ export function mountStage(root, options) {
 	//   options.first   before a battle, the place with his dealt six on show (needs engine.deal; engine.models if it has models)
 	//   options.board   a Leaderboard sheet that opens at any time (needs engine.board)
 	const firstLive = () => options.first === true && typeof engine.deal === 'function', boardLive = () => options.board === true && typeof engine.board === 'function';
-	let lines = null, using = store.get('line') || '', fetching = null, offered = false, boardQuery = { line: '', rows: 'all', name: '' }, boardKept = null, boardKey = '';
+	let lines = null, using = store.get('line') || '', held = '', before = '', fetching = null, offered = false, boardQuery = { line: '', rows: 'all', name: '' }, boardKept = null, boardKey = '';
 	const lineId = () => (lineNow() ? lineNow().id : undefined); // the lineage that plays: given to deal() and start()
 	// "Leave" is said only while nothing of his has been taken in this battle, on an engine where giving up then costs
 	// nothing. Taken: a choice he sent here that was not refused; or, in a battle brought back, what the engine says of
 	// it (battle.chosen) or a turn past the first, which no battle reaches without a choice of his.
 	let taken = 0;
 	const canLeave = () => !!(info && info.leave) && !taken && !(battle && battle.chosen) && !(model && model.state.turn > 1);
-	const lineNow = () => (lines && lines.length ? lines.find((l) => l.id === using) || lines[0] : null);
+	// The network that plays. A battle plays on its own (`held`: from its start, or from the deal that brought it back,
+	// until the next first screen), whatever is chosen now; else it is the one kept as his choice, else the first
+	// listed. `before` is the one he had before he last chose: where the chosen one's download is stopped or declined,
+	// or the chosen one is removed, the choice goes back to it if it is on the device, else to the first that is.
+	const lineNow = () => (lines && lines.length ? lines.find((l) => l.id === (held || using)) || lines[0] : null);
+	const onHand = (l) => !!l && l.where === 'device' && l.state !== 'absent';
+	const backTo = (not) => (!lines ? null : lines.find((x) => x.id === before && x.id !== not && onHand(x)) || lines.find((x) => x.id !== not && onHand(x)) || null);
+	function fallBack() { const l = lineNow(); if (held || !needsFetch(l)) return false; const to = backTo(l.id); if (!to) return false; using = to.id; store.set('line', to.id); boardKept = null; return true; }
 	const statsMode = options.stats === 'all' ? 'all' : 'speed'; // what the plates carry: the item and Speed alone (the default), or every stat
 	const view = createView(root, {
 		move(n) { choose('move', n); },
@@ -284,7 +291,7 @@ export function mountStage(root, options) {
 		askText = typed; askWhy = ''; name = wanted; asking = 'going'; view.ask(typed, { busy: true }); firstScreen();
 	}
 	async function firstScreen() {
-		const my = ++token;
+		const my = ++token; held = '';
 		if (battle) { try { battle.close(); } catch { /* already gone */ } battle = null; }
 		if (asking === 'ask') { // nothing is dealt, and nothing asked of the board, until he has gone on: the scene with no six, and the panel
 			try { info = await engine.describe(); } catch { info = null; } if (my !== token || destroyed) return;
@@ -300,7 +307,7 @@ export function mountStage(root, options) {
 			if (my !== token || destroyed) return;
 			const went = !!asking, games = Number.isInteger(d.games) ? d.games : null; // how many games the NAME has on the board, where the host says
 			if (went) { asking = ''; askText = null; view.modal(''); try { options.onAsked?.(name); } catch { /* the page's own */ } if (boardAfter) { boardAfter = false; view.sheet(true, 'board'); openBoard({}); } }
-			if (d.started) { begin(); return; } // he has already chosen in this battle: it is brought back where it stood
+			if (d.started) { if (d.line && lines && lines.some((x) => x.id === d.line)) held = d.line; /* a battle in hand plays on its own network */ begin(); return; } // he has already chosen in this battle: it is brought back where it stood
 			model = createBattle(); model.request({ side: { id: 'p1', name, pokemon: d.team } }); marks = []; seats = []; pending = null;
 			view.reset(model.state, { name, shows: 'never' });
 			view.setScene(options.terrain === false ? null : isScene(options.scene) ? options.scene : rollScene(d.id)); // the same place and hour the battle will stand in
@@ -323,28 +330,34 @@ export function mountStage(root, options) {
 	let failedPlay = '';
 	async function fetchLine(id, thenPlay) {
 		const l = lines && lines.find((x) => x.id === id); if (!l || fetching) return;
-		failedPlay = ''; fetching = new AbortController(); view.modal(''); showFirst(); view.progress(l, { mode: 'progress', received: 0, total: l.bytes });
+		const stay = (() => { const now = lineNow(), to = now && now.id === id ? backTo(id) : now; return onHand(to) && to.id !== id ? shortOf(to) : ''; })(); // what stopping keeps: the network that will play then, where one is on the device
+		failedPlay = ''; fetching = new AbortController(); view.modal(''); showFirst(); view.progress(l, { mode: 'progress', received: 0, total: l.bytes, keep: stay });
 		try {
-			const got = await engine.fetchModel(id, { onProgress: (p) => view.progress(l, { mode: 'progress', received: p.received, total: p.total }), signal: fetching.signal });
+			const got = await engine.fetchModel(id, { onProgress: (p) => view.progress(l, { mode: 'progress', received: p.received, total: p.total, keep: stay }), signal: fetching.signal });
 			fetching = null; lines = await engine.models(); if (view.getPhase() !== 'first') return;
 			view.progress(null); showFirst();
 			if (got && got.kept === false) view.note('This device would not keep it. It will play now and be fetched again next time.');
 			if (thenPlay) begin();
 		} catch (error) {
 			fetching = null; try { lines = await engine.models(); } catch { /* the list as it was */ } if (view.getPhase() !== 'first') return;
-			showFirst(); if (error && error.code !== 'aborted') { if (thenPlay) failedPlay = id; view.progress(l, { mode: 'failed', code: error.code }); }
+			if (error && error.code === 'aborted') fallBack(); /* stopped: the choice is back with one that is on the device */ showFirst(); if (error && error.code !== 'aborted') { if (thenPlay) failedPlay = id; view.progress(l, { mode: 'failed', code: error.code }); }
 		}
 	}
 	function playNow() { const l = lineNow(); if (fetching || !firstMons().length) return; if (needsFetch(l)) fetchLine(l.id, true); else begin(); }
 	const canList = () => !!lines && lines.some((x) => x.where === 'device'); // a list is of models that play on the device
+	const choices = () => !!lines && lines.filter((x) => x.where === 'device').length > 1; // more than one network to choose between
+	const inHand = () => !!held && choices(); // a battle with a choice beside it: nothing is chosen or removed until the next first screen, and the chip is a label
+	{ const write = view.progress; view.progress = (line, s) => { if (!view.progressKeep(line, s)) write(line, s); }; } // a strip that stands keeps its elements as progress comes
+	{ const first0 = view.first; view.first = (mons, s) => first0(mons, s && s.play && s.play !== 'Play' ? { ...s, play: playWord(lineNow()) } : s); } // where the button is a download it says the download's size
+	{ const set = view.setModel; view.setModel = (l, list = true) => set(l, list && !inHand(), choices()); } // the chip that names the network: a label in such a battle, and marked where it opens a choice
 	async function modelAct(act, id, from) {
 		const l = lineNow(), several = !!lines && lines.length > 1, list = () => view.models(lines, lineNow().id, {});
-		if (act === 'list') { if (canList()) list(); return; }
-		if (act === 'close' || act === 'later') { view.modal(''); if (act === 'later') { failedPlay = ''; view.progress(null); } return; }
+		if (act === 'list') { if (canList() && !inHand()) list(); return; }
+		if (act === 'close' || act === 'later') { view.modal(''); if (act === 'later') { failedPlay = ''; view.progress(null); if (fallBack() && view.getPhase() === 'first') showFirst(); } return; }
 		if (act === 'cancel') { fetching?.abort(); return; }
 		if (act === 'fetch') { const want = id || (l && l.id); fetchLine(want, from === 'strip' && failedPlay === want); return; }
-		if (act === 'use') { using = id; store.set('line', id); boardKept = null; if (view.getPhase() === 'first') showFirst(); else view.setModel(lineNow(), canList()); list(); return; }
-		if (act === 'remove' && typeof engine.removeModel === 'function') { await engine.removeModel(id); lines = await engine.models(); if (view.getPhase() === 'first') showFirst(); list(); }
+		if (act === 'use') { if (inHand()) return; { const was = lineNow(); if (onHand(was) && was.id !== id) before = was.id; } using = id; store.set('line', id); boardKept = null; if (view.getPhase() === 'first') showFirst(); else view.setModel(lineNow(), canList()); list(); return; }
+		if (act === 'remove' && !inHand() && typeof engine.removeModel === 'function') { await engine.removeModel(id); lines = await engine.models(); fallBack(); if (view.getPhase() === 'first') showFirst(); list(); }
 		void several;
 	}
 
@@ -369,13 +382,19 @@ export function mountStage(root, options) {
 		model = createBattle(); marks = []; seats = []; lockedRqid = 0; taken = 0; pending = null; presented = false; sent = false; gaveUp = false; controls = { rqid: 0, shown: false };
 		view.reset(model.state, { name, shows: info ? info.shows.chance : 'never' });
 		view.caption('Starting\u2026');
-		let loading = false, failed = false; // loading: the engine is being made ready; failed: this start has failed, and its loading words are put away
+		let loading = false, failed = false, fell = ''; // loading: the engine is being made ready; failed: this start has failed, and its loading words are put away
 		try {
 			info = await engine.describe(); view.setWhere(runsOn(info.kind)); view.setLeave(canLeave());
 			view.chance(marks, info.shows.chance); view.setPick(pick, seatLive());
 			loading = true; await engine.ready((p) => { if (my === token && !failed && p && p.total > 1) view.caption(`${p.again ? 'Trying again:' : 'Loading'} ${p.what} ${Math.round(100 * p.done / p.total)}%`); }); /* `again`: the engine is trying a piece again, and says so */ loading = false;
 			const b = await engine.start(lineId() ? { name, line: lineId() } : { name });
 			if (my !== token || destroyed) { b.close(); return; }
+			// The battle's own network from here to the next first screen: the one the engine says it plays on, else the one
+			// asked for. Where the one asked for would not load on this device and the engine went on with another, the kept
+			// choice goes back to that one and it is said once.
+			{ const asked = lineNow(), on = lines && b.line ? lines.find((x) => x.id === b.line) : null; held = on ? on.id : asked ? asked.id : '';
+				if (on && b.fell && asked && on.id !== asked.id) { using = on.id; store.set('line', on.id); boardKept = null; fell = notLoaded((lines.find((x) => x.id === b.fell.from)) || asked, on, b.fell.lost === true); }
+				if (inHand()) view.setModel(lineNow(), canList()); }
 			battle = b; name = b.name || name; view.setName(name); options.onName?.(name); view.setLeave(canLeave());
 			view.setScene(options.terrain === false ? null : isScene(options.scene) ? options.scene : rollScene(b.id)); // the place and hour are rolled from the battle's own id: the same when it is brought back
 			tune(); // and its music, if sound and music are on
@@ -386,7 +405,7 @@ export function mountStage(root, options) {
 			return;
 		}
 		view.caption('');
-		if (battle.note) view.note(String(battle.note)); // e.g. that a battle was brought back after a reload
+		if (fell) { model.told(fell); view.retold(); view.noteStay(fell); } /* a thing he must not miss: it stays until his next choice, and History keeps it */ else if (battle.note) view.note(String(battle.note)); // e.g. that a battle was brought back after a reload
 		run(my, battle);
 	}
 

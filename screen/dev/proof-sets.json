@@ -2,6 +2,7 @@
 	"how": "A set names the scenarios one kind of change can break: every scenario that opens the part of the screen the change touches, every one that reads something sharing its room (the bar's fit, when a thing is added to the bar), the audit (\"nothing cut\") and one whole battle. A change runs its set and is named; what a set leaves out is run by the whole proof. A new kind of change adds its own set here, by these rules. A name that no proof lists is an error.",
 	"first": [
 		"name asked",
+		"two networks",
 		"first screen",
 		"refused name",
 		"home and about",
@@ -33,5 +34,22 @@
 		"words over the scene: the end frame",
 		"sent in at its longest",
 		"lines beyond"
+	],
+	"models": [
+		"two networks",
+		"first screen",
+		"failed download",
+		"where it runs",
+		"a checkpoint's title",
+		"credits",
+		"home and about",
+		"name asked",
+		"a start that fails",
+		"what the chance gives up",
+		"the chance clear of the chips",
+		"your chance is drawn again",
+		"keyboard",
+		"nothing cut",
+		"whole battle 1440x900"
 	]
 }

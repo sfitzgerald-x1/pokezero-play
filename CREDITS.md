@@ -88,6 +88,10 @@ recording stands behind any of them. (The music is apart from this: see above.)
 - **PokeZero `gen3-rb-2026-04-v5-10m`**, by Scott Fitzgerald: https://huggingface.co/scottfitz/pokezero at commit
   `5462b7d83dab17d3ba30c6573bb314a91bf7d04a`, under CC BY-NC 4.0 as its card says. The page's build takes the
   network's file, its tables and its reader from there, and the page serves them itself.
+- **PokeZero `gen3-rb-2026-04-v5-47m-175m`**, by Scott Fitzgerald: a larger network from the same place,
+  https://huggingface.co/scottfitz/pokezero at commit `0a45b33a985e1ce46f21318e05906a5a7357143c`, under CC BY-NC 4.0
+  as its card says. Where a site's build offers it beside the first, the build takes its file, its inputs file
+  and its tables' contract from there, and the page serves them itself to a visitor who asks for it.
 - **The Python that reads a battle for it:** https://github.com/sfitzgerald-x1/pokezero at commit
   `05b894539059c602e92d3a83f5d5cb37ac8e2056`, under the MIT License, copyright (c) 2026 Scott Fitzgerald. That
   licence is packed with it.

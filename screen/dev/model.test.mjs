@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { boardFigures, boardChart, boardHtml, playerOf, when, against } from '../board.js';
-import { runsOn, megabytes, trained, count, setsDate, facts, factsLine, needsFetch, playing, offerHtml, modelsHtml, titleOf, titlesOf, creditsAddress, homeLink, askHtml, nameGames, nameRefused } from '../first.js';
+import { runsOn, megabytes, trained, count, setsDate, facts, factsLine, needsFetch, playing, offerHtml, modelsHtml, titleOf, titlesOf, creditsAddress, homeLink, askHtml, nameGames, nameRefused, sizeWord, shortOf, notLoaded, playWord, progressOf, stripKey } from '../first.js';
 import { createBattle, called, percentOf, hpLeft, moveInfo, speciesInfo, workedOut, statNow, standing, before, faster, soleAbility, typesOf, typesChanged, abilityOf, STATS, nextToxic, turnsAsleep, heldBy, BINDS, conditionsOf, bindTurn, wishLeft, restLeft, abilityHold, weatherIdle, weatherMayIdle, weatherNow, sleepLasts, LASTS } from '../model.js';
 import { MOVES, SPECIES, HPIVS } from '../data.js';
 import { chart, versus, timesText } from '../model.js';
@@ -533,13 +533,17 @@ test('a model is told by its facts and no sentence: games of self-play, the down
 	assert.ok(offerHtml(g('absent')).includes('being measured') && !offerHtml(g('absent')).includes('%</b>'));
 	const noSource = offerHtml(g('absent', 'device', { from: undefined })); assert.ok(!/From /.test(noSource) && /Kept on this device/.test(noSource), 'no source given: none is said');
 	const update = offerHtml(g('newer'), { mode: 'update' }); assert.ok(/An update is out/.test(update) && /Takes the place of older/.test(update) && /Update · 42 MB/.test(update) && /Play older/.test(update));
+	assert.deepEqual(progressOf(g('absent'), { received: 18200000, total: 42288924 }), { got: '18.2', total: '42.3', width: '43.0%' }); assert.deepEqual(progressOf(g('absent'), {}), { got: '0.0', total: '42.3', width: '0.0%' }); assert.deepEqual(progressOf(g('absent'), { received: 99e6, total: 42288924 }), { got: '99.0', total: '42.3', width: '100.0%' }); assert.deepEqual(progressOf(null, {}), { got: '0.0', total: '0.0', width: '0.0%' }); // the strip's three figures, from one place: what has come, the whole, the bar
+	{ const l = g('absent'), k = stripKey(l, { received: 1, total: 42288924, keep: 'the 10M' }); assert.equal(k, stripKey(l, { received: 30e6, total: 42288924, keep: 'the 10M' })); // a strip is its download's own whatever has come: the same network, whole and words
+		for (const other of [stripKey({ ...l, id: 'other' }, { total: 42288924, keep: 'the 10M' }), stripKey(l, { total: 50e6, keep: 'the 10M' }), stripKey(l, { total: 42288924 }), stripKey(l, { total: 42288924, keep: 'the 47M' })]) assert.notEqual(k, other);
+		assert.ok(offerHtml(l, { mode: 'progress', received: 1, total: 42288924, keep: 'the 10M' }).includes(` data-strip="${k}"`) && !offerHtml(l, { mode: 'failed' }).includes('data-strip')); }
 	const run = offerHtml(g('absent'), { mode: 'progress', received: 18200000, total: 42288924 }); assert.ok(/<b>18\.2<\/b> of 42\.3 MB/.test(run) && /width:43\.0%/.test(run) && /Cancel/.test(run));
 	assert.ok(/did not arrive\. It could not be reached\./.test(offerHtml(g('absent'), { mode: 'failed', code: 'unreachable' })));
 	const eg = { id: 'x', name: 'Another <b>', checkpoint: { model: 'x40', games: 40000000 }, bytes: 18400000, where: 'device', state: 'absent', score: null, meta: null, example: true };
 	const list = modelsHtml([g('newer'), eg], 'g'); assert.ok(/Update out · has older/.test(list) && /Update · 42 MB/.test(list) && /Remove/.test(list) && /Playing/.test(list));
 	assert.ok(/Example, not a real model/.test(list) && /Not on this device/.test(list) && /Download · 18 MB/.test(list) && /Play this/.test(list)); assert.ok(list.includes('Another &lt;b&gt;') && !list.includes('Another <b>'));
 	const server = modelsHtml([g('kept', 'server'), eg], 'x'); assert.ok(!/class="ml[^"]*"><span class="hd"><span class="t">PokeZero</.test(server) && (server.match(/class="ml /g) || []).length === 1 && !/server|undefined/i.test(server), 'one that plays on a server is not a visitor\'s choice: it is not listed');
-	assert.deepEqual(runsOn('browser'), { words: 'on this device', dev: false }); assert.ok(runsOn('server').dev && /development/.test(runsOn('server').words) && runsOn('replay').dev && /development/.test(runsOn('replay').words)); assert.equal(runsOn(undefined).words, '');
+	assert.deepEqual(runsOn('browser'), { words: 'runs on this device', label: 'on this device', dev: false }); assert.ok(!('label' in runsOn('server')) && !('label' in runsOn('replay'))); assert.ok(runsOn('server').dev && /development/.test(runsOn('server').words) && runsOn('replay').dev && /development/.test(runsOn('replay').words)); assert.equal(runsOn(undefined).words, '');
 	// no sentence about the model anywhere: not the engine's, not ours
 	for (const h of [offer, update, list, server, offerHtml(g('absent'))]) { assert.ok(!h.includes('SENTENCE'), 'the entry\'s sentence is not shown'); assert.ok(!/<p>/.test(h), 'no paragraph of prose'); assert.ok(!/Taught|from nothing|leaderboard/i.test(h)); }
 });
@@ -1036,4 +1040,54 @@ test('the name, asked once: the two refusals, the line for a name that has games
 	assert.ok(!h.includes('readonly') && !h.includes('disabled'));
 	const r = askHtml('<b>"x"', { why: NET }); assert.ok(!r.includes('<b>"x"') && r.includes('value="&lt;b&gt;&quot;x&quot;"') && r.includes("PokeZero is the bot's name") && r.includes('aria-describedby="pz-ask-fine pz-ask-why"') && !r.includes('role="alert" hidden'));
 	const b = askHtml('Scott', { busy: true }); assert.ok(b.includes(' readonly>') && b.includes(' disabled>'));
+});
+test('more than one network: an entry\'s plain word is from its own size and never says stronger; a network in a few letters; one this device could not load', () => {
+	const T10 = 'Gen 3 \u00b7 Apr 2026 \u00b7 10M', T47 = 'Gen 3 \u00b7 Apr 2026 \u00b7 47M';
+	const a = { id: 'g', name: 'PokeZero', checkpoint: { model: 'g165', games: 165000000, title: T10 }, parameters: 10000000, bytes: 42288924, where: 'device', state: 'kept', score: null, meta: null };
+	const b = { id: 'g47', name: 'PokeZero', checkpoint: { model: 'g175', games: 175000000, title: T47 }, parameters: 46669771, bytes: 187405909, where: 'device', state: 'absent', score: null, meta: null };
+	const c = { ...b, id: 'k', parameters: 20000000, bytes: 90000000 }, bare = (x) => { const y = { ...x }; delete y.parameters; return y; };
+	// two: the smaller file and the larger network, each with its megabytes
+	assert.equal(sizeWord([a, b], a), 'Smaller download'); assert.equal(sizeWord([a, b], b), 'Larger network'); assert.equal(sizeWord([b, a], a), 'Smaller download');
+	// one alone, one not in the list, none: no word
+	for (const [list, l] of [[[a], a], [[a, b], c], [[], a], [null, a], [[a, b], null]]) assert.equal(sizeWord(list, l), '');
+	// two of a size: neither; a count missing on one: by the files; one that plays on a server is not counted
+	assert.equal(sizeWord([a, { ...b, bytes: a.bytes, parameters: a.parameters }], a), ''); assert.equal(sizeWord([bare(a), b], b), 'Larger network'); assert.equal(sizeWord([bare(a), b], bare(a)), 'Smaller download');
+	assert.equal(sizeWord([a, { ...b, where: 'server' }], a), ''); assert.equal(sizeWord([a, { ...b, bytes: 0 }], a), '');
+	// three: the smallest and the largest have a word, the one between has none
+	assert.deepEqual([a, c, b].map((l) => sizeWord([a, c, b], l)), ['Smallest download', '', 'Largest network']);
+	// the smallest file with the most parameters: no word is certain of either
+	assert.deepEqual([a, b].map((l) => sizeWord([{ ...a, parameters: 99000000 }, b], l)), ['', '']);
+	// never "stronger", whatever the entries hold
+	for (const list of [[a, b], [a, c, b], [{ ...a, score: { against: 'Foul Play', rate: 0.5 } }, { ...b, score: { against: 'Foul Play', rate: 0.9 }, stronger: { than: 'g', rate: 0.58 } }]]) for (const l of list) assert.ok(!/strong/i.test(sizeWord(list, l)) && !/\d/.test(sizeWord(list, l))); // and no figure: an entry's megabytes stand once, among its facts
+	// the list: the word stands on each entry of two, and on none of one
+	const two = modelsHtml([a, b], 'g', {}), one = modelsHtml([a], 'g', {});
+	assert.ok(two.includes('<span class="lab szw">Smaller download</span>') && two.includes('<span class="lab szw">Larger network</span>') && !/strong/i.test(two) && !one.includes('szw'));
+	// a network in a few letters: its count where given, else its title, else its id
+	assert.equal(shortOf(a), 'the 10M'); assert.equal(shortOf(b), 'the 47M'); assert.equal(shortOf(bare(a)), T10); assert.equal(shortOf({ id: 'q', checkpoint: { model: 'q9' } }), 'q9'); assert.equal(shortOf(null), '');
+	// the strip's way out says what stopping keeps, where something is kept
+	assert.ok(offerHtml(b, { mode: 'progress', received: 1e7, keep: shortOf(a) }).includes('data-model="cancel">Stop \u00b7 keep the 10M</button>'));
+	assert.ok(offerHtml(b, { mode: 'progress', received: 1e7, keep: shortOf(bare(a)) }).includes(`data-model="cancel">Stop \u00b7 keep ${T10}</button>`));
+	assert.ok(offerHtml(b, { mode: 'progress', received: 1e7 }).includes('data-model="cancel">Cancel</button>'));
+	// a network this device could not load: at its download, and after it where the engine went on with another
+	for (const code of ['memory', 'device']) assert.ok(offerHtml(b, { mode: 'failed', code }).includes('PokeZero did not arrive. This device could not load it.'));
+	assert.equal(notLoaded(b, a), `This device could not load ${T47}. The 10M plays.`); assert.equal(notLoaded(b, bare(a)), `This device could not load ${T47}. ${T10} plays.`); assert.equal(notLoaded(null, a), 'This device could not load it. The 10M plays.'); assert.equal(notLoaded(b, null), `This device could not load ${T47}.`);
+	// and where a battle in hand on it could not be brought back: one note says both
+	assert.equal(notLoaded(b, a, true), `This device could not load ${T47}, so your last battle could not be brought back. This is a new one against the 10M.`); assert.equal(notLoaded(b, bare(a), true), `This device could not load ${T47}, so your last battle could not be brought back. This is a new one against ${T10}.`);
+	assert.equal(notLoaded(null, a, true), 'This device could not load it, so your last battle could not be brought back. This is a new one against the 10M.'); assert.equal(notLoaded(b, null, true), `This device could not load ${T47}, so your last battle could not be brought back. This is a new one.`); assert.equal(notLoaded(b, a, false), notLoaded(b, a));
+});
+test('the first screen\'s button says a download\'s size; a chosen network is "Chosen" until it is here; a sentence the screen tells is kept in History', () => {
+	const a = { id: 'g', name: 'PokeZero', checkpoint: { model: 'g165', games: 165000000 }, parameters: 10000000, bytes: 42288924, where: 'device', state: 'kept', score: null, meta: null };
+	const b = { id: 'g47', name: 'PokeZero', checkpoint: { model: 'g175', games: 175000000 }, parameters: 46669771, bytes: 187405909, where: 'device', state: 'absent', score: null, meta: null };
+	// the button: Play where nothing is to come down; else the download, with its size where the entry gives one
+	assert.equal(playWord(a), 'Play'); assert.equal(playWord(b), 'Download and play \u00b7 187 MB'); assert.equal(playWord({ ...a, state: 'absent' }), 'Download and play \u00b7 42 MB');
+	assert.equal(playWord({ ...b, bytes: 0 }), 'Download and play'); assert.equal(playWord({ ...b, bytes: undefined }), 'Download and play'); assert.equal(playWord({ ...b, bytes: 1500000000 }), 'Download and play \u00b7 1.5 GB');
+	for (const l of [null, undefined, { ...b, where: 'server' }, { ...b, state: 'newer' }, { ...b, state: 'kept' }]) assert.equal(playWord(l), 'Play');
+	// the list: the chosen entry is "Chosen" where it is not on the device, "Playing" where it is (an older one kept counts)
+	const lab = (html) => (html.match(/<span class="lab using">([^<]*)<\/span>/g) || []).map((x) => x.replace(/<[^>]*>/g, ''));
+	assert.deepEqual(lab(modelsHtml([a, b], 'g47', {})), ['Chosen']); assert.deepEqual(lab(modelsHtml([a, b], 'g', {})), ['Playing']);
+	assert.deepEqual(lab(modelsHtml([a, { ...b, state: 'kept' }], 'g47', {})), ['Playing']); assert.deepEqual(lab(modelsHtml([a, { ...b, state: 'newer', has: 'older' }], 'g47', {})), ['Playing']); assert.deepEqual(lab(modelsHtml([{ ...a, state: 'absent' }], 'g', {})), ['Chosen']);
+	// a sentence the screen tells of a battle is a row of History, under the turn it is said in, and the turn's rows hold it
+	const m = createBattle(); m.told('This device could not load it. The 10M plays.');
+	assert.deepEqual(m.state.history.map((r) => [r.turn, r.kind, r.side, r.text, r.sub]), [[0, 'note', '', 'This device could not load it. The 10M plays.', true]]);
+	assert.deepEqual(rowsOf(m.state.history, 0).map((r) => r.text), ['This device could not load it. The 10M plays.']);
 });

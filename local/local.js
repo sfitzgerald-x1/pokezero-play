@@ -231,7 +231,9 @@ async function first() {
 	{ const pace = Number(new URLSearchParams(location.search).get('pace')); if (options.testing && options.hub && pace > 0) fetch(new URL(`/_pace?mbit=${pace}`, options.hub), { method: 'POST' }).catch(() => {}); }
 	let name = remembered();
 	if (!name) { name = `Guest ${10000000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 90000000)}`; remember(name); /* eight digits: two visitors who draw one name share its deals and its row on the board (among a thousand guests about one chance in two hundred that any two do; four digits made it near certain) */ }
-	const entries = options.models.map((m) => ({ ...m })), held = modelShelf(entries, loaderOptions);
+	// (an entry may name a bot folder of its own, `bot`: its inputs file and its tables. It is found from this page's
+	// folder, as the page's own is)
+	const entries = options.models.map((m) => ({ ...m, ...(typeof m.bot === 'string' && m.bot ? { bot: new URL(m.bot, here).href } : {}) })), held = modelShelf(entries, loaderOptions);
 	// (the shelf, with a note for the small print and the filed record of where the model's bytes came from: fetched
 	// now and kept, or already on the device)
 	const shelf = { ...held,

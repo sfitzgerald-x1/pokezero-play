@@ -196,7 +196,7 @@ async function init(config) {
 		self.ort.env.wasm.wasmPaths = config.ort;
 		self.ort.env.wasm.numThreads = self.crossOriginIsolated ? (config.threads || 1) : 1;
 		state.threads = self.ort.env.wasm.numThreads;
-		state.session = await self.ort.InferenceSession.create(config.model, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
+		state.session = await self.ort.InferenceSession.create(config.model, { executionProviders: ['wasm'], graphOptimizationLevel: 'all', logSeverityLevel: 3 }); // (3: errors only. At 2 the runtime prints a warning for every initializer its own optimizer drops: some forty lines at each start with a larger network's file, none of them a fault)
 		config.model = null;
 	});
 	await step('the simulator', 3, async () => { if (config.sim) { if (!/^blob:/.test(config.sim)) await reach(config.sim, 'the simulator'); importScripts(config.sim); state.simLabel = config.simLabel || null; } }); // (a version's simulator is the page's own copy, held already)
@@ -205,9 +205,17 @@ async function init(config) {
 	// A contract in its published form names the network file its tables go with: the bot is used with that file only.
 	// (The page has already held the file it loaded to the sha256 its options name: modelInfo.sha256.)
 	if (contract && contract.network_sha256 && config.modelInfo && config.modelInfo.sha256 && contract.network_sha256 !== config.modelInfo.sha256) throw new Error('the bot\'s tables are another network\'s: the contract names a file that the one loaded is not');
-	await step('a first decision', 4, async () => { if (config.warm) await warm(config.warm); });
+	// (config.prove: the engine asks that the network answer once before anything is played with it: one run on empty
+	// inputs of the network's own shapes. Nothing is read from it but that it ran on this device. Inputs it will not
+	// take are no failure: the first decision of a battle is then the first answer, as without this.)
+	let proved = false;
+	await step('a first decision', 4, async () => {
+		if (config.prove) { try { const feeds = {}; for (const input of state.net.inputs) feeds[input.name] = new self.ort.Tensor(input.type, new ARRAY[input.type](input.shape.reduce((a, b) => a * b, 1)), input.shape); await state.session.run(feeds); proved = true; } catch { proved = false; } }
+		if (config.warm) await warm(config.warm);
+	});
 	post({ type: 'progress', what: 'ready', done: 5, total: 5 });
 	post({ type: 'ready', timings: t, threads: state.threads, isolated: !!self.crossOriginIsolated, contract });
+	if (proved && !state.answered) { state.answered = true; post({ type: 'answered' }); }
 }
 
 // ---- one decision of the bot: Python builds the network's inputs, the network runs, Python turns its answer into a choice
@@ -226,6 +234,7 @@ async function thinkNow(game, seat) {
 		feeds[input.name] = new self.ort.Tensor(input.type, new ARRAY[input.type](raw.buffer, 0, raw.byteLength / ARRAY[input.type].BYTES_PER_ELEMENT), input.shape);
 	});
 	const out = await session.run(feeds), t2 = now();
+	if (!state.answered) { state.answered = true; post({ type: 'answered' }); } // (the network's first answer since it was brought up: the engine is told once)
 	const logits = Array.from(out[net.outputs.policy].data), value = Number(out[net.outputs.value].data[0]), bins = out[net.outputs.bins] ? Array.from(out[net.outputs.bins].data) : null;
 	if (seat) {
 		const answer = fn.seatChosen(game, logits), [turn, data] = answer.toJs(); answer.destroy();

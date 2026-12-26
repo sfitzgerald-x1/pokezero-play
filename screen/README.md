@@ -337,10 +337,32 @@ Two options of `mountStage`, both off unless given, each needing something of th
   the engine's own words (`from`).
 - Not on the device: a panel offers it about a second after his team is up (`offerAfter` in ms), in the sky above
   his six; "Not now" puts it away. While it comes down a strip above the button gives the megabytes and "Cancel".
+  The strip is written once: as progress comes only its figure and its bar change, so a press that goes down on
+  its button and comes up after more has come is still a press.
   A newer checkpoint out: "An update is out", with the kept one still playable. The chip in the bar that names
   the model opens the list: each lineage with Download or Update, Remove, and which plays. A model that plays on
   a server has nothing to download. The chosen lineage is given to `deal()` and `start()` as `line`, and
   `describe()` is read at each start.
+- **More than one network** (the list holds more than one that plays on the device). A new visitor plays the
+  first entry with no question. The chip that names the network carries a small drawn mark that it opens a
+  choice. In the list each entry has a plain word from the entries' own figures: the one with the smallest file
+  is the "Smaller download", the one with the most parameters (else the largest file) the "Larger network"
+  (no figure: an entry's megabytes stand once, among its facts). That one is stronger is never said by a word: only by its score, among its facts. A
+  network that is not on the device says its size on the first screen's button ("Download and play · 187 MB"),
+  and its entry, where it is the chosen one, reads "Chosen": it is "Playing" only once it is here. A
+  download's strip says what stopping keeps ("Stop · keep the 10M": the count of the kept one's parameters, else
+  its title). Where the chosen network's download is stopped or declined, or the chosen one is removed, the
+  choice goes back to one that is on the device (the one he had before, if it is still there). A battle plays on
+  its own network from its start to the next first screen (the `line` of the battle `start()` gives, or of a
+  `deal()` that is `started`), whatever is chosen: the chip names it and is a label, and nothing is chosen or
+  removed until then. Where the engine says the network asked for would not load on this device and that it went
+  on with another (`fell: { from, why }` on the battle), the choice goes back to that one and it is said once:
+  "This device could not load Gen 3 · Apr 2026 · 47M. The 10M plays." It is a quiet note that is not timed: it
+  stays until his next choice has been taken, and History keeps the sentence. With `lost: true` in `fell` (a
+  battle in hand on it could not be brought back) the one note says both: "This device could not load Gen 3 ·
+  Apr 2026 · 47M, so your last battle could not be brought back. This is a new one against the 10M." A download that fails with `code:
+  'memory'` or `'device'` says "This device could not load it." The development page takes `?lines=47m` (a
+  made-up second network in the engine's shape), with `?large=kept`, `?inhand=ID`, `?fell=memory` and `?lost=1`.
 - `foe: 'plate'` puts the opposing six back under the other side's plate, with the fuller plates (an arrangement
   for a small screen: a phone's own layout sets `data-phone` on `.pz`, which does the same). Left out, the
   desktop's way: see "Their bench, slim plates and the side panel" below. The development page takes `?foe=plate`.
@@ -479,7 +501,8 @@ growing length lose the words, then the line; the proof reads five and holds eac
 
 The screen says it in words, from what the engine says of itself (`describe().kind`, `runsOn()` in `first.js`):
 beside the game's name in the bar, on the first screen and all through a battle, and under Play. A visitor's page
-runs the bot on his device ("on this device"). A server and a recording are DEVELOPMENT pages and are marked as
+runs the bot on his device ("on this device" in the bar; "runs on this device" in the line under Play, since "On
+this device" in the list of models says that a network is kept). A server and a recording are DEVELOPMENT pages and are marked as
 such ("on a server · development", "a recording · development"), so that the two are never taken for each other.
 The list of models holds only models that play on the device; where there is none to list, the model's chip is a
 label and not a control. The development page takes `?kind=browser|server`.

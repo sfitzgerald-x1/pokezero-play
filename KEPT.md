@@ -39,8 +39,13 @@ this site.
 
 ## What stays in your browser
 
-The name, that the page has asked you for it (so that it asks once), the random key, the network's file (so that
-it is fetched once), the battle dealt to that name and not yet played (so that a reload shows the same six), a
+The name, that the page has asked you for it (so that it asks once), the random key, the file of each network you
+have downloaded (so that it is fetched once; the list of networks removes one whenever you like), which network you
+chose where the page offers more than one, the parts of a network's file that have arrived while the rest is still
+to come (so that a download that was cut goes on from where it stopped; they go once the whole file is kept), a
+note that a larger network is being started (it is taken away the moment that network has run; if the browser
+closed the page before that, the page plays the smaller network at your next visit and does not try again unless
+you choose it again), the battle dealt to that name and not yet played (so that a reload shows the same six), a
 battle in hand (so that a reload goes back into it), a finished game until the host has it, the breakdown of your
 most recent game (for up to seven days, so that a reload does not lose it), and the screen's settings (sound,
 speed, "its pick"). Clearing this site's data in the browser removes all of it.

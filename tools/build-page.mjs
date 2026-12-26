@@ -57,6 +57,15 @@
 //              "tables": { "contract.json": { "sha256": "…", "bytes": 1 }, "vocabulary.json": {…},
 //                          "calc-tables.npz": {…}, "dex.json": {…}, "randbat-source.json": {…} },
 //              "package": { "repository": "https://github.com/sfitzgerald-x1/pokezero.git", "commit": "…" } },
+//     "others": [{ …as "model"…, "net.json": { "sha256": "…", "bytes": 1 }, "contract.json": { "sha256": "…", "bytes": 1 } }],
+//                                                    optional: further networks offered beside "model", each a
+//                                                    lineage of its own (an id and a checkpoint of its own), in the
+//                                                    order a visitor is shown them, after "model", which is the one
+//                                                    a new visitor plays. Each has its own inputs file and its own
+//                                                    tables' contract; the other four tables are "bot.tables"'s,
+//                                                    which its contract must name too. A "from" on one is where
+//                                                    its three files are. Nothing of one is fetched by a visitor
+//                                                    who has not asked for it.
 //     "versions": [{ "label": "v06", "date": "2026-04-16", "format": "gen3randombattle",
 //                    "sets": { "commit": "…", "sha256": "…" }, "mechanics": { "commit": "…" },
 //                    "simulator": { "sha256": "…", "bytes": 1 },
@@ -135,14 +144,32 @@ async function build() {
 	if (canonical.pathname !== site.base || canonical.search || canonical.hash) refuse(`"canonical" must be the page's own address, ending in ${site.base}`);
 	if (!host.pathname.endsWith('/') || host.search || host.hash) refuse('"host" must be an address ending in "/"');
 	if (typeof site.pieces !== 'string') refuse('"pieces" must be a folder or an https address (or empty, when every piece names its own "from")');
-	const m = site.model || {};
-	if (!PLAIN.test(m.id || '') || !PLAIN.test(m.checkpoint || '') || typeof m.name !== 'string' || !PLAIN.test(m.file || '')) refuse('"model" must have id, name, checkpoint and file');
-	// What a visitor reads of the checkpoint besides its id (the id stays the id in every record): each part optional.
-	const pub = m.public === undefined ? {} : m.public;
-	if (!pub || typeof pub !== 'object' || Array.isArray(pub) || Object.keys(pub).some((k) => !['title', 'name', 'url'].includes(k))) refuse('"model.public" may have title, name and url, and nothing else');
-	if (pub.title !== undefined && (typeof pub.title !== 'string' || !pub.title.trim() || pub.title.length > 40 || /[<>&"\u0000-\u001f\u007f]/.test(pub.title))) refuse('"model.public.title" must be a short line of plain text (40 characters at most)');
-	if (pub.name !== undefined && !PLAIN.test(pub.name)) refuse('"model.public.name" must be a plain name');
-	if (pub.url !== undefined) { let u; try { u = new URL(pub.url); } catch { u = null; } if (!u || u.protocol !== 'https:' || u.href !== pub.url || u.username || u.password || u.search || u.hash) refuse('"model.public.url" must be a plain https address'); }
+	// A network as the site names it: `what` is how a refusal names it ("model", "others[0]"). Gives back what a
+	// visitor reads of it.
+	const shownOf = (m, what) => {
+		if (!PLAIN.test(m.id || '') || !PLAIN.test(m.checkpoint || '') || typeof m.name !== 'string' || !PLAIN.test(m.file || '')) refuse(`"${what}" must have id, name, checkpoint and file`);
+		// What a visitor reads of the checkpoint besides its id (the id stays the id in every record): each part optional.
+		const pub = m.public === undefined ? {} : m.public;
+		if (!pub || typeof pub !== 'object' || Array.isArray(pub) || Object.keys(pub).some((k) => !['title', 'name', 'url'].includes(k))) refuse(`"${what}.public" may have title, name and url, and nothing else`);
+		if (pub.title !== undefined && (typeof pub.title !== 'string' || !pub.title.trim() || pub.title.length > 40 || /[<>&"\u0000-\u001f\u007f]/.test(pub.title))) refuse(`"${what}.public.title" must be a short line of plain text (40 characters at most)`);
+		if (pub.name !== undefined && !PLAIN.test(pub.name)) refuse(`"${what}.public.name" must be a plain name`);
+		if (pub.url !== undefined) { let u; try { u = new URL(pub.url); } catch { u = null; } if (!u || u.protocol !== 'https:' || u.href !== pub.url || u.username || u.password || u.search || u.hash) refuse(`"${what}.public.url" must be a plain https address`); }
+		return pub;
+	};
+	const m = site.model || {}, pub = shownOf(m, 'model');
+	// Further networks offered beside it (optional), each a lineage of its own, told as `model` is and with its own
+	// inputs file and its own tables' contract.
+	const others = site.others === undefined ? [] : site.others;
+	if (!Array.isArray(others)) refuse('"others" must be a list of networks');
+	const shown = others.map((x, i) => {
+		if (!x || typeof x !== 'object' || Array.isArray(x)) refuse(`"others[${i}]" must be a network, told as "model" is`);
+		const its = shownOf(x, `others[${i}]`);
+		if (!HEX64.test(x.sha256 || '') || /^0+$/.test(x.sha256)) refuse(`others[${i}]: the network's file: its sha256 is not set`);
+		for (const f of ['net.json', 'contract.json']) if (!x[f] || typeof x[f] !== 'object' || Array.isArray(x[f])) refuse(`"others[${i}]" must name its own ${f}, with its sha256 and size`);
+		return its;
+	});
+	{ const ids = [m.id, ...others.map((x) => x.id)], checkpoints = [m.checkpoint, ...others.map((x) => x.checkpoint)];
+		if (new Set(ids).size !== ids.length || new Set(checkpoints).size !== checkpoints.length) refuse('each network must have an id and a checkpoint of its own'); }
 	// Two links out of the page, each optional (no option, no link): "home", where the page's wordmark goes, and
 	// "about", a page about the project. Each a plain https address; "home" may also say the link's name and its words.
 	const plainAddress = (v) => { let u; try { u = new URL(v); } catch { u = null; } return typeof v === 'string' && !!u && u.protocol === 'https:' && u.href === v && !u.username && !u.password && !u.search && !u.hash; };
@@ -269,6 +296,23 @@ async function build() {
 	packed.push({ name: 'pokezero/LICENSE', bytes: readFileSync(path.join(tree, 'LICENSE')) });
 	writeFileSync(path.join(L, 'bot', 'pokezero.zip'), zip(packed));
 	cpSync(path.join(ROOT, 'engine', 'bot', 'browser_bot.py'), path.join(L, 'bot', 'browser_bot.py'));
+	// ---- a further network's bot folder: its own inputs file, and its own contract over the same four tables (it
+	// must name each of them, and its own network's file: the page's bot would refuse them in the visitor's browser
+	// otherwise). The bot's code is the same files.
+	const folderOf = (x) => `bot-${x.checkpoint}`;
+	for (const [i, x] of others.entries()) {
+		const dir = path.join(L, folderOf(x)), own = (f) => ({ ...x[f], ...(x[f].from === undefined && x.from !== undefined ? { from: x.from } : {}) });
+		mkdirSync(dir);
+		writeFileSync(path.join(dir, 'net.json'), await piece(site, 'net.json', own('net.json'), `others[${i}]: the network's inputs file`));
+		const its = await piece(site, 'contract.json', own('contract.json'), `others[${i}]: its tables' contract`);
+		let said; try { said = JSON.parse(its.toString('utf8')); } catch { refuse(`others[${i}]: its contract.json cannot be read`); }
+		const names = said && said.tables_sha256;
+		if (!names || typeof names !== 'object' || Object.keys(names).sort().join() !== TABLES.slice(1).sort().join()) refuse(`others[${i}]: its contract.json does not name exactly ${TABLES.slice(1).join(', ')}`);
+		for (const t of tables.slice(1)) if (names[t.name] !== sha256(t.bytes)) refuse(`others[${i}]: its contract names another ${t.name} than the one this build carries`);
+		if (said.network_sha256 !== x.sha256) refuse(`others[${i}]: its contract names another network file`);
+		writeFileSync(path.join(dir, 'data.zip'), zip([{ name: TABLES[0], bytes: its }, ...tables.slice(1)]));
+		for (const f of ['pokezero.zip', 'browser_bot.py']) cpSync(path.join(L, 'bot', f), path.join(dir, f));
+	}
 	// ---- the pictures and the cries: this repository's own files (art/), each held to art/SHA256SUMS. They are
 	// made from public sources at pinned commits by tools/make-art.py (art/sources.json, art/MADE-FROM.txt); this
 	// build makes nothing, it copies what the list names and refuses a file the list does not name.
@@ -377,23 +421,30 @@ async function build() {
 	writeFileSync(path.join(P, 'license.txt'), readFileSync(terms));
 
 	// ---- the network's file: in parts on this site, or named for the page to fetch from elsewhere
+	const placeFile = async (m, what) => {
 	let source = m.source || null, parts = 0;
 	if (!source) {
 		const bytes = await piece(site, m.file, m, 'the network\'s file'), most = m.parts === 'none' ? bytes.length : m.parts;
-		if (!Number.isSafeInteger(most) || most < (1 << 20)) refuse('"model.parts" must be "none" or the most bytes a part may have (a megabyte or more)');
+		if (!Number.isSafeInteger(most) || most < (1 << 20)) refuse(`"${what}.parts" must be "none" or the most bytes a part may have (a megabyte or more)`);
 		const dir = path.join(L, 'model', m.checkpoint); mkdirSync(dir, { recursive: true });
 		const list = [];
 		for (let at = 0; at < bytes.length; at += most) { const file = 'part-' + String(list.length).padStart(2, '0'), cut = bytes.subarray(at, Math.min(bytes.length, at + most)); writeFileSync(path.join(dir, file), cut); list.push({ file, bytes: cut.length }); }
 		source = { kind: 'parts', path: `model/${m.checkpoint}/`, parts: list }; parts = list.length;
-	} else if (!HEX64.test(m.sha256 || '') || !Number.isSafeInteger(m.bytes)) refuse('the network\'s file: its sha256 and size are not set');
+	} else if (!HEX64.test(m.sha256 || '') || !Number.isSafeInteger(m.bytes)) refuse(`${what}: the network's file: its sha256 and size are not set`);
+	return { source, parts };
+	};
+	const { source, parts } = await placeFile(m, 'model');
 
 	// ---- what the page is told (local/options.json)
 	const view = (v) => ({ label: v.label, date: v.date || null, format: v.format || 'gen3randombattle', sets: { commit: v.sets.commit, sha256: v.sets.sha256 }, mechanics: { commit: v.mechanics.commit },
 		simulator: { file: `sim/${v.label}/ps-sim.js`, sha256: v.simulator.sha256, bytes: v.simulator.bytes }, tables: v.tables ? { source_hash: v.tables.source_hash, vocabulary_sha256: v.tables.vocabulary_sha256 } : null, reads: v.label, note: null });
 	const chosen = versions.find((v) => v.label === site.version);
-	const entry = { id: m.id, name: m.name, checkpoint: { model: m.checkpoint, games: m.games ?? null, ...pub }, source, sha256: m.sha256, bytes: m.bytes, from: source.kind === 'huggingface' ? 'Hugging Face' : 'this site',
+	const entryOf = (m, pub, source) => ({ id: m.id, name: m.name, checkpoint: { model: m.checkpoint, games: m.games ?? null, ...pub }, source, sha256: m.sha256, bytes: m.bytes, from: source.kind === 'huggingface' ? 'Hugging Face' : 'this site',
 		parameters: m.parameters ?? null, score: m.score || null, meta: { format: chosen.format || 'gen3randombattle', date: chosen.date || null, commit: chosen.sets.commit }, replaces: m.replaces || [],
-		version: chosen.label, versions: versions.map(view) };
+		version: chosen.label, versions: versions.map(view) });
+	const entry = entryOf(m, pub, source), more = [];
+	// (a further network: its file placed as the first one's is, and its entry says its bot folder, beside the page's own)
+	for (const [i, x] of others.entries()) more.push({ ...entryOf(x, shown[i], (await placeFile(x, `others[${i}]`)).source), bot: folderOf(x) + '/' });
 	const options = { pieces: { pyodide: 'py/', ort: 'ort/', sim: `sim/${chosen.label}/ps-sim.js`, bot: 'bot/' }, simulator: chosen.mechanics.commit, threads: 1,
 		deals: new URL('deals', host).href, results: new URL('games', host).href, board: new URL('board', host).href, filing: 'game',
 		shows: site.shows || {}, screen: '../screen/', sprites: '../sprites/', cries: '../sprites/cries/', fx: false, ...(musicAt ? { music: musicAt } : {}), first: true, leave: true,
@@ -403,7 +454,7 @@ async function build() {
 		device: true, // the browser's key goes with each game this page sends (local/extras.js; the host's README says what it is)
 		// the commit this page was built from, if the site says it: it goes with each game the page sends (local/extras.js)
 		...(/^[0-9a-f]{7,40}$/.test(site.build || '') ? { build: site.build } : {}),
-		models: [entry], version: view(chosen), versions: versions.map(view) };
+		models: [entry, ...more], version: view(chosen), versions: versions.map(view) };
 	writeFileSync(path.join(L, 'options.json'), JSON.stringify(options));
 	// Nothing here is a document of another kind than it says, and no address this page was at is sent on.
 	writeFileSync(path.join(WORK, 'site', '_headers'), `${site.base}*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n`);
@@ -415,7 +466,7 @@ async function build() {
 	rmSync(OUT, { recursive: true, force: true });
 	renameSync(path.join(WORK, 'site'), OUT);
 	rmSync(WORK, { recursive: true, force: true });
-	return { base: site.base, files, bytes: total, largest: { file: largest[0], bytes: largest[1] }, model: { checkpoint: m.checkpoint, from: source.kind, parts }, bot: { package: { commit: pack.commit, files: packed.length }, tables: tables.length }, versions: versions.map((v) => v.label), sprites, cries, pyodide: pyVersion };
+	return { base: site.base, files, bytes: total, largest: { file: largest[0], bytes: largest[1] }, model: { checkpoint: m.checkpoint, from: source.kind, parts }, others: more.map((e) => ({ checkpoint: e.checkpoint.model, from: e.source.kind, parts: e.source.kind === 'parts' ? e.source.parts.length : 0 })), bot: { package: { commit: pack.commit, files: packed.length }, tables: tables.length }, versions: versions.map((v) => v.label), sprites, cries, pyodide: pyVersion };
 }
 
 try { console.log(JSON.stringify(await build())); }

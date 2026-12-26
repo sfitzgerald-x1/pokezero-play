@@ -184,12 +184,56 @@ async function pruneFiles(db, manifest) {
 	for (const key of keys) if (key !== manifest.sha256 && goes(key) && await inFiles(db, 'readwrite', (store) => { store.delete(key); }) === true) removed++;
 	return removed;
 }
+// A FILE IN PARTS IS KEPT PART BY PART WHILE IT COMES. A part that came whole is kept on the device at once, under
+// a key of its own beside the models' (the file's sha256 and the part's number). A download that was cut (the page
+// left, the connection lost, the visitor's own Stop) goes on, at the next try, from the first part that is not
+// kept: what came is not fetched again. Nothing of it is trusted for that: the whole is held to the manifest's
+// size and sha256 as always, and if it is not the file, every kept part of it goes and the next try starts clean.
+// Once the whole is kept (or cannot be), its parts go. A part that cannot be kept is no failure: it is fetched
+// again next time. partsHeld(where, manifest) -> { get(i, bytes), put(i, bytes), drop(), have() }; where: the
+// Cache, or the plain page's database.
+const PARTS = '/pz-model-part/';
+const partKey = (sha, i) => keyOf(sha).replace(PREFIX + sha, PARTS + sha + '/' + i);
+function partsHeld({ cache = null, db = null }, manifest) {
+	const sha = manifest.sha256, mine = (key) => typeof key === 'string' && key.startsWith(sha + ':part:');
+	if (!cache && !db) return null;
+	return {
+		async get(i, size) {
+			try {
+				const kept = cache ? await cache.match(partKey(sha, i)) : await inFiles(db, 'readonly', (store) => store.get(`${sha}:part:${i}`));
+				if (!kept) return null;
+				const bytes = new Uint8Array(await kept.arrayBuffer());
+				return bytes.length === size ? bytes : null;
+			} catch { return null; }
+		},
+		async put(i, bytes) {
+			try {
+				if (cache) await cache.put(partKey(sha, i), new Response(bytes.slice(), { headers: { 'content-type': 'application/octet-stream', 'content-length': String(bytes.length) } }));
+				else await inFiles(db, 'readwrite', (store) => { store.put(new Blob([bytes.slice()]), `${sha}:part:${i}`); });
+			} catch { /* over quota or refused: this part is fetched again next time */ }
+		},
+		async drop() {
+			try {
+				if (cache) { for (const request of await cache.keys()) if (new URL(request.url).pathname.startsWith(PARTS + sha + '/')) await cache.delete(request); }
+				else for (const key of (await inFiles(db, 'readonly', (store) => store.getAllKeys())) || []) if (mine(key)) await inFiles(db, 'readwrite', (store) => { store.delete(key); });
+			} catch { /* leave them */ }
+		},
+		async have() { // how many parts of it are kept (for a list that says a download was begun)
+			try {
+				if (cache) return (await cache.keys()).filter((request) => new URL(request.url).pathname.startsWith(PARTS + sha + '/')).length;
+				return ((await inFiles(db, 'readonly', (store) => store.getAllKeys())) || []).filter(mine).length;
+			} catch { return 0; }
+		},
+	};
+}
 async function loadPlain(manifest, url, onProgress, signal, stall) {
 	const db = await openFiles();
 	const cached = await fromFiles(db, manifest);
 	if (cached) return { bytes: cached, from: 'cache', kept: true, persistent: false, removed: await pruneFiles(db, manifest) };
-	const bytes = await download(url, manifest, onProgress, signal, stall);
+	const held = Array.isArray(url) && db ? partsHeld({ db }, manifest) : null;
+	const bytes = await download(url, manifest, onProgress, signal, stall, held);
 	const kept = (await inFiles(db, 'readwrite', (store) => { store.put(new Blob([bytes]), manifest.sha256); })) === true; // false when storage is refused or full
+	await held?.drop(); // (the whole is kept, or cannot be: its parts go)
 	return { bytes, from: 'network', kept, persistent: false, removed: kept ? await pruneFiles(db, manifest) : 0 };
 }
 
@@ -260,27 +304,34 @@ async function fetchInto(url, expected, what, bytes, at, total, onProgress, sign
 
 // The whole file from its source: one address, or its parts in order (`from`: an address, or modelParts' list).
 // Whichever, nothing is given back unless the whole is the manifest's size and sha256.
-async function download(from, manifest, onProgress, signal, stall = STALL) {
+async function download(from, manifest, onProgress, signal, stall = STALL, held = null) {
 	const own = new AbortController(), st = { got: 0, quiet: false }, stop = () => own.abort();
 	let timer = null;
 	const alive = (ended) => { clearTimeout(timer); if (!ended && stall > 0) timer = setTimeout(() => { st.quiet = true; own.abort(); }, stall); };
 	if (signal?.aborted) own.abort(); else signal?.addEventListener('abort', stop, { once: true });
 	alive();
-	try { return await whole(from, manifest, onProgress, own.signal, alive, st); } catch (error) {
+	try { return await whole(from, manifest, onProgress, own.signal, alive, st, held); } catch (error) {
 		if (st.quiet) throw new ModelError('unreachable', st.got ? `the download went quiet: no bytes for ${stall / 1000} s after ${st.got} of ${manifest.bytes}` : `its source did not answer in ${stall / 1000} s`);
 		throw error;
 	} finally { clearTimeout(timer); signal?.removeEventListener('abort', stop); }
 }
-async function whole(from, manifest, onProgress, signal, alive, st) {
+async function whole(from, manifest, onProgress, signal, alive, st, held = null) {
 	const bytes = new Uint8Array(manifest.bytes), parts = Array.isArray(from) ? from : null;
 	onProgress?.({ done: 0, total: manifest.bytes });
 	let got = 0;
 	if (!parts) got = await fetchInto(from, manifest.bytes, 'the file', bytes, 0, manifest.bytes, onProgress, signal, alive, st);
-	else for (let i = 0; i < parts.length; i++) got += await fetchInto(parts[i].url, parts[i].bytes, `part ${i + 1} of ${parts.length}`, bytes, got, manifest.bytes, onProgress, signal, alive, st);
+	else for (let i = 0; i < parts.length; i++) {
+		// (a part kept from a download that was cut is not fetched again; one that comes now is kept at once)
+		const had = held ? await held.get(i, parts[i].bytes) : null;
+		if (had) { bytes.set(had, got); got += had.length; st.got = got; alive(); onProgress?.({ done: got, total: manifest.bytes }); continue; }
+		const n = await fetchInto(parts[i].url, parts[i].bytes, `part ${i + 1} of ${parts.length}`, bytes, got, manifest.bytes, onProgress, signal, alive, st);
+		if (held) await held.put(i, bytes.subarray(got, got + n));
+		got += n;
+	}
 	alive(true); // (all of it has come: what follows is this device's own work)
 	if (got !== manifest.bytes) throw new ModelError('size', `the file is ${got} bytes, the manifest says ${manifest.bytes}`);
 	const actual = await sha256(bytes);
-	if (actual !== manifest.sha256) throw new ModelError('checksum', `the file's sha256 is ${actual}, the manifest says ${manifest.sha256}`);
+	if (actual !== manifest.sha256) { await held?.drop(); throw new ModelError('checksum', `the file's sha256 is ${actual}, the manifest says ${manifest.sha256}`); } // (a kept part of it may be what is wrong: the next try starts clean)
 	return bytes;
 }
 
@@ -297,13 +348,14 @@ export async function loadModel(manifest, { onProgress, signal, cacheName = 'pz-
 	const cache = await openCache(cacheName);
 	const cached = await fromCache(cache, manifest);
 	if (cached) return { bytes: cached, from: 'cache', kept: true, persistent: await persisted(), removed: await prune(cache, manifest) };
-	const bytes = await download(url, manifest, onProgress, signal, stall);
+	const held = Array.isArray(url) && cache ? partsHeld({ cache }, manifest) : null;
+	const bytes = await download(url, manifest, onProgress, signal, stall, held);
 	let kept = false;
 	if (cache) {
-		try {
-			await cache.put(keyOf(manifest.sha256), new Response(bytes, { headers: { 'content-type': 'application/octet-stream', 'content-length': String(bytes.length) } }));
-			kept = true;
-		} catch { /* over quota or refused: play from memory this time */ }
+		const keep = async () => { await cache.put(keyOf(manifest.sha256), new Response(bytes, { headers: { 'content-type': 'application/octet-stream', 'content-length': String(bytes.length) } })); kept = true; };
+		// (the whole is kept beside its parts for a moment; where there is no room for both, the parts go first)
+		try { await keep(); } catch { if (held) { await held.drop(); try { await keep(); } catch { /* over quota or refused: play from memory this time */ } } }
+		await held?.drop();
 	}
 	const removed = kept ? await prune(cache, manifest) : 0; // only once the new one is safely kept
 	let persistent = false;
@@ -367,6 +419,7 @@ const shownOf = (c) => {
 //                     the earlier checkpoint that is kept while the latest has not been fetched
 //   bytes(id, onProgress({ done, total }))   that file's bytes (fetching the latest if none is kept)
 //   first()           the first lineage with a file on the device, else the first listed
+//   ids()             every lineage's id, in the order listed (the first is what a device that has chosen nothing plays)
 // A fact of an entry, as it is listed: a score against Foul Play on the meta the model trained on, or that meta's
 // date. Anything else than a whole fact is null: a list shows what is known and never a guess.
 function factOf(x, kind) {
@@ -398,9 +451,9 @@ export function modelShelf(entries, { base, hub, cacheName = 'pz-model' } = {}) 
 		if (plainPage()) return !!(await inFiles(await openFiles(), 'readonly', (store) => store.count(sha)));
 		try { const cache = await openCache(cacheName); return !!(cache && await cache.match(keyOf(sha))); } catch { return false; }
 	};
-	const drop = async (sha) => {
-		if (plainPage()) return void await inFiles(await openFiles(), 'readwrite', (store) => { store.delete(sha); });
-		try { await (await openCache(cacheName))?.delete(keyOf(sha)); } catch { /* nothing to remove */ }
+	const drop = async (sha) => { // (the file, and any part of it kept from a download that was cut)
+		if (plainPage()) { const db = await openFiles(); await inFiles(db, 'readwrite', (store) => { store.delete(sha); }); return void await partsHeld({ db }, { sha256: sha })?.drop(); }
+		try { const cache = await openCache(cacheName); await cache?.delete(keyOf(sha)); await partsHeld({ cache }, { sha256: sha })?.drop(); } catch { /* nothing to remove */ }
 	};
 	const stateOf = async (e) => {
 		if (await has(e.sha256)) return { state: 'kept' };
@@ -439,6 +492,7 @@ export function modelShelf(entries, { base, hub, cacheName = 'pz-model' } = {}) 
 			return (await latest(e, onProgress)).bytes;
 		},
 		async first() { for (const e of entries) if ((await stateOf(e)).state !== 'absent') return e.id; return entries[0].id; },
+		ids() { return entries.map((e) => e.id); },
 		bot(id) { return need(id).bot || null; },
 	};
 }

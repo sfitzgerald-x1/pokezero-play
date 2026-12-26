@@ -55,7 +55,9 @@ function channel() {
 //   model     a function (onProgress) => the network's file as bytes. The page's model loader, usually.
 //   modelInfo { name, sha256 }: what the record of a game says the model was
 //   models    in place of model and modelInfo: a shelf of several (model-loader.js, modelShelf). The engine then has
-//             models(), fetchModel() and removeModel(), and start({ name, line }) says which lineage plays.
+//             models(), fetchModel() and removeModel(); deal({ name, line }) and start({ name, line }) say which
+//             lineage is wanted, and each answers `line`, the lineage it is for: a battle that is not over is
+//             played on with the lineage it began with, whatever is asked for.
 //   simulator what the record says the simulator was (its commit), where the host names no version
 //   version   the VERSION a game is played on when the host that issues deals does not say (see "Versions" in the
 //             README): { label, date, format, sets: { commit, sha256 }, mechanics: { commit },
@@ -75,6 +77,9 @@ function channel() {
 //             result, and the deal stands (for a screen that knows the event). Otherwise it is a loss, as ever.
 //   warm      a recorded game to run once while loading, so the first move is not the slow one (optional)
 //   keep      the local-storage key under which an unfinished battle is kept (default 'pz-browser-battle'; '' keeps none)
+//   onUp      optional: told as a network is brought up and as it answers: ({ phase: 'trying' | 'ready' | 'answered'
+//             | 'fell', line, model, ms, lost }). `ms` is counted from 'trying'; `lost` goes with 'fell' (see start()). For a page's own use; the engine sends
+//             none of it anywhere.
 
 // The battle this device keeps unfinished under `key`, as far as a page needs to know before any engine exists:
 // { name } or null. (A page that goes straight back into a battle in hand asks this when it loads.)
@@ -134,7 +139,7 @@ export function browserEngine(options = {}) {
 	const said = (v) => (v ? { label: v.label, date: v.date || null, format: v.format || o.format, sets: v.sets, mechanics: v.mechanics, ...(v.reads && v.reads !== v.label ? { reads: v.reads, note: v.note || null } : {}) } : null);
 	const kept = {
 		get() { if (!KEY) return null; try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } },
-		set(m) { if (!KEY) return; const v = m.version ? byLabel(m.version) : null; try { localStorage.setItem(KEY, JSON.stringify({ v: 1, format: o.format, model: (o.modelInfo || {}).sha256 || '', simulator: v ? v.mechanics.commit : o.simulator || '', ...(v ? { version: v.label } : {}), name: m.name, seeds: m.seeds, input: m.input, seat: m.seat })); } catch { /* no storage: the battle does not survive a reload */ } },
+		set(m) { if (!KEY) return; const v = m.version ? byLabel(m.version) : null; try { localStorage.setItem(KEY, JSON.stringify({ v: 1, format: o.format, model: (o.modelInfo || {}).sha256 || '', ...((o.modelInfo || {}).line ? { line: o.modelInfo.line } : {}), simulator: v ? v.mechanics.commit : o.simulator || '', ...(v ? { version: v.label } : {}), name: m.name, seeds: m.seeds, input: m.input, seat: m.seat })); } catch { /* no storage: the battle does not survive a reload */ } },
 		clear() { if (!KEY) return; try { localStorage.removeItem(KEY); } catch { /* nothing kept */ } },
 	};
 
@@ -170,20 +175,62 @@ export function browserEngine(options = {}) {
 	const dealFor = (name) => deals.get(name) || here.get(toId(name)) || null;
 	// Entered: the visitor has pressed Play on this deal's battle and has not left it since. Kept with the deal, so a
 	// reload goes straight back into the battle even before a first choice (deal() says `started`); "Leave" unsets it.
-	const enter = (name, yes) => { const d = dealFor(name); if (!d || !!d.entered === yes) return; const e = { ...d, entered: yes }; here.set(toId(name), e); deals.set(name, e); };
+	const enter = (name, yes) => { const d = dealFor(name); if (!d || !!d.entered === yes) return; const e = { ...d, entered: yes, ...(yes && o.models && line ? { line } : {}) }; here.set(toId(name), e); deals.set(name, e); };
 
 	// With a shelf of models: which lineage plays. Settled before anything that needs the model (and again when a
 	// start names another lineage: the engine is stopped and comes up with that one).
-	let line = null;
+	let line = null; const bot0 = o.bot;
 	async function settle(wanted) {
 		if (!o.models) return;
 		const id = wanted || line || await o.models.first();
 		const now = await o.models.playing(id); // throws for a lineage that is not on the shelf
 		if (line !== null && (starting || worker) && (line !== id || (o.modelInfo || {}).sha256 !== now.sha256)) stop(); // another lineage, or this one's file has changed: it comes up again with that
+		point(id, now);
+	}
+	// (the lineage that the engine is to bring up next: its file, its name, its bot folder)
+	function point(id, now) {
 		line = id;
 		o.modelInfo = { name: now.model, sha256: now.sha256, line: id };
 		o.model = (progress) => o.models.bytes(id, progress);
-		const bot = o.models.bot(id); if (bot) o.bot = bot;
+		o.bot = o.models.bot(id) || bot0; // (a lineage with a bot folder of its own, else the page's: never the folder of the lineage settled before)
+	}
+	// THE LINEAGE A NAME'S BATTLE IS ON, where it has one in hand: the lineage whose file the kept battle was played
+	// with (a battle kept before lineages were named says only its file, and is found by it), else the lineage of the
+	// deal he has entered. It goes before whatever is asked for: choosing another network never costs a battle, and
+	// takes effect with the next one. null where nothing is in hand under that name.
+	async function lineHeld(taken) {
+		if (!o.models) return null;
+		const ids = o.models.ids(), k = kept.get();
+		if (k && toId(k.name) === toId(taken)) for (const id of ids) { let now = null; try { now = await o.models.playing(id); } catch { now = null; } if (now && now.sha256 === k.model) return id; }
+		const d = dealFor(taken);
+		return d && d.entered && ids.includes(d.line) ? d.line : null;
+	}
+	// A deal is kept with the lineage its six were last asked for (the host's count of the name's games is that
+	// lineage's). The deal itself is the NAME's: the same six whichever lineage asks.
+	const stamp = (taken, d) => { const e = o.models && line ? { ...d, line } : d; here.set(toId(taken), e); deals.set(taken, e); return e; };
+	// THE NOTE OF TRYING. A network may be more than a device can hold: its browser then ends the page while the
+	// network is brought up, which no code of the page's can catch, and a page that tried again at each load would
+	// never get past it. So before any lineage but the first listed is brought up a note is kept on the device, and
+	// taken away at that network's first answer, which the worker gives as it brings the network up (`prove`). A start that finds the note (one an earlier life of the page left:
+	// never its own) does not try: the first listed plays,
+	// and the battle says so (`fell`). The note then stands until a deal or a start has asked for another lineage
+	// (the choice was put back) and that one is asked for again: only the visitor's choosing it anew tries it
+	// again. fetchModel() and removeModel() take the note away too, and so does a failure the page lives to tell.
+	const TRYING = KEY ? KEY + '-trying' : '';
+	const trying = {
+		get() { if (!TRYING) return null; try { const t = JSON.parse(localStorage.getItem(TRYING)); return t && typeof t.line === 'string' ? t : null; } catch { return null; } },
+		set(t) { if (!TRYING) return; try { localStorage.setItem(TRYING, JSON.stringify(t)); } catch { /* kept nowhere: nothing to find at the next load */ } },
+		clear(id) { if (!TRYING) return; try { if ((this.get() || {}).line === id) localStorage.removeItem(TRYING); } catch { /* nothing kept */ } },
+	};
+	let upAt = 0, triedHere = null; const told = (what) => { try { o.onUp?.(what); } catch { /* the page's own */ } };
+	// (asked for another lineage after a fall: the choice was put back, and the next asking for that one is his own)
+	const turned = (id) => { const t = trying.get(); if (t && t.state === 'fell' && id && id !== t.line) trying.set({ ...t, state: 'seen' }); };
+	async function fallen(id) {
+		const t = trying.get();
+		if (!o.models || !id || !t || t.line !== id || id === o.models.ids()[0] || (t.state !== 'trying' && t.state !== 'fell')) return false;
+		if (t.state === 'trying' && triedHere === id) return false; // (this page's own note, of a bringing up that is under way or done: only a note left by a page that did not live to take it away is a fall)
+		let now = null; try { now = await o.models.playing(id); } catch { now = null; }
+		return !!now && now.sha256 === t.sha256; // (another file of that lineage than the one that was tried is tried)
 	}
 	async function describe() {
 		await settle();
@@ -205,14 +252,22 @@ export function browserEngine(options = {}) {
 		starting = (async () => {
 			if (!(await hold())) throw elsewhere();
 			if (o.models && !o.model) await settle();
+			// (the note of trying stands for the lineage settled: it is not brought up. The first listed is, in its place,
+			// and the start that follows says so, `fell`)
+			if (o.models && line && !worker && await fallen(line)) { const first = o.models.ids()[0]; point(first, await o.models.playing(first)); }
 			// (a file of the worker's own that did not download: the worker is put away and a new one started, `again`
 			// above; TRY is how one start says so. The worker starts from nothing, so no half-made state is carried over.)
 			const TRY = { reason: 'download' };
 			return again((n) => boot(n, n >= AGAIN ? null : TRY).catch((error) => { if (error === TRY) { worker?.terminate(); worker = null; } throw error; }), (error) => error === TRY);
 		})();
 		async function boot(n, TRY) {
-			let model;
-			try { model = await o.model((p) => onProgress?.({ what: 'the network', ...p })); } catch (error) { throw new EngineError('unreachable', `The network could not be loaded: ${error.message}`, error && error.code === 'unreachable' ? 'download' : error && error.code === 'aborted' ? 'stopped' : 'file'); }
+			let model, noted = false;
+			// (the note of trying, for any lineage but the first listed: kept from the moment its file is in hand, or
+			// being read from the device. Not while it downloads: a page left during a download says nothing of the device)
+			const upLine = line, beyond = !!o.models && !!upLine && upLine !== o.models.ids()[0], mark = () => { if (beyond && !noted) { noted = true; triedHere = upLine; trying.set({ line: upLine, sha256: (o.modelInfo || {}).sha256 || '', state: 'trying', at: Date.now() }); } };
+			upAt = performance.now(); told({ phase: 'trying', line: upLine, model: (o.modelInfo || {}).name || '' });
+			if (beyond) { let now = null; try { now = await o.models.playing(upLine); } catch { now = null; } if (now && now.kept) mark(); }
+			try { model = await o.model((p) => onProgress?.({ what: 'the network', ...p })); mark(); } catch (error) { throw new EngineError('unreachable', `The network could not be loaded: ${error.message}`, error && error.code === 'unreachable' ? 'download' : error && error.code === 'aborted' ? 'stopped' : 'file'); }
 			const bytes = model instanceof Uint8Array ? model : new Uint8Array(model);
 			const first = wanted || fallback(), sim = await simOf(first); // (the simulator of the version about to be played: checked before anything runs it)
 			worker = new Worker(fresh(absolute(o.worker))); loaded = first ? first.label : null;
@@ -230,7 +285,7 @@ export function browserEngine(options = {}) {
 					const m = message.data;
 					spoke = true; heard();
 					if (m.type === 'progress') onProgress?.({ what: m.what, done: m.done, total: m.total, ...(n ? { again: n } : {}) });
-					else if (m.type === 'ready') { isUp = true; clearTimeout(watch); contract = m.contract || null; worker.postMessage({ type: 'tables', labels: heldTables() }); resolve(m); }
+					else if (m.type === 'ready') { isUp = true; clearTimeout(watch); told({ phase: 'ready', line, model: (o.modelInfo || {}).name || '', ms: Math.round(performance.now() - upAt) }); contract = m.contract || null; worker.postMessage({ type: 'tables', labels: heldTables() }); resolve(m); }
 					else if (m.type === 'failed') {
 						if (m.during === 'init') stop(`The engine could not start: ${m.message.split('\n')[0]}`, m.download === true ? 'download' : 'engine'); else if (m.during === 'replay' && replays.has(m.key)) { replays.get(m.key).reject(new Error(plainly('engine', m.message))); replays.delete(m.key); } else fail(`The engine stopped: ${m.message.split('\n')[0]}`);
 					} else if (m.type === 'event') {
@@ -243,16 +298,17 @@ export function browserEngine(options = {}) {
 						else if (m.event.type === 'left') { kept.clear(); enter(b.name, false); b.events.end(); battles.delete(m.id); } // put away unplayed: its deal stands, and he has not entered it
 					} else if (m.type === 'saved') { if (battles.has(m.id) && !m.input.some((l) => l.startsWith('>forcelose'))) kept.set({ ...m, version: (battles.get(m.id).version || {}).label }); } else if (m.type === 'resumed') { resumes.get(m.id)?.(m); resumes.delete(m.id);
 					} else if (m.type === 'replayed') { replays.get(m.key)?.resolve(m.result); replays.delete(m.key); } else if (m.type === 'stats') statsWaiting.shift()?.(m.stats);
+					else if (m.type === 'answered') { trying.clear(line); told({ phase: 'answered', line, model: (o.modelInfo || {}).name || '', ms: Math.round(performance.now() - upAt) }); } // (the network's first answer: it is on this device and works)
 					else if (m.type === 'breakdown') breakdowns.get(m.key)?.(m);
 					else if (m.type === 'breakdown-kept') bk.add(m);
 				};
 			});
 			heard();
 			worker.postMessage({ type: 'init', config: { pyodide: absolute(o.pyodide), ort: absolute(o.ort), sim, simLabel: loaded, bot: absolute(o.bot), model: bytes, modelInfo: o.modelInfo || null, stall: STALL,
-				simulator: o.simulator || null, threads: o.threads, shows, leave: !!o.leave, botName: o.botName, format: o.format, warm: o.warm || null } }, [bytes.buffer]);
+				simulator: o.simulator || null, threads: o.threads, shows, leave: !!o.leave, botName: o.botName, format: o.format, warm: o.warm || null, prove: noted } }, [bytes.buffer]); // (prove: a note of trying was written for it: the network answers once as it comes up, and the note is taken away then)
 			return up;
 		}
-		starting.catch(() => { starting = null; worker?.terminate(); worker = null; });
+		starting.catch(() => { starting = null; worker?.terminate(); worker = null; if (line) trying.clear(line); }); // (a failure the page lives to tell is told as one: the note of trying is for the page that does not live)
 		return starting;
 	}
 
@@ -345,21 +401,33 @@ export function browserEngine(options = {}) {
 		const v = given && given.version ? given.version : ((mine || fallback() || {}).label || null); return { seeds: given ? given.seeds : { battle: draw(), p1: draw(), p2: draw() }, how: given ? 'issued' : 'own', at: Date.now(), ...(v ? { version: v } : {}), ...(given && Number.isInteger(given.games) ? { games: given.games } : {}) }; };
 	// deal({ name, version }): `version` (a label) asks the host for that version; it is given only where the model
 	// is offered on it. The answer says which version the six are of.
-	async function deal({ name, version: asked } = {}) {
+	// deal({ name, line }), with a shelf of models: `line` is the lineage wanted. The answer says `line`, the lineage
+	// the six are for: the one wanted, but for a battle in hand, which is on its own (lineHeld). The six are the
+	// name's and do not change with the lineage; `games` is asked again for another lineage than they were shown for.
+	async function deal({ name, version: asked, line: lineAsked } = {}) {
 		const taken = nameOf(name);
+		if (o.models) { turned(lineAsked); await settle((await lineHeld(taken)) || lineAsked); } // (a deal brings no network up: the note of trying is start()'s to heed)
+		const says = o.models ? { line } : {};
 		const k = kept.get();
 		if (k && toId(k.name) === toId(taken) && sameBuild(k)) { // the battle he is in
 			const d = dealFor(taken), v = versionOfKept(k);
 			const chosen = k.input.some((l) => l.startsWith('>p1 '));
-			return { id: idOf(k.seeds), team: await teamOf(k.seeds, k.name, v), started: chosen || !d || JSON.stringify(d.seeds) !== JSON.stringify(k.seeds) || !!d.entered, chosen, seeds: d && JSON.stringify(d.seeds) === JSON.stringify(k.seeds) ? d.how : 'own', version: said(v) };
+			return { id: idOf(k.seeds), team: await teamOf(k.seeds, k.name, v), started: chosen || !d || JSON.stringify(d.seeds) !== JSON.stringify(k.seeds) || !!d.entered, chosen, seeds: d && JSON.stringify(d.seeds) === JSON.stringify(k.seeds) ? d.how : 'own', version: said(v), ...says };
 		}
 		let d = dealFor(taken);
 		// (a page that keeps games to send again, o.owed: a deal of the page's own that he has not entered gives way to
 		// the host's as soon as the host deals this name a new one, which it does once it has the game that was owed)
-		if (d && d.how === 'own' && !d.entered && typeof o.owed === 'function' && o.deals) { const again = await dealNow(taken, asked).catch(() => null); if (again && again.how === 'issued') { d = again; here.set(toId(taken), d); deals.set(taken, d); } }
-		if (!d) { d = await dealNow(taken, asked); here.set(toId(taken), d); deals.set(taken, d); }
+		if (d && d.how === 'own' && !d.entered && typeof o.owed === 'function' && o.deals) { const again = await dealNow(taken, asked).catch(() => null); if (again && again.how === 'issued') d = stamp(taken, again); }
+		if (!d) d = stamp(taken, await dealNow(taken, asked));
+		else if (o.models && !d.entered && (d.line || o.models.ids()[0]) !== line) {
+			// (the six were last shown for another lineage: the host is asked again, which gives the same six and this
+			// lineage's count of the name's games; where it does not answer the six stand and no count is said)
+			const again = d.how === 'issued' && o.deals ? await dealNow(taken, asked).catch(() => null) : null;
+			if (again && again.how === 'issued') d = again; else { d = { ...d }; delete d.games; }
+			d = stamp(taken, d);
+		}
 		const v = versionOfDeal(d);
-		return { id: idOf(d.seeds), team: await teamOf(d.seeds, taken, v), started: !!d.entered, chosen: false, seeds: d.how, version: said(v), ...(Number.isInteger(d.games) ? { games: d.games } : {}) };
+		return { id: idOf(d.seeds), team: await teamOf(d.seeds, taken, v), started: !!d.entered, chosen: false, seeds: d.how, version: said(v), ...(Number.isInteger(d.games) ? { games: d.games } : {}), ...says };
 	}
 
 	// start({ name, seeds }): seeds { battle, p1, p2 } plays a known battle again (the record of a game holds them).
@@ -372,7 +440,14 @@ export function browserEngine(options = {}) {
 	async function start({ name, seeds, line: lineWanted, version: asked } = {}) {
 		const taken = nameOf(name);
 		if (asked && known.length && !byLabel(asked)) throw new EngineError('version', `Version ${String(asked).slice(0, 12)} is not one this model is offered on.`); // never guessed
-		if (o.models) await settle(lineWanted);
+		let fell = null, fellFile = '';
+		if (o.models) {
+			turned(lineWanted);
+			const want = (seeds ? null : await lineHeld(taken)) || lineWanted; // (a battle in hand is played on with the lineage it began with)
+			// (the note of trying stands for it: it is not tried; the first listed plays, and the battle says so)
+			if (await fallen(want)) { fell = { from: want, why: 'device' }; fellFile = trying.get().sha256 || ''; trying.set({ ...trying.get(), state: 'fell' }); await settle(o.models.ids()[0]); { const d = dealFor(taken); if (d) stamp(taken, d); } /* (a deal entered on the lineage that fell is this one's now) */ } else await settle(want);
+		}
+		const playsOn = o.models ? line : null;
 		// the version this battle is on: the kept battle's, the deal's, or the page's default
 		{ const k0 = seeds ? null : kept.get(), d0 = dealFor(taken); wanted = (k0 && toId(k0.name) === toId(taken) && sameBuild(k0) ? versionOfKept(k0) : versionOfDeal(d0)) || fallback(); }
 		await ready();
@@ -388,7 +463,7 @@ export function browserEngine(options = {}) {
 		// A battle he has not chosen in has nothing to bring back: it begins again from its seeds, which stay his deal.
 		if (k && toId(k.name) === toId(taken) && sameBuild(k) && seedsOk(k.seeds) && !k.input.some((l) => l.startsWith('>p1 '))) {
 			const d = dealFor(taken);
-			if (!d || JSON.stringify(d.seeds) !== JSON.stringify(k.seeds)) { const kv = versionOfKept(k), mine = { seeds: k.seeds, how: 'own', at: Date.now(), ...(kv ? { version: kv.label } : {}) }; here.set(toId(taken), mine); deals.set(taken, mine); }
+			if (!d || JSON.stringify(d.seeds) !== JSON.stringify(k.seeds)) { const kv = versionOfKept(k), mine = { seeds: k.seeds, how: 'own', at: Date.now(), ...(kv ? { version: kv.label } : {}) }; stamp(taken, mine); }
 			kept.clear(); k = null;
 		}
 		if (k && toId(k.name) === toId(taken) && sameBuild(k)) {
@@ -404,18 +479,23 @@ export function browserEngine(options = {}) {
 			// A battle under another name is given up by starting under this one. One kept by another model or simulator
 			// cannot be played on by this one: it is dropped, and the visitor is told, never left to wonder.
 			kept.clear();
-			if (!sameBuild(k)) note = 'The last battle was played on an earlier version of the network and could not be brought back. This is a new one.';
+			// (his own battle on the lineage that fell: it is given up, and `fell.lost` says so where he had chosen in it; the
+			// screen has the words for that, and no note is said here)
+			if (fell && toId(k.name) === toId(taken) && k.model === fellFile) { if (Array.isArray(k.input) && k.input.some((l) => l.startsWith('>p1 '))) fell.lost = true; }
+			else if (!sameBuild(k)) note = 'The last battle was played on an earlier version of the network and could not be brought back. This is a new one.';
 		}
 		if (!resumed) {
 			// the battle dealt to this name; or, with none dealt, one drawn now and kept as its deal (so a reload before
 			// the first choice shows the same six)
-			if (!fresh) { let d = dealFor(taken); if (!d) { d = await dealNow(taken, asked); here.set(toId(taken), d); deals.set(taken, d); } fresh = d.seeds; version = versionOfDeal(d); } // (a start with no deal before it is dealt the same way)
+			if (!fresh) { let d = dealFor(taken); if (!d) d = stamp(taken, await dealNow(taken, asked)); fresh = d.seeds; version = versionOfDeal(d); } // (a start with no deal before it is dealt the same way)
 			else version = asked ? byLabel(asked) : fallback(); // given seeds (a recorded game): on the version asked for, or the default
 			id = idOf(fresh); fits(version);
 		}
 		if (!seeds) enter(resumed ? k.name : taken, true); // he is in it now: a reload goes straight back, before a first choice too
 		const battle = {
 			id, name: resumed ? k.name : taken, resumed, note, events,
+			...(playsOn ? { line: playsOn } : {}), // the lineage it is played on (with a shelf of models)
+			...(fell ? { fell } : {}), // { from, why, lost? }: the lineage asked for was not tried (the note of trying), and this one plays in its place; `lost`: a battle in hand on it was given up for that
 			version: said(version), // what it is played on (null where the host names no versions)
 			chosen: resumed, // a choice of his was taken in this battle before now (giving up is a loss, not "Leave")
 			// (the screen's word that a request's buttons are on show, or covered again: the paced background reads his rhythm from it)
@@ -425,6 +505,7 @@ export function browserEngine(options = {}) {
 			close() { if (closed) return; closed = true; battles.delete(key); events.end(); worker?.postMessage({ type: 'close', id: key }); },
 		};
 		battles.set(key, battle);
+		if (fell) told({ phase: 'fell', line: fell.from, ...(fell.lost ? { lost: true } : {}) });
 		if (!resumed) bk.clear(); // (another battle: what was kept of the last one's breakdown goes)
 		if (!resumed) worker.postMessage({ type: 'start', id: key, name: taken, seeds: fresh, early: earlyFor(version), hidden: !!globalThis.document?.hidden, ...(await simFor(version)) });
 		return battle;
@@ -559,11 +640,16 @@ export function browserEngine(options = {}) {
 	function stop() { breaking?.stop('model'); worker?.terminate(); worker = null; starting = null; loaded = null; contract = null; for (const b of battles.values()) b.events.end(); battles.clear(); held?.(); held = null; }
 
 	// A shelf of models: what is offered and what is on this device; fetch one; remove one. (Removing the one that is
-	// loaded stops the engine; a battle in hand under it stays kept and comes back when the model is fetched again.)
+	// loaded stops the engine. The lineage of a battle that is not over is not removed: EngineError 'playing'.)
 	const shelf = o.models ? {
 		models: () => o.models.list(),
-		fetchModel: (id, opts) => { breaking?.stop('model'); return o.models.fetch(id, opts); },
-		async removeModel(id) { if (line === id) { stop(); line = null; o.model = null; o.modelInfo = null; } await o.models.remove(id); },
+		fetchModel: (id, opts) => { breaking?.stop('model'); trying.clear(id); return o.models.fetch(id, opts); }, // (asked for by the visitor: it is tried again)
+		async removeModel(id) {
+			const k = kept.get(), now = await o.models.playing(id); // (throws for a lineage that is not on the shelf)
+			if ((battles.size && line === id) || (k && k.model === now.sha256 && Array.isArray(k.input) && k.input.some((l) => l.startsWith('>p1 ')))) throw new EngineError('playing', 'That network is playing a battle that is not over.');
+			if (line === id) { stop(); line = null; o.model = null; o.modelInfo = null; }
+			trying.clear(id); await o.models.remove(id);
+		},
 	} : {};
 	return { describe, ready, start, deal, cleanName, replay, stats, stop, breakdown, forgetBreakdown: () => bk.clear(), board: boardFrom(o.board || '', globalThis.location?.href), ...shelf };
 }

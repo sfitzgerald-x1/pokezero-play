@@ -127,7 +127,11 @@ function withLeave(b) {
 //   ?score=1491of1999   MADE UP: give it a score against Foul Play (without it: not measured yet)     ?meta=none   no date of sets
 //                'server': a page whose model plays on the server; nothing to download.
 //   ?lines=2     MADE UP: a second lineage beside it, marked on the screen as an example.
-//   ?fetch=N     MADE UP: a download that takes N seconds (default 5). window.fetchHold = 0.43 stops it at that share;
+//   ?lines=47m   MADE UP: a second, larger network beside it in the engine's shape. ?large=kept: it is on the device.
+//                ?inhand=ID: the first deal answers a battle in hand on that lineage. ?fell=memory: a start asked for
+//                the larger one plays on the first and says the larger one would not load (&lost=1: and that a
+//                battle in hand on it could not be brought back).
+//   ?fetch=N     MADE UP: a download that takes N seconds (default 5), its progress told every ?tick=MS (default 80). window.fetchHold = 0.43 stops it at that share;
 //                window.fetchFail = 'unreachable' | 'size' | 'checksum' makes it fail there.
 //   ?board=1     the Leaderboard sheet. The replay engine answers from engine/fixtures/board.json: 96 MADE-UP games.
 //                ?board=2 adds the example lineage to its list of lineages.
@@ -143,12 +147,15 @@ if (firstOn || boardOn) {
 		// earlier checkpoint's, and the date of its sets (?meta=none leaves it out) and "this site" are stand-ins.
 		// ?score=WINSofGAMES gives it a score, to see a whole entry.
 		const sc = /^(\d+)of(\d+)$/.exec(q.get('score') || ''), server = state === 'server';
-		const real = { id: 'g', name: 'PokeZero', checkpoint: { model: 'g165', games: 165000000, ...(q.get('titled') === '1' ? { title: q.get('title') || 'Gen 3 \u00b7 Apr 2026 \u00b7 10M', name: 'gen3-rb-2026-04-v5-10m', url: 'https://huggingface.co/scottfitz/pokezero' } : {}) }, parameters: null, score: sc ? { against: 'Foul Play', wins: Number(sc[1]), games: Number(sc[2]), rate: Math.round(1000 * sc[1] / sc[2]) / 1000, by: 'training' } : null, meta: q.get('meta') === 'none' ? null : { format: 'gen3randombattle', date: '2026-04-16', commit: null }, where,
+		const real = { id: 'g', name: 'PokeZero', checkpoint: { model: 'g165', games: 165000000, ...(q.get('titled') === '1' ? { title: q.get('title') || 'Gen 3 \u00b7 Apr 2026 \u00b7 10M', name: 'gen3-rb-2026-04-v5-10m', url: 'https://huggingface.co/scottfitz/pokezero' } : {}) }, parameters: q.get('lines') === '47m' ? 10000000 : null, score: sc ? { against: 'Foul Play', wins: Number(sc[1]), games: Number(sc[2]), rate: Math.round(1000 * sc[1] / sc[2]) / 1000, by: 'training' } : null, meta: q.get('meta') === 'none' ? null : { format: 'gen3randombattle', date: '2026-04-16', commit: null }, where,
 			...(server ? {} : { bytes: 42288924, state, has: state === 'newer' ? 'older' : undefined, from: q.get('from') || 'this site' }) };
 		const example = { id: 'example', name: 'A second lineage', checkpoint: { model: 'x40', games: 40000000 }, parameters: null, score: { against: 'Foul Play', wins: 1225, games: 1999, rate: 0.613, by: 'training' }, meta: { format: 'gen3randombattle', date: '2025-11-02', commit: null }, where, example: true, ...(server ? {} : { bytes: 18400000, state: 'absent', from: 'this site' }) };
-		const list = q.get('lines') === '2' ? [real, example] : [real];
+		// ?lines=47m: a second, larger network beside the first, in the engine's own shape (its counts are the larger network's own; the first one's count of parameters is a stand-in).
+		const large = { id: 'g47', name: 'PokeZero', checkpoint: { model: 'g175', games: 175000000, title: 'Gen 3 \u00b7 Apr 2026 \u00b7 47M', name: 'gen3-rb-2026-04-v5-47m-175m', url: 'https://huggingface.co/scottfitz/pokezero' }, parameters: 46669771, score: null, meta: { format: 'gen3randombattle', date: '2026-04-16', commit: null }, where, ...(server ? {} : { bytes: 187405909, state: q.get('large') === 'kept' ? 'kept' : 'absent', from: q.get('from') || 'this site' }) };
+		const list = q.get('lines') === '2' ? [real, example] : q.get('lines') === '47m' ? [real, large] : [real];
 		engine.models = async () => structuredClone(list);
-		window.dealt = []; engine.deal = async ({ name, line }) => { window.dealt.push({ name, line }); if (q.get('taken') && String(name).toLowerCase() === q.get('taken').toLowerCase()) { const e = new Error(q.get('takenSays') || 'That name is in use. Pick another.'); e.code = 'name'; if (q.get('takenWhy')) e.why = q.get('takenWhy'); throw e; } const f = await recorded(), r = f.events.find((e) => e.type === 'request'); return { id: f.id || wantId, team: structuredClone(r.request.side.pokemon), started: false, seeds: 'own', name, ...(q.get('games') && (!q.get('gamesFor') || q.get('gamesFor') === name) ? { games: Number(q.get('games')) } : {}) }; };
+		{ const start0 = engine.start; engine.start = async (o) => { const b = await start0(o); if (o && o.line) { const fell = !!q.get('fell') && o.line === 'g47'; b.line = fell ? 'g' : o.line; if (fell) b.fell = { from: 'g47', why: q.get('fell'), ...(q.get('lost') === '1' ? { lost: true } : {}) }; } return b; }; } // a battle says the lineage it plays on; ?fell: the larger one would not load
+		let inhand = q.get('inhand') || ''; window.dealt = []; engine.deal = async ({ name, line }) => { window.dealt.push({ name, line }); if (q.get('taken') && String(name).toLowerCase() === q.get('taken').toLowerCase()) { const e = new Error(q.get('takenSays') || 'That name is in use. Pick another.'); e.code = 'name'; if (q.get('takenWhy')) e.why = q.get('takenWhy'); throw e; } const f = await recorded(), r = f.events.find((e) => e.type === 'request'), took = inhand; inhand = ''; return { id: f.id || wantId, team: structuredClone(r.request.side.pokemon), started: !!took, ...(took ? { line: took } : {}), seeds: 'own', name, ...(q.get('games') && (!q.get('gamesFor') || q.get('gamesFor') === name) ? { games: Number(q.get('games')) } : {}) }; };
 		if (q.get('clean')) engine.cleanName = (text) => { const n = String(text || '').replace(/[|,[\]]/g, '').replace(/\s+/g, ' ').trim().slice(0, 18); return !/[a-z0-9]/i.test(n) ? { name: '', why: 'letter' } : n.toLowerCase().replace(/ /g, '') === 'pokezero' ? { name: '', why: 'network' } : { name: n, why: '' }; };
 		engine.removeModel = async (id) => { const l = list.find((x) => x.id === id); if (l) { l.state = 'absent'; delete l.has; } };
 		engine.fetchModel = (id, { onProgress, signal } = {}) => new Promise((resolve, reject) => {
@@ -160,7 +167,7 @@ if (firstOn || boardOn) {
 				onProgress?.({ received: Math.round(got), total });
 				if (window.fetchFail && got >= total * hold) return fail(window.fetchFail);
 				if (got >= total) { clearInterval(timer); l.state = 'kept'; delete l.has; resolve({ kept: true }); }
-			}, 80);
+			}, Number(q.get('tick') || 80)); // ?tick=MS: how often progress is told (a real engine tells it many times a second)
 		});
 	}
 	// ?board=3 : MADE UP from the same recorded games: only those played against the lineage's first checkpoint, as on a
