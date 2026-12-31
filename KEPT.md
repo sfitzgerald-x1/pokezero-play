@@ -28,8 +28,8 @@ The board shows, for each game: the name, the result, the number of turns, how i
 
 ## What is not kept
 
-- **Nothing about your device, your browser or your network.** What the page sends has no place for it, and the
-  host refuses a game that carries anything else.
+- **Nothing about your device, your browser or your network is kept with a game.** What the page sends has no
+  place for it, and the host refuses a game that carries anything else.
 - **Your address.** To limit how much one address can send in a day, the host counts requests against a scrambled
   form of the address that changes every day, and deletes the counts when the day is over. The address itself is
   never written down, and the host's logs hold errors, not single requests.
